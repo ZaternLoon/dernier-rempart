@@ -62,43 +62,6 @@ Tout se joue à la souris ou au doigt. Au clavier :
 
 La partie est enregistrée dans le navigateur. Un code, dans les Paramètres, permet de la transférer sur un autre appareil.
 
-## Lancer le jeu sur son ordinateur
-
-Il faut [Node.js](https://nodejs.org/) 20 ou plus récent.
-
-```
-npm install
-npm run dev
-```
-
-Ouvrez ensuite http://localhost:5173/. La galerie de tous les assets est sur http://localhost:5173/galerie.html.
-
-## Mettre le jeu en ligne
-
-Le dossier `dist/` est un site complet, prêt à déposer chez un hébergeur (Netlify, Cloudflare Pages, GitHub Pages, Nginx…), même dans un sous-dossier. Ouvrir `index.html` par un double-clic ne fonctionne pas : le jeu doit être servi en HTTP(S).
-
-```
-npm run build      # vérifie les types, puis recrée dist/
-npm run preview    # sert dist/ pour vérification
-npm test           # contrôle les fichiers, les planches et les règles du jeu
-```
-
-Un jeu mis en ligne de cette façon est visible par toute personne qui a l'adresse, même si ce dépôt reste privé.
-
-## Contenu du dépôt
-
-| Dossier | Contenu |
-|---|---|
-| `src/` | Code du jeu (Phaser 3, TypeScript) |
-| `public/assets/` | Images et sons utilisés par le jeu, compressés |
-| `dist/` | Version prête à mettre en ligne |
-| `art-source/` | Images originales en haute qualité : personnages, planches d'animation, décors, châteaux, icônes, effets |
-| `docs/` | Documentation, planches de référence et captures |
-| `tools/` | Programmes qui ont fabriqué les images et les sons |
-| `tests/` | Contrôles automatiques et simulation d'équilibrage |
-
-Chaque personnage a un fichier JSON dans `public/assets/units/` qui décrit ses animations : images, ancrage au sol, échelle, cadence et boucle.
-
 ## Documentation
 
 - [Bible artistique](docs/BIBLE_ARTISTIQUE.md)
