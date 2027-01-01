@@ -4,6 +4,7 @@ import type { Battle } from '../combat/battle';
 import { HeroStats } from '../systems/stats';
 import { Actor } from './actor';
 import { clamp, rnd } from '../utils/format';
+import { Timed } from '../utils/timed';
 import { castSkill } from '../combat/skills';
 import { heroShot } from '../combat/projectiles';
 import { Enemy } from './enemy';
@@ -84,9 +85,11 @@ export class Hero extends Fighter {
   skillCd = 0;
   melee: boolean;
   slot = 0;
-  buffRate = 0;
-  buffK = 1;
+  /** cadence offerte par les sorts d'alliés */
+  readonly haste = new Timed();
   frenzy = 0;
+  /** cadence en plus pendant la frénésie, et part de vie rendue à chaque coup */
+  frenzyK = { rate: 1, heal: 0 };
   down = 0;
   guard = 0;
   private casting = 0;
@@ -116,7 +119,7 @@ export class Hero extends Fighter {
     this.spr.anims.setProgress(Math.random());
   }
   attackRate() {
-    return this.st.rate * (this.buffRate > 0 ? 1 + this.buffK : 1) * (this.frenzy > 0 ? 2 : 1);
+    return this.st.rate * (1 + this.haste.k) * (this.frenzy > 0 ? 1 + this.frenzyK.rate : 1);
   }
   get ready() {
     return this.skillCd <= 0 && !this.dead && this.down <= 0 && this.castDone;
@@ -166,7 +169,7 @@ export class Hero extends Fighter {
   }
   update(dt: number) {
     this.skillCd = Math.max(0, this.skillCd - dt);
-    if (this.buffRate > 0) this.buffRate -= dt;
+    this.haste.tick(dt);
     if (this.frenzy > 0) this.frenzy -= dt;
     if (this.guard > 0) this.guard -= dt;
     if (this.taunt > 0) this.taunt -= dt;
@@ -245,7 +248,7 @@ export class Hero extends Fighter {
       { scale: d.aoe ? 0.72 : 0.56, flip: t.x < this.x, depth: this.spr.depth + 1, angle: rnd(-22, 22) },
     );
     if (this.frenzy > 0) {
-      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.035);
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * this.frenzyK.heal);
     }
   }
   cast() {
@@ -271,7 +274,8 @@ export class Hero extends Fighter {
     this.hp = this.maxHp;
     this.x = WALL_X - 40;
     this.y = rnd(LANE_TOP + 20, LANE_BOTTOM - 10);
-    this.freeze = this.stun = this.slow = this.burn = this.pois = 0;
+    this.freeze = this.stun = this.burn = this.pois = 0;
+    this.slows.clear();
     this.spr.setAlpha(1);
     this.shadow.setAlpha(1);
     this.barOn('hp_green');
@@ -387,7 +391,7 @@ export class Guard {
   }
   update(dt: number) {
     if (this.b.phase === 'won') return;
-    const r = this.b.army.archerRate * (this.b.hasteT > 0 ? 1 + this.b.hasteK : 1);
+    const r = this.b.army.archerRate * (1 + this.b.haste.k);
     const k = Math.max(1, r * this.d * 1.2);
     this.spr.anims.timeScale = this.b.speed * (this.t > 0 ? k : 1);
     this.cd -= dt;

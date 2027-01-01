@@ -69,10 +69,18 @@ JSON Phaser « hash » et image WebP. Images nommées `<animation>_<n>`. Les mé
 ## Ajouter un héros
 1. `tools/blender/heroes.py` : une fonction qui assemble le modèle et nomme son style d'animation.
 2. `src/data/heroes.ts` : une entrée (statistiques, rareté, compétence, coût, vague de déblocage).
-3. `src/combat/skills.ts` : une fonction si la compétence est nouvelle, sinon réutiliser une `kind` existante.
+3. `src/combat/skills.ts` : une fonction si la compétence est nouvelle, sinon réutiliser une `kind` existante. Ses nombres (coups, puissance, durée) et la phrase qui les annonce vont dans `src/systems/spells.ts`.
 4. Lancer la fabrication ci-dessous pour ce nom, puis `npm test`.
 
 Menus, recrutement, synergies et sauvegarde lisent la table : aucun autre fichier à modifier. Rien ne limite le nombre de héros.
+
+## Statistiques annoncées
+Un texte ne recopie jamais un nombre : il le lit là où le combat le lit.
+- `bonuses()` (`systems/stats.ts`) réunit synergies, passifs, talents et colonies ; `army()` et le menu Améliorations s'en servent tous les deux.
+- `systems/spells.ts` tient les nombres des 33 compétences, leurs formules et `spellText()`, l'effet affiché dans le menu Compétences. Dégâts, bouclier et cadence suivent le niveau du sort ; les soins, exprimés en part de la vie, suivent `supportMult` et doublent au niveau 50.
+- `Timed` (`utils/timed.ts`) gère les effets de durée (élan, ralentissement) : le plus fort s'applique, un plus faible prend le relais s'il dure davantage.
+
+`npm test` compare chaque texte au calcul du jeu, et le scénario `effets_des_sorts` de `npm run test:jeu` compare les sorts à ce qui se passe en bataille.
 
 ## Équilibrage
 Tout est dans `src/config/balance.ts`. `npm run simulation` fait jouer un joueur automatique et affiche chaque vague : résultat, durée, vie du mur, puissance, or. Serveur de développement requis, adresse dans la variable `URL`.

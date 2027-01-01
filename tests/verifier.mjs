@@ -7,7 +7,7 @@ import { pathToFileURL } from 'url';
 const A = 'public/assets/', bad = [], ok = [];
 const check = (c, m) => (c ? ok : bad).push(m);
 const out = path.join(os.tmpdir(), `dr-test-${process.pid}.mjs`);
-await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/data/changelog';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num} from './src/utils/format';export {passive} from './src/systems/stats';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
+await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/data/changelog';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num} from './src/utils/format';export {Timed} from './src/utils/timed';export * from './src/systems/stats';export * from './src/systems/spells';export {colonyRate} from './src/systems/economy';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
 globalThis.localStorage = (() => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; })();
 const D = await import(pathToFileURL(out).href);
 const has = (f) => check(fs.existsSync(A + f) && fs.statSync(A + f).size > 200, 'fichier ' + f);
@@ -66,6 +66,36 @@ for (const h of D.HEROES) {
   D.save.data = D.fresh(); D.save.data.heroes[h.id] ??= { lvl: 1, stars: 0, skill: 1, gear: {} }; D.save.data.slots = [h.id, ...Array(8).fill(null)];
   const said = h.passive.match(/([\d,]+) %/), v = D.passive(h.passiveId);
   if (said && v) check(Math.abs(parseFloat(said[1].replace(',', '.')) / 100 - v) < 6e-5, `passif de ${h.id} : « ${h.passive} » mais ${v}`);
+}
+
+// statistiques : ce que disent les menus est ce que calcule le jeu, à chaque niveau
+{
+  const S = () => D.save.data, fr = (t) => parseFloat(t.match(/[\d,]+/)[0].replace(',', '.')), pres = (a, b, e) => Math.abs(a - b) <= e;
+  const neuf = (slots = [], o = {}) => { D.save.data = { ...D.fresh(), best: 400, ...o }; S().upgrades.castle = 80; for (const h of D.HEROES) S().heroes[h.id] = { lvl: 20, stars: 1, skill: 5, gear: {} }; S().slots = [...slots, ...Array(9 - slots.length).fill(null)]; };
+  // améliorations : seules, puis avec des héros, des talents et des colonies qui ajoutent leurs bonus
+  const equipes = [[[], {}], [['aldric', 'elwyn', 'voltar', 'celeste', 'anselme', 'isaure', 'ombre', 'seraphine', 'artheon'], { talents: { t_archer: 4, t_wall: 6, t_mana: 5 }, colonies: { caserne: 12 } }]];
+  for (const [team, o] of equipes) for (const u of D.UPGRADES) for (let l = ['castle', 'arrow'].includes(u.id) ? 1 : 0; l <= Math.min(u.max, 120); l++) {
+    neuf(team, o); S().upgrades[u.id] = l; if (u.id === 'castle' && l < 14) S().slots.fill(null, l < 5 ? 3 : 6); const a = D.army(), t = u.text(l, D.bonuses()); S().upgrades[u.id] = 0; const h0 = D.heroStats('aldric', D.army()); S().upgrades[u.id] = l; const h = D.heroStats('aldric', a);
+    const juste = { castle: () => t.startsWith(D.num(a.castleHp) + ' '), regen: () => pres(fr(t) / 100, a.regen * a.heal, 6e-5), mana: () => t.startsWith(D.num(a.mana) + ' '), manaRegen: () => pres(fr(t), a.manaRegen, 0.051), arrow: () => t.startsWith(D.num(a.archerDmg) + ' '), rate: () => pres(fr(t), a.archerRate, 0.0051), archers: () => fr(t) === a.archers, multishot: () => pres(fr(t) / 100, a.multishot, 0.0051), ballista: () => !l || t.startsWith(D.num(D.ballistaDmg(l) * a.all) + ' '), cannon: () => !l || t.startsWith(D.num(D.cannonDmg(l) * a.all) + ' '), bombs: () => !l || (fr(t) === D.mineCount(l) && t.includes(` ${D.num(D.mineDmg(l) * a.all)} `)), heroDmg: () => pres(fr(t) / 100, h.dmg / h0.dmg - 1, 0.0051), heroHp: () => pres(fr(t) / 100, h.hp / h0.hp - 1, 0.0051), crit: () => pres(fr(t) / 100, a.crit, 0.00051), gold: () => true }[u.id];
+    check(juste(), `amélioration ${u.id} ${l} : « ${t} »`);
+  }
+  // compétences : chaque niveau, et chaque source de puissance, change l'effet affiché ; aucun texte n'est vide ou faux
+  for (const h of D.HEROES) {
+    const dit = (f) => { neuf([h.id]); S().heroes[h.id].lvl = 60; f?.(S()); return D.spellText(D.heroStats(h.id)); }, n1 = dit((s) => (s.heroes[h.id].skill = 1));
+    check(!/NaN|undefined|Infinity/.test(n1) && /\d/.test(n1), `compétence de ${h.id} : « ${n1} »`);
+    for (const [a, b] of [[1, 2], [2, 3], [5, 7], [10, 12], [20, 23], [47, 50]]) check(dit((s) => (s.heroes[h.id].skill = a)) !== dit((s) => (s.heroes[h.id].skill = b)), `compétence de ${h.id} : le niveau ${b} n’apporte rien au niveau ${a}`);
+    for (const [q, f] of [['talent', (s) => (s.talents.t_skill = 10)], ['colonie', (s) => (s.colonies.academie = 30)], ['objet', (s) => { s.items = [{ uid: 1, base: 'r_anneau2', rarity: 'mythique', lvl: 10 }]; s.heroes[h.id].gear = { relique: 1 }; }]]) check(dit(f) !== dit(), `compétence de ${h.id} : ${q} sans effet`);
+    if (h.cls === 'invocateur' || h.skill.kind === 'summonDead') check(dit((s) => (s.talents.t_summon = 10)) !== dit(), `compétence de ${h.id} : pacte ancien sans effet`);
+    neuf([h.id]); const a = D.heroStats(h.id, undefined, 0, 1).dmg / D.heroStats(h.id).dmg; S().heroes[h.id].stars++; neuf([h.id]); S().heroes[h.id].stars = 2; check(pres(a, (1 + 0.35 * 2) / 1.35, 1e-9), `promotion de ${h.id}`);
+  }
+  // talents et synergies : le pourcentage annoncé est celui qui s'applique
+  for (const t of D.TALENTS) for (let l = 1; l <= t.max; l++) {
+    neuf(); S().colonies.ferme = 10; const a0 = D.army(), h0 = D.heroStats('aldric', a0), c0 = D.colonyRate('ferme'); S().talents[t.id] = l; const a = D.army(), h = D.heroStats('aldric', a);
+    const v = { t_archer: a.archerDmg / a0.archerDmg - 1, t_melee: h.dmg / h0.dmg - 1, t_critdmg: a.critDmg - a0.critDmg, t_boss: a.boss / a0.boss - 1, t_skill: h.skillK / h0.skillK - 1, t_mana: a.manaRegen / a0.manaRegen - 1, t_cd: 1 - h.cd / h0.cd, t_summon: a.summon / a0.summon - 1, t_gold: a.gold / a0.gold - 1, t_wall: a.castleHp / a0.castleHp - 1, t_colony: D.colonyRate('ferme') / c0 - 1 }[t.id];
+    if (v !== undefined) check(pres(v, fr(t.text(l)) / 100, 0.0051), `talent ${t.id} ${l} : « ${t.text(l)} » mais ${v}`);
+  }
+  // les unités à deux sens : un effet plus faible n'efface pas un plus fort, et prend le relais s'il dure davantage
+  const T = new D.Timed(); T.add(2, 0.6); T.add(6, 0.4); check(T.k === 0.6 && T.t === 6, 'effets croisés : le plus fort'); T.tick(3); check(T.k === 0.4 && pres(T.t, 3, 1e-9), 'effets croisés : le relais'); T.tick(4); check(T.k === 0 && T.t === 0, 'effets croisés : la fin');
 }
 
 // sauvegarde abîmée : toujours réparée ou refusée, jamais de valeur folle dans la partie

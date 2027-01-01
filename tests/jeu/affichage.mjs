@@ -72,6 +72,7 @@ for (let i = 0; i < 48; i++) {
   const r = ['legendaire', 'commun', 'mythique', 'epique', 'rare'][i % 5], n = [29, 1, 30, 12, 28][i % 5];
   etat('equipements_' + i, fin(), `M.save.S().items = (${objets})('${r}', ${n}); const q = M.save.S().items[${i}]; if (${i % 2}) M.save.S().heroes.seraphine.gear[M.equip.EQUIP[q.base].slot] = q.uid; ouvre('equipements', { hero: 'seraphine' }); u.menu.sel = q.uid; u.menu.all();`);
 }
+for (const [h, n] of [['elwyn', 2], ['mirabel', 6], ['astraea', 11], ['sylvan', 15]]) etat('equipements_tireur_' + h, fin(), `M.save.S().items = (${objets})('epique', 12); const l = M.save.S().items.filter((q) => M.equip.EQUIP[q.base].slot === 'armure'), q = l[${n}]; if (${n % 2}) M.save.S().heroes.${h}.gear.armure = q.uid; ouvre('equipements', { hero: '${h}', slot: 'armure' }); u.menu.sel = q.uid; u.menu.all();`);
 etat('equipements_armes', fin(), `M.save.S().items = (${objets})('rare', 3); ouvre('equipements', { hero: 'seraphine', slot: 'arme' });`);
 // colonies
 for (const c of 'ferme caserne marche mine cristal academie forge observatoire'.split(' ')) {
@@ -93,6 +94,7 @@ etat('bestiaire_debut', debut(), `ouvre('statistiques'); await attend(); onglet(
 for (let i = 0; i < 5; i++) etat('bestiaire_fin_' + i, fin(), `M.save.S().seen = [...M.enemies.ENEMIES, ...M.enemies.BOSSES].map((e) => e.id); ouvre('statistiques'); await attend(); onglet(1); u.menu.body.list[0].by(${-i * 620});`);
 etat('parametres', avancee(), `ouvre('parametres');`);
 for (let i = 0; i < 4; i++) etat('journal_' + i, avancee(), `ouvre('journal', { at: 0 }); await attend(); u.menu.page.by(${-i * 480});`);
+for (let i = 0; i < 4; i++) etat('journal_ancien_' + i, avancee(), `ouvre('journal', { at: 1 }); await attend(); u.menu.page.by(${-i * 480});`);
 // journal bien rempli : versions inventées pour la mesure seulement
 etat('journal_long', avancee(), `const L = M.log.RELEASES, n = L.length; for (let i = 1; i < 12; i++) L.unshift({ version: '12.' + i + '.34', name: 'Équilibrage des vagues', date: '28 septembre 2031', headline: 'Une phrase d’accroche nettement plus longue que les autres, sur deux lignes', intro: ['Texte. '.repeat(60)], notes: [{ title: 'Un titre de rubrique assez long pour se serrer', icon: 'anvil', items: ['Point. '.repeat(30), 'Court.'] }] }); ouvre('journal', { at: 3 }); await attend(); u.menu.list.by(-300); L.splice(0, L.length - n);`);
 // fenêtres

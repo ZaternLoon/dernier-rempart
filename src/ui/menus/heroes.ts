@@ -122,7 +122,7 @@ export class HeroesMenu extends Menu {
   }
 
   /**
-   * Partage de la fiche, de haut en bas : illustration, nom, chiffres, compétence, passif, présentation, boutons.
+   * Partage de la fiche, de haut en bas : illustration, nom, chiffres, compétence, passif, promotion ou présentation, boutons.
    * Chaque bloc reçoit la hauteur de son texte le plus long, tous héros confondus, et l'illustration prend le reste :
    * rien ne se recouvre, et la fiche ne bouge pas quand on passe d'un héros à l'autre. Sur téléphone, où la place manque,
    * un héros possédé récupère pour son illustration et ses équipements la hauteur de la présentation, qu'il n'affiche pas.
@@ -133,13 +133,15 @@ export class HeroesMenu extends Menu {
       high = (size: number, wrap: number, text: (d: HeroDef) => string) =>
         tallest(this.s, size, wrap, HEROES.map(text), { stroke: 3 });
     const box = Math.max(112, high(22, W, () => 'A') + high(17, W - 164, (d) => d.skill.desc) + 14),
-      passive = high(18, W - 48, (d) => 'Passif : ' + d.passive),
+      passive = high(18, W, () => 'A'),
       lore = high(18, W - 60, (d) => quote(d.lore)),
+      promo = passive * 0.375, // serrée sous le passif : l'illustration garde sa taille
       // sous l'illustration : nom et titre (82), chiffres (3 lignes), compétence, passif, puis les boutons
       room = H - passive - box - 3 * STAT() - 82 - 32,
       hire = Math.min(300, room - LOW_RECRUIT - lore),
-      owned = Math.min(300, room - LOW_OWNED);
-    return { box, passive, owned: phone() ? owned : Math.min(owned, hire), hire: phone() ? hire : Math.min(owned, hire) };
+      owned = Math.min(300, room - LOW_OWNED - promo);
+    const both = Math.min(owned, hire);
+    return { box, passive, owned: phone() ? owned : both, hire: phone() ? hire : both };
   }
 
   private drawDetail() {
@@ -203,11 +205,31 @@ export class HeroesMenu extends Menu {
     stack(mid - (sn.displayHeight + sd.height - 4) / 2, -4, sn, sd);
     c.add([sn, sd]);
     y += box + 3;
-    c.add(txt(s, W / 2, y + passive / 2, 'Passif : ' + d.passive, 18, { color: '#b9f0a0', wrap: W - 48, stroke: 3 }));
+    const two = !!st && st.stars < 5; // une deuxième ligne annonce la promotion
+    c.add(
+      fit(txt(s, W / 2, y + passive * (two ? 0.4 : 0.5), 'Passif : ' + d.passive, 18, { color: '#b9f0a0', stroke: 3 }), W - 48),
+    );
     y += passive;
     if (!st) {
       this.recruitArea(c, d.id, avail, y, H);
       return;
+    }
+    if (two) {
+      const up = heroStats(d.id, undefined, 0, 1);
+      c.add(
+        fit(
+          txt(
+            s,
+            W / 2,
+            y + passive * 0.1,
+            `Promotion : +${pct(up.dmg / hs.dmg - 1)} de dégâts` +
+              (d.role === 'melee' ? ` et +${pct(up.hp / hs.hp - 1)} de vie` : ''),
+            18,
+            { color: '#ffd98a', stroke: 3 },
+          ),
+          W - 48,
+        ),
+      );
     }
     // équipement : trois cases en colonne sous la rareté ; illustration trop basse, elles encadrent le personnage
     const col = Math.min(76, (foot - 114) / 3), // entre la rareté et le ruban du nom

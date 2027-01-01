@@ -13,6 +13,10 @@ export const isBossWave = (w: number) => w % 10 === 0;
 
 // ------------------------------------------------------------------ château et archers
 export const castleHp = (lvl: number) => 320 * (1 + 0.2 * (lvl - 1)) * Math.pow(1.03, lvl - 1);
+export const wallRegen = (lvl: number) => lvl * 0.0008;
+export const manaMax = (lvl: number) => 100 + lvl * 6;
+export const manaRegen = (lvl: number) => 5 + lvl * 0.35;
+export const critChance = (lvl: number) => 0.05 + lvl * 0.006;
 export const TIER_LEVELS = [1, 5, 14, 28, 48, 75];
 export const castleTier = (lvl: number) => {
   let t = 0;
@@ -25,6 +29,10 @@ export const TIER_SLOTS = [3, 6, 9, 9, 9, 9];
 export const TIER_ARCHERS = [4, 5, 6, 8, 9, 10];
 export const archerDmg = (lvl: number) => 7 * (1 + 0.2 * (lvl - 1)) * Math.pow(1.028, lvl - 1);
 export const archerRate = (lvl: number) => 0.62 * (1 + 0.035 * lvl);
+export const ballistaDmg = (lvl: number) => 26 * (1 + 0.24 * (lvl - 1)) * Math.pow(1.03, lvl - 1);
+export const cannonDmg = (lvl: number) => 44 * (1 + 0.24 * (lvl - 1)) * Math.pow(1.03, lvl - 1);
+export const mineDmg = (lvl: number) => 160 * (1 + 0.3 * (lvl - 1)) * Math.pow(1.05, lvl - 1);
+export const mineCount = (lvl: number) => (lvl ? Math.min(6, 1 + Math.floor(lvl / 8)) : 0);
 
 // ------------------------------------------------------------------ héros
 export const heroDmg = (atk: number, lvl: number, stars: number, rarity: Rarity) =>
@@ -39,6 +47,8 @@ export const heroStarCost = (stars: number, rarity: Rarity): Cost => ({
   crystals: Math.round((10 + 14 * stars) * RARITY_MULT[rarity]),
 });
 export const skillMult = (lvl: number) => 1 + 0.22 * (lvl - 1);
+/** Soins et cadence grandissent moins vite que les dégâts : `k` = puissance de compétence, deux fois l'effet au niveau 50. */
+export const supportMult = (k: number) => 1 + 0.4 * Math.log(k);
 export const skillCost = (lvl: number, rarity: Rarity): Cost => ({
   crystals: Math.round((2 + lvl * 1.6 + Math.pow(lvl, 1.55) * 0.5) * Math.sqrt(RARITY_MULT[rarity])),
 });

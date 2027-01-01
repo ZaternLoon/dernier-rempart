@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH } from '../config/layout';
 import { unitAnims, UnitMeta } from '../core/assets';
 import type { Battle } from '../combat/battle';
+import { Timed } from '../utils/timed';
 
 /** Base commune : sprite animé, ombre, vie, altérations d'état, barre de vie. */
 export class Actor {
@@ -17,8 +18,8 @@ export class Actor {
   scale = 1;
   anim = '';
   animLock = 0;
-  slow = 0;
-  slowK = 1;
+  /** ralentissements en cours ; `k` = part de vitesse perdue */
+  readonly slows = new Timed();
   freeze = 0;
   stun = 0;
   burn = 0;
@@ -65,7 +66,7 @@ export class Actor {
     return this.freeze > 0 || this.stun > 0;
   }
   get rate() {
-    return this.freeze > 0 ? 0 : this.slow > 0 ? this.slowK : 1;
+    return this.freeze > 0 ? 0 : 1 - this.slows.k;
   }
 
   play(a: string, rate = 1, force = false) {
@@ -123,7 +124,7 @@ export class Actor {
           ? 0x8fd8ff
           : this.pois > 0
             ? 0xb8f08a
-            : this.slow > 0
+            : this.slows.k > 0
               ? 0xc0e4ff
               : this.warded > 0
                 ? 0xd9b8ff
@@ -137,7 +138,8 @@ export class Actor {
   status(dt: number) {
     if (this.flashT > 0) this.flashT -= dt;
     if (this.flashGap > 0) this.flashGap -= dt;
-    for (const k of ['slow', 'freeze', 'stun', 'burn', 'pois'] as const) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['freeze', 'stun', 'burn', 'pois'] as const) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    this.slows.tick(dt);
     if (!this.burn) this.burnDps = 0;
     if (!this.pois) this.poisDps = 0;
     this.tint();

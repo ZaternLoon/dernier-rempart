@@ -31,6 +31,53 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.0.1',
+    name: 'Chiffres justes',
+    headline: 'Chaque chiffre tient parole',
+    intro: [
+      'Nous avons vérifié une à une toutes les statistiques du jeu : ce que disent les textes, ce que calcule le château et ce qui se passe sur le champ de bataille. Dix-neuf écarts ont été corrigés.',
+      'Aucun héros n’est affaibli, et votre partie reste intacte. Les niveaux de sort déjà payés prennent tout leur effet dès maintenant.',
+    ],
+    notes: [
+      {
+        title: 'Des héros plus forts',
+        icon: 'helmet',
+        items: [
+          'Ragna, Fauvel, Sylvan, Mortis et Gromm : améliorer leur sort le renforce vraiment, à chaque niveau.',
+          'Céleste et Anselme : leurs soins grandissent avec le niveau du sort, jusqu’à doubler au niveau 50.',
+          'Zahra : ses esprits-renards profitent enfin des bonus d’invocation, le sien compris.',
+          'Ignis, Pyra, Nivéa, Mirabel, Morwen et Astraea : leurs tirs infligent tous les dégâts inscrits sur leur fiche, soit 11 % de plus qu’avant.',
+          'Maëlys : son Averse de givre ralentit davantage que ses flèches, et plus longtemps.',
+          'Gaspard : ses carreaux transpercent entièrement les armures.',
+          'Anselme : sa Litanie renforce les murs, qui encaissent 20 % de dégâts en moins tant qu’elle dure.',
+          'Séraphine et Odrak frappent tous les ennemis présents, sans limite de nombre. Le souffle de Drakonis atteint le bout du champ, même sur un écran très large.',
+          'Arthéon n’efface plus l’élan donné par Fauvel : le plus fort des deux l’emporte.',
+        ],
+      },
+      {
+        title: 'Château et synergies',
+        icon: 'up_tower',
+        items: [
+          'Les mines profitent des bonus de dégâts pour tous, comme la baliste et le canon.',
+          'La synergie des guérisseurs compte aussi pour les soins reçus par les héros.',
+          'L’Académie des Arcanes, le talent Arcanes majeurs et la synergie des mages renforcent toutes les compétences, soins et invocations compris.',
+        ],
+      },
+      {
+        title: 'Des textes plus clairs',
+        icon: 'book',
+        items: [
+          'Compétences : chaque sort affiche son effet réel, en dégâts, en soins ou en cadence.',
+          'Améliorations : les valeurs comptent les bonus de vos héros, de vos talents et de vos colonies, comme pendant la bataille.',
+          'Héros : la fiche annonce ce que rapporte la prochaine promotion.',
+          'Équipements : un avertissement signale les héros à qui la vie ne sert pas.',
+          'Succès, talents et passifs : les textes qui prêtaient à confusion ont été réécrits.',
+        ],
+      },
+    ],
+    cry: 'Les murs sont solides, les comptes aussi !',
+  },
+  {
     version: '1.0.0',
     name: 'Sortie officielle',
     headline: 'La bataille commence !',

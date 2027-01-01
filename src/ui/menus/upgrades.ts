@@ -3,7 +3,7 @@ import { TIER_NAMES, UPGRADES, UpgradeDef } from '../../data/upgrades';
 import { TIER_ARCHERS, TIER_LEVELS } from '../../config/balance';
 import { S } from '../../systems/save';
 import { buyUpgrade, upgradeMax } from '../../systems/economy';
-import { tier, up } from '../../systems/stats';
+import { bonuses, tier, up } from '../../systems/stats';
 import { Box, Button, fit, fitBox, icon, img, phone, stack, title, txt } from '../components/kit';
 import { Menu, Tabs, row } from './menu';
 
@@ -94,6 +94,7 @@ export class UpgradesMenu extends Menu {
       l = up(u.id),
       max = upgradeMax(u.id),
       c = row(s, x, y, w, h),
+      b = bonuses(),
       open = S().best + 1 >= (u.unlock ?? 0);
     const sz = Math.min(124, h - 20);
     c.add(
@@ -116,7 +117,7 @@ export class UpgradesMenu extends Menu {
       return c;
     }
     const capped = l >= max,
-      now = fit(txt(s, sz + 44, 0, u.text(l), 23, { ox: 0, color: '#ffe9b8' }), w - sz - 310),
+      now = fit(txt(s, sz + 44, 0, u.text(l, b), 23, { ox: 0, color: '#ffe9b8' }), w - sz - 310),
       next = fit(
         txt(
           s,
@@ -126,7 +127,7 @@ export class UpgradesMenu extends Menu {
             ? 'Agrandissez le château pour loger plus d’archers.'
             : capped
               ? 'Niveau maximal atteint.'
-              : `Ensuite : ${u.text(l + 1)}`,
+              : `Ensuite : ${u.text(l + 1, b)}`,
           19,
           { ox: 0, color: capped ? '#ff9a8a' : '#a8e88a', stroke: 3 },
         ),
@@ -139,7 +140,7 @@ export class UpgradesMenu extends Menu {
     c.add([now, next]);
     if (u.id !== 'archers') c.add(txt(s, sz + 62 + nt.width, nt.y + 1, 'Niv. ' + l, 21, { ox: 0, color: '#c9bcd8' }));
     if (!capped) {
-      const b = new Button(s, w - 134, h / 2, 228, Math.min(104, h - 24), {
+      const o = new Button(s, w - 134, h / 2, 228, Math.min(104, h - 24), {
         color: 'green',
         label: l ? 'Améliorer' : 'Construire',
         size: 25,
@@ -150,9 +151,9 @@ export class UpgradesMenu extends Menu {
           buyUpgrade(u.id);
         },
       });
-      b.refreshCost();
-      this.btns.push(b);
-      c.add(b);
+      o.refreshCost();
+      this.btns.push(o);
+      c.add(o);
     } else c.add(icon(s, w - 134, h / 2, 'g_check', 60));
     return c;
   }

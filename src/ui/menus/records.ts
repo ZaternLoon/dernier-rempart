@@ -160,7 +160,7 @@ export class StatsMenu extends Menu {
         'up_tower',
         [
           ['Vie du château', num(a.castleHp)],
-          ['Réparation par seconde', pct(a.regen, 2)],
+          ['Réparation par seconde', pct(a.regen * a.heal, 2)],
           ['Mana maximum', num(a.mana)],
           ['Mana par seconde', a.manaRegen.toFixed(1).replace('.', ',')],
           ['Archers en poste', String(a.archers)],

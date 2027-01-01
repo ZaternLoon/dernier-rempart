@@ -293,12 +293,37 @@ const S = {
   /** journal : ouvert du titre et des paramètres, défilé au doigt, gardé au redimensionnement, sans lancer la partie par mégarde */
   async journal(b) {
     const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: avancee() }); await J.pause(600); const doigt = async (t) => { const q = await J.attendreTexte(t); await J.p.touchscreen.tap(q.x, q.y); await J.pause(450); };
-    await doigt('Journal'); await J.attendreTexte('Journal des mises à jour'); await J.attendreTexte('Sortie officielle'); const y = async () => (await J.textes()).find((q) => q.t === 'La bataille commence !')?.y ?? -1e3 /* hors de la page */, y0 = await y();
+    await doigt('Journal'); await J.attendreTexte('Journal des mises à jour'); await J.attendreTexte('Chaque chiffre tient parole'); await doigt('Version 1.0.0'); const y = async () => (await J.textes()).find((q) => q.t === 'La bataille commence !')?.y ?? -1e3 /* hors de la page */, y0 = await y(); vrai(y0 > 0, 'ancienne version relue');
     await J.p.keyboard.press('Space'); await J.p.keyboard.press('Enter'); await J.pause(600); vrai(await J.ev(() => window.jeu.scene.isActive('Title')), 'la partie attend la fin de la lecture');
     const c = await J.contexte.newCDPSession(J.p), touche = (type, yy) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 500, y: yy }] }); await touche('touchStart', 300); for (let i = 1; i <= 8; i++) { await touche('touchMove', 300 - i * 22); await J.pause(30); } await touche('touchEnd'); await J.pause(400); vrai((await y()) < y0 - 60, 'page défilée au doigt');
     await J.taille(915, 412); await J.attendreTexte('Journal des mises à jour'); await J.p.keyboard.press('Escape'); await J.pause(400); vrai(!(await J.voit('Journal des mises à jour')), 'fermé par Échap'); await J.taille(844, 390); vrai(!(await J.voit('Journal des mises à jour')), 'non rouvert');
     await doigt('Journal'); let q = await J.bouton('g_close'); await J.p.touchscreen.tap(...q); await J.pause(400); await doigt('Reprendre la garde'); await J.scene('Ui'); await J.pause(900);
     await J.cliquer('Paramètres'); await J.pause(500); await doigt('Journal des mises à jour'); await J.attendreTexte('Sortie officielle'); await J.taille(915, 412); await J.attendreTexte('Sortie officielle'); q = await J.bouton('g_close'); await J.p.touchscreen.tap(...q); await J.pause(400); await J.attendreTexte('Combattre'); vrai(!(await J.etat()).menu, 'retour au camp'); await ferme(J);
+  },
+  /** les sorts font ce que leur texte annonce : niveau, armure, ralentissement, foule, effets croisés, murs renforcés */
+  async effets_des_sorts(b) {
+    const T = ['ragna', 'fauvel', 'sylvan', 'celeste', 'anselme', 'gaspard', 'maelys', 'seraphine', 'artheon'];
+    const mesure = async (skill) => {
+      const J = await ouvrir(b, { w: 915, h: 412, save: avancee({ upgrades: { castle: 80, arrow: 1 }, heroes: heros(T, 30, 0, skill), slots: T, settings: { ...partie().settings, numbers: false, shake: false } }) }); await J.entrer(); await combattre(J);
+      const r = await J.ev(jeu(`j.loop.sleep(); j.scene.stop('Ui'); let t = performance.now(); const E = b.enemies[0]?.constructor ?? (() => { while (!b.enemies.length) g.sys.step((t += 33), 33); return b.enemies[0].constructor; })(), def = b.enemies[0].def, alea = Math.random;
+        const pas = (s, f) => { for (let i = 0; i < s * 60; i++) { g.sys.step((t += 1000 / 60), 1000 / 60); f?.(); } }, H = (id) => b.heroes.find((h) => h.st.def.id === id), o = {};
+        b.queue = []; b.enemies.forEach((e) => e.destroy()); b.enemies = []; b.guards.forEach((q) => { q.update = () => {}; }); b.heroes.forEach((h) => { h.attendre = h.update.bind(h); }); Math.random = () => 0.5; b.army.regen = 0;
+        const cible = (x, traits = []) => { const e = new E(b, { ...def, traits, weak: undefined, resist: undefined, range: 0, alt: undefined, projectile: undefined }, b.wave, false, x); e.hp = e.maxHp = 1e12; e.speed = e.dmg = 0; const u = e.update.bind(e); e.update = (dt) => { u(dt); e.x = x; }; b.enemies.push(e); return e; };
+        g.tweens.killAll(); b.heroes.forEach((h) => { if (h.melee) { h.x = h.home; h.y = 890; h.down = 0; } });
+        const vide = () => { b.enemies.forEach((e) => e.destroy()); b.enemies = []; }, lance = (h) => { h.skillCd = 0; b.mana = b.army.mana; if (!b.cast(h)) throw new Error('sort refusé ' + h.id); }, calme = () => b.heroes.forEach((h) => { h.cd = 1e9; });
+        const e = cible(1000); pas(2, calme); lance(H('ragna')); pas(2, calme); o.ragna = H('ragna').attackRate() / H('ragna').st.rate; pas(7, calme);
+        lance(H('fauvel')); pas(2, calme); o.fauvel = b.haste.k; lance(H('artheon')); pas(2, calme); o.croises = b.haste.k; pas(9, calme); o.fini = b.haste.k;
+        lance(H('sylvan')); pas(2.5, calme); const l = b.allies.filter((a) => a.kind); o.loups = l.length; o.loup = l[0].dmg / H('sylvan').st.dmg; pas(17, calme);
+        b.hp = b.army.castleHp * 0.05; lance(H('celeste')); pas(2, calme); o.celeste = b.hp / b.army.castleHp - 0.05;
+        b.shield = 0; b.hp = b.army.castleHp * 0.05; lance(H('anselme')); pas(2, calme); const v = b.hp; b.hurtCastle(100, 600, 700); o.mur = v - b.hp; pas(11, calme);
+        vide(); const f = cible(900); pas(1, calme); lance(H('maelys')); let fort = 1; pas(5, () => { calme(); fort = Math.min(fort, f.rate); }); o.givre = fort;
+        const coup = (traits) => { vide(); const q = cible(900, traits); pas(1, calme); const a = q.hp; lance(H('gaspard')); pas(3, calme); return a - q.hp; }; o.armure = coup(['armor']) / coup([]);
+        vide(); const foule = Array.from({ length: 20 }, (_, i) => cible(760 + i * 60)); pas(0.5, calme); foule.forEach((q) => { q.hp = 1e12; }); lance(H('seraphine')); pas(5, calme); o.foule = foule.filter((q) => q.hp < 1e12).length; Math.random = alea; return o;`));
+      await ferme(J); return r;
+    };
+    const [a, z] = await Promise.all([mesure(1), mesure(50)]), pres = (v, w, m, e = 0.02) => vrai(Math.abs(v - w) <= e * Math.max(1, Math.abs(w)), `${m} : ${v} au lieu de ${w}`);
+    pres(a.ragna, 2, 'cadence de Ragna'); vrai(z.ragna > 3.5, 'Ragna au niveau 50'); pres(a.fauvel, 0.6, 'cadence de Fauvel'); vrai(z.fauvel > 1.1, 'Fauvel au niveau 50'); egal(a.loups, 3, 'loups'); pres(z.loup / a.loup, 11.78, 'loups au niveau 50'); vrai(z.celeste > a.celeste * 1.5, 'Céleste au niveau 50');
+    for (const q of [a, z]) { egal(q.croises, q.fauvel, 'Arthéon n’efface pas Fauvel'); egal(q.fini, 0, 'fin de l’élan'); pres(q.mur, 80, 'murs renforcés'); pres(q.givre, 0.5, 'Averse de givre'); pres(q.armure, 1, 'carreaux perforants'); egal(q.foule, 20, 'ennemis jugés'); }
   },
   async tactile(b) {
     const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: partie({ wave: 2, best: 1 }) }); await J.pause(600); let q = await J.attendreTexte('Reprendre la garde'); await J.p.touchscreen.tap(q.x, q.y); await J.scene('Ui'); await J.pause(800); q = await J.attendreTexte('Combattre'); await J.p.touchscreen.tap(q.x, q.y); await phase(J, 'fight'); await J.avancer(8); q = await J.bouton('gear'); await J.p.touchscreen.tap(...q); await J.attendreTexte('Pause'); q = await J.attendreTexte('Reprendre'); await J.p.touchscreen.tap(q.x, q.y); await J.pause(300); vrai(!(await J.etat()).pauseJeu, 'reprise au doigt'); await ferme(J);

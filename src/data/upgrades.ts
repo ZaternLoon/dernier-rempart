@@ -1,6 +1,33 @@
-import { geo } from '../config/balance';
+import {
+  archerDmg,
+  archerRate,
+  ballistaDmg,
+  cannonDmg,
+  castleHp,
+  critChance,
+  geo,
+  manaMax,
+  manaRegen,
+  mineCount,
+  mineDmg,
+  wallRegen,
+} from '../config/balance';
 import type { Cost } from './types';
 import { num, pct } from '../utils/format';
+
+/** Ce que les héros en place, les talents et les colonies ajoutent à une amélioration (`bonuses()` dans systems/stats.ts). */
+export interface Bonus {
+  castleHp: number;
+  regen: number;
+  heal: number;
+  mana: number;
+  manaRegen: number;
+  archerDmg: number;
+  archerRate: number;
+  crit: number;
+  all: number;
+}
+const NONE: Bonus = { castleHp: 1, regen: 0, heal: 1, mana: 1, manaRegen: 1, archerDmg: 1, archerRate: 1, crit: 0, all: 1 };
 
 export interface UpgradeDef {
   id: string;
@@ -9,12 +36,12 @@ export interface UpgradeDef {
   icon: string;
   max: number;
   cost: (lvl: number) => Cost;
-  text: (lvl: number) => string;
+  /** valeur atteinte au niveau donné, bonus compris ; les « +X % » ne disent que l'apport de l'amélioration */
+  text: (lvl: number, b?: Bonus) => string;
   unlock?: number;
   note: string;
 }
 
-import { archerDmg, archerRate, castleHp } from '../config/balance';
 const g = (a: number, k: number, r: number) => {
   const f = geo(a, k, r);
   return (l: number): Cost => ({ gold: f(l) });
@@ -29,7 +56,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_tower',
     max: 999,
     cost: g(46, 0.3, 1.06),
-    text: (l) => `${num(castleHp(l))} points de vie`,
+    text: (l, b = NONE) => `${num(castleHp(l) * b.castleHp)} points de vie`,
     note: 'Nouvelle apparence aux niveaux 5, 14, 28, 48 et 75.',
   },
   {
@@ -39,7 +66,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_wall',
     max: 60,
     cost: g(180, 0.6, 1.13),
-    text: (l) => `${pct(l * 0.0008, 2)} de vie réparée par seconde`,
+    text: (l, b = NONE) => `${pct((wallRegen(l) + b.regen) * b.heal, 2)} de vie réparée par seconde`,
     note: 'Réparent le mur en plein combat.',
   },
   {
@@ -49,7 +76,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_manaflask',
     max: 80,
     cost: g(120, 0.5, 1.11),
-    text: (l) => `${100 + l * 6} points de mana`,
+    text: (l, b = NONE) => `${num(manaMax(l) * b.mana)} points de mana`,
     note: 'Réserve commune à toutes les compétences.',
   },
   {
@@ -59,7 +86,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_regen',
     max: 60,
     cost: g(150, 0.5, 1.12),
-    text: (l) => `${(5 + l * 0.35).toFixed(1).replace('.', ',')} mana par seconde`,
+    text: (l, b = NONE) => `${(manaRegen(l) * b.manaRegen).toFixed(1).replace('.', ',')} mana par seconde`,
     note: 'Le mana revient plus vite.',
   },
   {
@@ -69,7 +96,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_arrow',
     max: 999,
     cost: g(30, 0.28, 1.058),
-    text: (l) => `${num(archerDmg(l))} dégâts par flèche`,
+    text: (l, b = NONE) => `${num(archerDmg(l) * b.archerDmg)} dégâts par flèche`,
     note: 'Aux niveaux 20, 50 et 100, les flèches changent d’aspect.',
   },
   {
@@ -79,7 +106,10 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_rate',
     max: 50,
     cost: g(70, 0.5, 1.125),
-    text: (l) => `${archerRate(l).toFixed(2).replace('.', ',')} tir par seconde`,
+    text: (l, b = NONE) => {
+      const r = archerRate(l) * b.archerRate;
+      return `${r.toFixed(2).replace('.', ',')} tir${r >= 1.995 ? 's' : ''} par seconde et par archer`;
+    },
     note: 'Plus de flèches dans le ciel.',
   },
   {
@@ -111,7 +141,7 @@ export const UPGRADES: UpgradeDef[] = [
     max: 200,
     unlock: 5,
     cost: g(260, 0.5, 1.072),
-    text: (l) => (l ? `${num(26 * (1 + 0.24 * (l - 1)) * Math.pow(1.03, l - 1))} dégâts perforants` : 'À construire'),
+    text: (l, b = NONE) => (l ? `${num(ballistaDmg(l) * b.all)} dégâts perforants` : 'À construire'),
     note: 'Traverse plusieurs ennemis en ligne.',
   },
   {
@@ -122,7 +152,7 @@ export const UPGRADES: UpgradeDef[] = [
     max: 200,
     unlock: 12,
     cost: g(900, 0.5, 1.074),
-    text: (l) => (l ? `${num(44 * (1 + 0.24 * (l - 1)) * Math.pow(1.03, l - 1))} dégâts de zone` : 'À construire'),
+    text: (l, b = NONE) => (l ? `${num(cannonDmg(l) * b.all)} dégâts de zone` : 'À construire'),
     note: 'Lent, bruyant, convaincant.',
   },
   {
@@ -133,10 +163,8 @@ export const UPGRADES: UpgradeDef[] = [
     max: 60,
     unlock: 20,
     cost: g(2400, 0.6, 1.14),
-    text: (l) =>
-      l
-        ? `${Math.min(6, 1 + Math.floor(l / 8))} mines par vague, ${num(160 * (1 + 0.3 * (l - 1)) * Math.pow(1.05, l - 1))} dégâts`
-        : 'À enterrer',
+    text: (l, b = NONE) =>
+      l ? `${mineCount(l)} mine${mineCount(l) > 1 ? 's' : ''} par vague, ${num(mineDmg(l) * b.all)} dégâts` : 'À enterrer',
     note: 'Posées avant chaque bataille.',
   },
   {
@@ -156,7 +184,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_plate',
     max: 150,
     cost: g(160, 0.45, 1.086),
-    text: (l) => `+${pct(l * 0.05)} de vie des héros`,
+    text: (l) => `+${pct(l * 0.05)} de vie des héros au sol`,
     note: 'Pour ceux qui combattent au pied du mur.',
   },
   {
@@ -166,7 +194,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_crit',
     max: 40,
     cost: g(400, 0.8, 1.16),
-    text: (l) => `${pct(0.05 + l * 0.006, 1)} de chances de critique`,
+    text: (l, b = NONE) => `${pct(critChance(l) + b.crit, 1)} de chances de critique`,
     note: 'Un critique inflige au moins le double.',
   },
   {
@@ -200,7 +228,7 @@ export interface TalentDef {
   branch: 'guerre' | 'magie' | 'royaume';
   need: number;
 }
-/** Talents : 1 point toutes les 2 vagues inédites. `need` = points déjà dépensés dans la branche. */
+/** Talents : 1 point toutes les 2 vagues inédites, et 1 de plus toutes les 10. `need` = points déjà dépensés dans la branche. */
 export const TALENTS: TalentDef[] = [
   {
     id: 't_archer',
@@ -245,7 +273,7 @@ export const TALENTS: TalentDef[] = [
     max: 10,
     branch: 'magie',
     need: 0,
-    text: (l) => `+${pct(l * 0.07)} de dégâts des compétences`,
+    text: (l) => `+${pct(l * 0.07)} de puissance des compétences`,
   },
   {
     id: 't_mana',

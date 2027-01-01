@@ -6,7 +6,7 @@ import { equip, levelItem, merge, mergeCandidates, ownerOf, salvage, salvageValu
 import { ownedHeroes } from '../../systems/stats';
 import { bus } from '../../core/events';
 import { pct } from '../../utils/format';
-import { Box, Button, face, fit, icon, img, itemSlot, phone, slice, title, txt } from '../components/kit';
+import { Box, Button, face, fit, icon, img, itemSlot, phone, slice, stack, title, txt } from '../components/kit';
 import { Menu, Tabs } from './menu';
 
 const SLOTS: [EquipSlot | null, string][] = [
@@ -180,23 +180,28 @@ export class GearMenu extends Menu {
     if (b.sub) stat(404 - up, b.sub, sv(it.lvl), 22, '#bfe6ff');
     const cur = S().items.find((q) => q.uid === S().heroes[this.hero].gear[b.slot]);
     const hn = HERO[this.hero].name;
-    c.add(
-      fit(
-        txt(
-          s,
-          W / 2,
-          462 - up,
-          o
-            ? `Porté par ${HERO[o].name}`
-            : cur
-              ? `${hn} porte : ${EQUIP[cur.base].name}, ${RARITY[cur.rarity].name.toLowerCase()}`
-              : `${hn} n’a rien à cet emplacement`,
-          19,
-          { color: '#c9bcd8' },
-        ),
-        W - 50,
+    const worn = fit(
+      txt(
+        s,
+        W / 2,
+        462 - up,
+        o
+          ? `Porté par ${HERO[o].name}`
+          : cur
+            ? `${hn} porte : ${EQUIP[cur.base].name}, ${RARITY[cur.rarity].name.toLowerCase()}`
+            : `${hn} n’a rien à cet emplacement`,
+        19,
+        { color: '#c9bcd8' },
       ),
+      W - 50,
     );
+    c.add(worn);
+    // les tireurs restent à l'abri : autant le dire avant de leur donner de la vie
+    if (HERO[this.hero].role === 'ranged' && (b.stat === 'hp' || b.sub === 'hp')) {
+      const n = fit(txt(s, W / 2, 0, `${hn} tire à l’abri des tours : la vie ne lui sert pas`, 19, { color: '#ffb39a' }), W - 50);
+      stack(462 - up - (worn.displayHeight + n.displayHeight - 8) / 2, -8, worn, n);
+      c.add(n);
+    }
     c.add(
       new Button(
         s,

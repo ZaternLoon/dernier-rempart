@@ -93,7 +93,7 @@ export const COLONIES: ColonyDef[] = [
     env: 'marais',
     unlock: 42,
     cost: c(90000, 0.8, 1.16),
-    buff: { id: 'skill', value: (l) => l * 0.03, text: (l) => `+${pct(l * 0.03)} de dégâts des compétences` },
+    buff: { id: 'skill', value: (l) => l * 0.03, text: (l) => `+${pct(l * 0.03)} de puissance des compétences` },
     desc: 'Les étudiants y disparaissent parfois. Rarement longtemps.',
     x: 0.8,
     y: 0.49,

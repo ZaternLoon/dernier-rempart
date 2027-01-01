@@ -618,7 +618,7 @@ export function itemSlot(
   const c = s.add.container(x, y);
   c.add(img(s, 0, 0, 'slot_' + rarity).setDisplaySize(size, size));
   if (ic) c.add(icon(s, 0, -1, ic, size * 0.66, atlas));
-  if (lvl) c.add(inside(txt(s, size * 0.37, 0, String(lvl), size * 0.21, { ox: 1 }), size));
+  if (lvl) c.add(inside(txt(s, size * 0.37, 0, String(lvl), Math.max(13, size * 0.21), { ox: 1 }), size));
   return c;
 }
 /** Portrait rond-carré d'un héros (visage recadré) dans son cadre de rareté. */

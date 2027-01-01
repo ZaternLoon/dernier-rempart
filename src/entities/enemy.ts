@@ -175,8 +175,7 @@ export class Enemy extends Actor {
     if (t) {
       b.hurtAlly(t, this.dmg, this);
       if (this.has('web') && Math.random() < 0.35) {
-        t.slow = 2.5;
-        t.slowK = 0.5;
+        t.slows.add(2.5, 0.5);
       }
     } else b.hurtCastle(this.dmg, this.x - this.w * 0.4, this.cy + rnd(-20, 30), this.boss);
     if (this.boss) {

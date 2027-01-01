@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CASTLE_X, DEPTH, GROUND_Y, LANE_TOP, WALL_X } from '../config/layout';
-import { isBossWave, waveBonusGold } from '../config/balance';
+import { ballistaDmg, cannonDmg, isBossWave, mineCount, mineDmg, waveBonusGold } from '../config/balance';
 import { unitAnims } from '../core/assets';
 import { bus } from '../core/events';
 import type { Element } from '../data/types';
@@ -10,9 +10,11 @@ import type { Actor } from '../entities/actor';
 import type { CastleView } from '../entities/castle';
 import type { Fx } from '../effects/fx';
 import { S } from '../systems/save';
+import { FROZEN, LITANY } from '../systems/spells';
 import { Army, HeroStats, army, heroStats, up } from '../systems/stats';
 import { Spawn, buildWave } from '../systems/waves';
 import { rnd } from '../utils/format';
+import { Timed } from '../utils/timed';
 import { Proj, arrow, foeShot, straight, updateProj } from './projectiles';
 
 export interface HitOpt {
@@ -59,8 +61,9 @@ export class Battle {
   killed = 0;
   time = 0;
   goldWon = 0;
-  hasteT = 0;
-  hasteK = 0;
+  /** cadence offerte aux archers par les sorts */
+  readonly haste = new Timed();
+  /** litanie : secondes restantes et part de vie réparée par seconde ; les murs sont renforcés tant qu'elle dure */
   regenT = 0;
   regenK = 0;
   boss?: Enemy;
@@ -139,7 +142,8 @@ export class Battle {
     this.hp = this.army.castleHp;
     this.mana = Math.min(this.army.mana, Math.max(this.mana, this.army.mana * 0.6));
     this.shield = 0;
-    this.hasteT = this.regenT = this.lowWarn = 0;
+    this.regenT = this.lowWarn = 0;
+    this.haste.clear();
     this.boss = undefined;
     this.castle.repair();
     // ligne de front en quinconce devant la porte
@@ -154,7 +158,7 @@ export class Battle {
   private layMines() {
     const l = up('bombs');
     if (!l) return;
-    const n = Math.min(6, 1 + Math.floor(l / 8));
+    const n = mineCount(l);
     for (let i = 0; i < n; i++) {
       const x = 860 + (this.W - 1060) * ((i + 0.5) / n),
         y = rnd(LANE_TOP + 12, LANE_TOP + 86);
@@ -214,7 +218,7 @@ export class Battle {
       const heal = this.army.castleHp * (this.army.regen + (this.regenT > 0 ? this.regenK : 0)) * dt * this.army.heal;
       if (this.hp > 0) this.hp = Math.min(this.army.castleHp, this.hp + heal);
       if (this.regenT > 0) this.regenT -= dt;
-      if (this.hasteT > 0) this.hasteT -= dt;
+      this.haste.tick(dt);
       if (this.shield > 0) {
         this.shield = Math.max(0, this.shield - this.shieldMax * 0.06 * dt);
         this.castle.dome(this.shield / this.shieldMax);
@@ -269,8 +273,7 @@ export class Battle {
       if (!e) continue;
       m.o.destroy();
       this.mines.splice(i, 1);
-      const l = up('bombs');
-      this.blast(m.x, m.y - 30, 130, 160 * (1 + 0.3 * (l - 1)) * Math.pow(1.05, l - 1), 'feu', { fx: 'explosion', scale: 0.8 });
+      this.blast(m.x, m.y - 30, 130, mineDmg(up('bombs')) * this.army.all, 'feu', { fx: 'explosion', scale: 0.8 });
     }
   }
   private defenses(dt: number) {
@@ -286,7 +289,7 @@ export class Battle {
       const p = this.castle.fire('ballista');
       this.sfx('ballista', 0.6);
       straight(this, 'p_bolt', p.x, p.y, 1350, {
-        dmg: 26 * (1 + 0.24 * (b - 1)) * Math.pow(1.03, b - 1) * all,
+        dmg: ballistaDmg(b) * all,
         pierce: 5,
         scale: 0.62,
         elem: 'physique',
@@ -302,7 +305,7 @@ export class Battle {
       this.fx.play('smoke', p.x + 20, p.y - 6, { scale: 0.7 });
       this.fx.shake(0.002, 90);
       const t = this.densest(150) ?? mob;
-      const dmg = 44 * (1 + 0.24 * (c - 1)) * Math.pow(1.03, c - 1) * all;
+      const dmg = cannonDmg(c) * all;
       arrow(this, 'p_cannonball', p.x, p.y, t, {
         arc: 150,
         speed: 820,
@@ -348,23 +351,20 @@ export class Battle {
 
   // ---------------------------------------------------------------- dégâts
   /** Coup d'un héros : applique critique, passifs d'altération et bonus de boss. */
-  hit(e: Enemy, dmg: number, st: HeroStats, big = true) {
+  hit(e: Enemy, dmg: number, st: HeroStats, pierce?: number) {
     const p = st.def.passiveId;
     if (!e.dead) {
       if (p === 'burn') {
-        e.burn = 3;
+        e.burn = Math.max(e.burn, 3);
         e.burnDps = Math.max(e.burnDps, dmg * 0.22);
       }
-      if (p === 'slow') {
-        e.slow = 2.2;
-        e.slowK = 0.6;
-      }
+      if (p === 'slow') e.slows.add(2.2, 0.4);
       if (p === 'poisonHit') {
-        e.pois = 4;
+        e.pois = Math.max(e.pois, 4);
         e.poisDps = Math.max(e.poisDps, dmg * 0.25);
       }
     }
-    this.hurt(e, dmg, { elem: st.def.element, crit: st.crit, critDmg: st.critDmg, boss: st.boss, big });
+    this.hurt(e, dmg, { elem: st.def.element, crit: st.crit, critDmg: st.critDmg, boss: st.boss, pierce, big: true });
   }
   hurt(e: Enemy, dmg: number, o: HitOpt = {}) {
     if (e.dead) return;
@@ -383,7 +383,7 @@ export class Battle {
     }
     if (e.warded > 0) k *= 0.6;
     if (e.boss) k *= o.boss ?? this.army.boss;
-    if (e.freeze > 0) k *= 1.15;
+    if (e.freeze > 0) k *= FROZEN;
     const cr = !o.dot && Math.random() < (o.crit ?? this.army.crit);
     if (cr) {
       k *= o.critDmg ?? this.army.critDmg;
@@ -491,10 +491,7 @@ export class Battle {
       if (Math.abs(e.cy - y) > r + e.h * 0.6) return;
       const k = 1 - 0.35 * (dx / r);
       if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun);
-      if (o.slow) {
-        e.slow = Math.max(e.slow, o.slow);
-        e.slowK = 0.5;
-      }
+      if (o.slow) e.slows.add(o.slow, 0.5);
       if (o.freeze) e.freeze = Math.max(e.freeze, o.freeze * (e.boss ? 0.25 : 1));
       if (o.knock && !e.boss) e.vxKnock = o.knock;
       if (o.st) this.hit(e, dmg * k, o.st);
@@ -544,7 +541,7 @@ export class Battle {
   }
   hurtCastle(dmg: number, x: number, y: number, big = false) {
     if (this.phase !== 'fight') return;
-    dmg *= this.army.reduce;
+    dmg *= this.army.reduce * (this.regenT > 0 ? 1 - LITANY.guard : 1);
     if (this.shield > 0) {
       const q = Math.min(this.shield, dmg);
       this.shield -= q;

@@ -155,7 +155,7 @@ export function straight(b: Battle, k: string, x: number, y: number, v: number, 
     px: x,
     py: y,
     onPass: (e) => {
-      if (o.st) b.hit(e, o.dmg, o.st);
+      if (o.st) b.hit(e, o.dmg, o.st, o.armor);
       else b.hurt(e, o.dmg, { elem: o.elem, pierce: o.armor, big: true });
       b.fx.play(o.fx ?? 'hit', e.x, e.cy, { scale: o.fxScale ?? 0.5, angle: rnd(0, 90) });
     },
@@ -272,7 +272,7 @@ export function heroShot(b: Battle, h: Hero) {
     if (!t) continue;
     const hit = (px: number, py: number, e?: Enemy) => {
       impact(b, d.projectile!, px, py, d.aoe ?? 0);
-      if (d.aoe) b.blast(px, py, d.aoe, st.dmg * 0.9, d.element, { st, sfx: '' });
+      if (d.aoe) b.blast(px, py, d.aoe, st.dmg, d.element, { st, sfx: '' });
       else if (e) b.hit(e, st.dmg, st);
       else {
         const q = b.enemies.find((z) => !z.dead && Math.abs(z.x - px) < 70);

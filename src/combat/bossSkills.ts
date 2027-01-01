@@ -93,8 +93,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
         f.play('ice', e.x - 150, e.y + 12, { oy: 0.86, scale: 1.3 });
         b.heroes.forEach((h) => {
           if (h.dead) return;
-          h.slow = 4;
-          h.slowK = 0.5;
+          h.slows.add(4, 0.5);
           h.cd += 1;
           if (h.melee) b.hurtAlly(h, d * 0.5, e);
         });
