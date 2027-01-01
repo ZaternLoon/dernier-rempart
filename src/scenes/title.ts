@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { TEST } from '../config/edition';
 import { bus } from '../core/events';
 import { Button, txt } from '../ui/components/kit';
 import { JournalMenu } from '../ui/menus/journal';
@@ -88,6 +89,7 @@ export class Title extends Phaser.Scene {
     txt(this, W / 2, 930, S().best ? `Meilleure vague : ${S().best}` : 'La horde approche. Il ne reste que vous.', 28, {
       color: '#ffe6b0',
     });
+    if (TEST) txt(this, W / 2, 1008, 'Version de test, partie séparée', 32, { color: '#9fe8ff' });
     new Button(this, 176, 84, 280, 104, { color: 'blue', label: 'Journal', icon: 'up_tome', iconSize: 66, size: 32, cb: () => this.read() });
     this.journal = undefined;
     if (this.reading) this.read(this.reading);

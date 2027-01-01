@@ -45,6 +45,16 @@ self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => P
 
 Le journal s'ouvre depuis l'écran-titre et depuis les paramètres ; sa liste et sa mise en page s'adaptent seules.
 
+## Version de test
+`npm run build:essai` compile le même code dans `dist-essai/` (jamais versionné), à essayer avant toute mise en ligne. Elle se distingue du jeu public par :
+- sa partie, sous la clé `dernier-rempart.essai` : deux adresses d'un même domaine partagent le même stockage, et avec la même clé elle écraserait celle du joueur ;
+- son nom, ses icônes barrées d'un bandeau « TEST » (`tools/ui/essai.py`, `src/app/essai/`) et une mention sur l'écran-titre : installées côte à côte, les deux applications ne se confondent pas ;
+- ses codes de sauvegarde, précédés de `ESSAI.` : elle accepte une copie de la vraie partie, mais le jeu public refuse les siens, dont il effacerait les héros et objets qu'il ne connaît pas encore.
+
+Tout passe par la constante `TEST` (`src/config/edition.ts`), connue à la compilation : rien n'en reste dans la version publique, ce que vérifie `npm run test:essai`.
+
+Une mise à jour se développe sur une branche, s'essaie dans la version de test, puis rejoint `main` une fois validée : seule `main` est mise en ligne.
+
 ## Format des planches
 JSON Phaser « hash » et image WebP. Images nommées `<animation>_<n>`. Les métadonnées ajoutent :
 ```json
@@ -108,6 +118,7 @@ URL=http://localhost:4173/ npm run test:jeu
 URL=http://localhost:4173/ node tests/jeu/regression.mjs defaite_et_revanche clavier
 ```
 - `npm run build && npm run test:application` : la version compilée, servie dans un sous-dossier comme en ligne. Chromium juge si elle est installable, l'installe et l'ouvre ; le jeu est relancé sans réseau, pendant une panne du serveur, après une nouvelle version et après une publication incomplète.
+- `npm run build && npm run build:essai && npm run test:essai` : le jeu public et la version de test dans un même navigateur et sur un même domaine. Jouer, tout effacer ou échanger des codes dans l'une ne change rien à la partie de l'autre ; les deux s'installent côte à côte. Pour jouer les autres scénarios sur la version de test : `CLE=dernier-rempart.essai`.
 - `npm run test:affichage` : ouvre plus de 350 états d'écran (menus, fiches, fenêtres, messages, bataille, cas extrêmes) et mesure chaque texte, bouton et image réellement peints : chevauchements, débordements de cadre, textes trop petits ou écrasés, images déformées, éléments hors de l'écran. À lancer sur le serveur de développement (`npm run dev`). Options : tailles dans `TAILLES` (`m` = tactile), captures dans `PHOTOS`, partage du travail dans `PART` :
 ```
 TAILLES=1920x1200,667x375m PHOTOS=captures node tests/jeu/affichage.mjs heros colonies

@@ -7,12 +7,14 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "build:essai": "tsc --noEmit && vite build --mode essai",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "node tests/verifier.mjs",
     "test:jeu": "node tests/jeu/regression.mjs",
     "test:affichage": "node tests/jeu/affichage.mjs",
     "test:application": "node tests/jeu/application.mjs",
+    "test:essai": "node tests/jeu/essai.mjs",
     "simulation": "node tests/simulation.mjs"
   },
   "dependencies": {

@@ -6,6 +6,7 @@ import { EQUIP, EQUIP_MAX, RARITIES } from '../data/equipment';
 import { HERO } from '../data/heroes';
 import { TALENTS, UPGRADE } from '../data/upgrades';
 import { bus } from '../core/events';
+import { TEST } from '../config/edition';
 
 export interface HeroState {
   lvl: number;
@@ -69,7 +70,10 @@ export interface SaveData {
   seen: string[];
 }
 
-const KEY = 'dernier-rempart.sauvegarde';
+// La version de test a sa propre partie : deux adresses d'un même domaine partagent le même stockage, et elle effacerait la vraie.
+const KEY = TEST ? 'dernier-rempart.essai' : 'dernier-rempart.sauvegarde';
+/** En tête des codes de la version de test : le jeu public les refuse, il en perdrait les nouveautés qu'il ne connaît pas encore. */
+const MARK = 'ESSAI.';
 const BACKUP = KEY + '.bak';
 const OWNER = KEY + '.fenetre';
 const VERSION = 1;
@@ -278,10 +282,11 @@ class Save {
     }
   }
   export() {
-    return btoa(unescape(encodeURIComponent(JSON.stringify(this.data))));
+    const code = btoa(unescape(encodeURIComponent(JSON.stringify(this.data))));
+    return TEST ? MARK + code : code;
   }
   import(s: string) {
-    this.data = repair(JSON.parse(decodeURIComponent(escape(atob(s.trim())))));
+    this.data = repair(JSON.parse(decodeURIComponent(escape(atob(TEST ? s.trim().replace(MARK, '') : s.trim())))));
     this.away = 0;
     this.write();
   }

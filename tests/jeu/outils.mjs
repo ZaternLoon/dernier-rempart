@@ -4,7 +4,8 @@ import fs from 'fs';
 const req = createRequire(import.meta.url);
 const pw = (() => { try { return req('playwright'); } catch { return req('playwright-core'); } })();
 export const URL_JEU = process.env.URL ?? 'http://localhost:5173/';
-export const CLE = 'dernier-rempart.sauvegarde';
+/** clé de la sauvegarde ; CLE=dernier-rempart.essai pour jouer les scénarios sur la version de test */
+export const CLE = process.env.CLE ?? 'dernier-rempart.sauvegarde';
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 const BINAIRE = process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {};
 export const navigateur = () => pw.chromium.launch({ args: [...GL, ...(process.env.GC ? ['--js-flags=--expose-gc', '--enable-precise-memory-info'] : [])], ...BINAIRE });
@@ -44,7 +45,7 @@ export async function ouvrir(b, { w = 1280, h = 720, mobile = false, save, brut,
   if (attendre) await J.scene('Title');
   return J;
 }
-function piloter(p, erreurs) {
+export function piloter(p, erreurs) {
   const J = { p, erreurs, pause: (ms) => p.waitForTimeout(ms) };
   J.ev = (f, a) => p.evaluate(f, a);
   J.quand = (f, a, t = 30000) => p.waitForFunction(f, a, { timeout: t, polling: 60 });
