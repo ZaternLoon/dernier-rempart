@@ -98,6 +98,16 @@ export class SettingsMenu extends Menu {
       },
     );
     a.add(
+      new Button(s, W / 2, H - 187, W - 60, 86, {
+        color: 'blue',
+        label: 'Journal des mises à jour',
+        icon: 'up_tome',
+        iconSize: 54,
+        size: 26,
+        cb: () => bus.emit('open', 'journal', { at: 0 }),
+      }),
+    );
+    a.add(
       new Button(s, W / 2, H - 78, W - 60, 86, {
         color: 'blue',
         label: 'Plein écran',

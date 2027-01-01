@@ -21,6 +21,7 @@ import { ResourceBar, resRight } from '../ui/hud/resources';
 import { ColoniesMenu } from '../ui/menus/colonies';
 import { GearMenu, GearOpen } from '../ui/menus/gear';
 import { HeroesMenu } from '../ui/menus/heroes';
+import { JournalMenu } from '../ui/menus/journal';
 import { Menu } from '../ui/menus/menu';
 import { AchievementsMenu, StatsMenu } from '../ui/menus/records';
 import { SettingsMenu } from '../ui/menus/settings';
@@ -425,6 +426,9 @@ export class Ui extends Phaser.Scene {
         break;
       case 'statistiques':
         show(new StatsMenu(this));
+        break;
+      case 'journal':
+        show(new JournalMenu(this, o));
         break;
       case 'parametres':
         show(

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { bus } from '../core/events';
 import { Button, txt } from '../ui/components/kit';
+import { JournalMenu } from '../ui/menus/journal';
 import { S } from '../systems/save';
 import { rnd } from '../utils/format';
 
@@ -21,6 +22,9 @@ export const TITLE_CAST = [...LEFT, ...RIGHT].map((p) => p[0]);
 export class Title extends Phaser.Scene {
   private bg!: Phaser.GameObjects.Image;
   private logo!: Phaser.GameObjects.Image;
+  private journal?: JournalMenu;
+  /** version du journal en cours de lecture, retrouvée après un redimensionnement */
+  private reading?: { at: number };
   constructor() {
     super('Title');
   }
@@ -62,7 +66,7 @@ export class Title extends Phaser.Scene {
     for (let i = 0; i < 6; i++) this.time.delayedCall(600 + i * 900, () => this.glint(W));
     this.time.addEvent({ delay: 1600, loop: true, callback: () => this.glint(W) });
     const go = () => {
-      if (leaving) return;
+      if (leaving || this.journal) return;
       leaving = true;
       bus.emit('sfx', 'horn', 0.8);
       this.cameras.main.fadeOut(350, 10, 5, 18);
@@ -76,13 +80,23 @@ export class Title extends Phaser.Scene {
       size: 38,
       cb: go,
     });
-    this.input.keyboard?.on('keydown-SPACE', go).on('keydown-ENTER', go);
+    this.input.keyboard
+      ?.on('keydown-SPACE', go)
+      .on('keydown-ENTER', go)
+      .on('keydown-ESC', () => this.journal?.close());
     this.tweens.add({ targets: b, scale: 1.035, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     txt(this, W / 2, 930, S().best ? `Meilleure vague : ${S().best}` : 'La horde approche. Il ne reste que vous.', 28, {
       color: '#ffe6b0',
     });
+    new Button(this, 176, 84, 280, 104, { color: 'blue', label: 'Journal', icon: 'up_tome', iconSize: 66, size: 32, cb: () => this.read() });
+    this.journal = undefined;
+    if (this.reading) this.read(this.reading);
     this.cameras.main.fadeIn(400, 10, 5, 18);
     bus.emit('pret');
+  }
+  private read(view = { at: 0 }) {
+    this.journal = new JournalMenu(this, (this.reading = view));
+    this.journal.onClose = () => (this.journal = this.reading = undefined);
   }
   /** Personnage peint, posé au sol et animé d'une respiration (ou d'un vol plané). */
   private pose([id, , y, h0, fly]: Pose, x: number, i: number, size: number) {
