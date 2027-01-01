@@ -1,0 +1,20 @@
+{
+  "name": "Dernier Rempart",
+  "short_name": "Dernier Rempart",
+  "description": "Défendez votre château contre des vagues sans fin avec 33 héros, des archers et des sorts dévastateurs.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d0716",
+  "theme_color": "#0d0716",
+  "categories": ["games"],
+  "icons": [
+    { "src": "./icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icones/icone-pleine-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icones/icone-pleine-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
