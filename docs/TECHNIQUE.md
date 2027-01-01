@@ -50,7 +50,7 @@ URL=http://localhost:5173/ node tests/simulation.mjs 50 0 1
 ```
 
 ## Sauvegarde
-`localStorage`, clé `dernier-rempart.sauvegarde`, avec copie de secours. Écriture toutes les 8 secondes, après chaque vague et à la fermeture. Les champs manquants d'une ancienne version sont complétés au chargement. Les colonies produisent hors ligne à 50 %, pendant 10 heures au plus. Un code permet de transférer la partie.
+`localStorage`, clé `dernier-rempart.sauvegarde`, avec copie de secours. Écriture toutes les 8 secondes, après chaque vague et à la fermeture. Les champs manquants d'une ancienne version sont complétés au chargement. Pendant une absence, 10 heures au plus, les colonies produisent normalement et la garnison rapporte la moitié de l'or d'une vague par minute environ ; une absence reste due tant qu'elle n'a pas été créditée. Un code permet de transférer la partie.
 
 Chaque lecture passe par `repair()` (`systems/save.ts`) : valeurs ramenées dans leurs bornes, identifiants inconnus écartés, objets portés une seule fois. Une sauvegarde illisible est mise de côté sous `dernier-rempart.sauvegarde.illisible` et la copie de secours prend le relais. Une seule fenêtre écrit à la fois : ouvrir le jeu ailleurs met la première en attente.
 

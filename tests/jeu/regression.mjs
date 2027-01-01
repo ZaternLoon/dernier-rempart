@@ -49,6 +49,42 @@ const S = {
     await J.taille(1000, 740); await J.attendreTexte('Talents'); await J.p.keyboard.press('Escape'); await J.pause(300); await J.taille(1280, 720); await J.attendreTexte('Combattre');
     vrai(!(await J.etat()).menu, 'menu fermé non rouvert'); await ferme(J);
   },
+  /** chaque redimensionnement reconstruit l'interface : aucun menu ne doit rester abonné derrière */
+  async abonnements_liberes(b) {
+    const J = await ouvrir(b, { save: avancee(), init: () => { const add = Set.prototype.add; window.__sets = new Set(); Set.prototype.add = function (x) { if (typeof x === 'function') add.call(window.__sets, this); return add.call(this, x); }; } }); await J.entrer();
+    const abonnes = () => J.ev(() => [...window.__sets].reduce((n, q) => n + q.size, 0)), repos = await abonnes(); vrai(repos > 20, 'compteur branché');
+    for (const n of ['Équipements', 'Ressources', 'Héros']) {
+      await J.cliquer(n); await J.quand(() => window.jeu.scene.getScene('Ui').menu, null, 60000); await J.pause(200); const ouvert = await abonnes();
+      for (const w of [1000, 1100, 1200, 1280]) await J.taille(w, 720); await J.quand(() => window.jeu.scene.getScene('Ui').menu, null, 20000); egal(await abonnes(), ouvert, n + ' rouvert sans doublon');
+      await J.p.keyboard.press('Escape'); await J.pause(300); egal(await abonnes(), repos, n + ' refermé');
+    }
+    await ferme(J);
+  },
+  /** l'absence reste due tant qu'elle n'a pas été créditée, même si le jeu est refermé entre-temps */
+  async absence_non_creditee(b) {
+    const J = await ouvrir(b, { save: partie({ best: 12, wave: 13, time: Date.now() - 2 * 3600e3, colonies: { ferme: 3 } }) }); await J.pause(600);
+    await J.ev(() => window.dispatchEvent(new Event('pagehide'))); await J.p.reload(); await J.entrer(); await J.attendreTexte(/Bon retour/); const g = (await J.sauve()).res.gold; vrai(g > 1000, 'gains versés à la seconde visite');
+    await J.p.keyboard.press('Escape'); await J.p.reload(); await J.entrer(); egal((await J.sauve()).res.gold, g, 'versés une seule fois'); await ferme(J);
+  },
+  /** un combat lancé pendant le chargement d'un menu : ni voile ni sablier par-dessus */
+  async combat_pendant_un_chargement(b) {
+    let lent = false; const J = await ouvrir(b, { save: avancee(), route: (p) => p.route('**/assets/**', async (r) => { if (lent && /map\.webp/.test(r.request().url())) await new Promise((q) => setTimeout(q, 9000)); await r.continue(); }) }); await J.entrer(); lent = true;
+    await J.cliquer('Colonies'); await J.pause(700); const voiles = () => J.ev(() => window.jeu.scene.getScene('Ui').children.list.filter((o) => o.depth === 98 || o.depth === 99).length); vrai((await voiles()) > 0, 'sablier affiché');
+    await J.p.keyboard.press('Space'); await phase(J, 'fight', 60000); egal(await voiles(), 0, 'écran dégagé'); await ferme(J);
+  },
+  async abandon_et_aide(b) {
+    const J = await ouvrir(b, { save: partie({ tuto: 1 }) }); await J.entrer(); await combattre(J); await J.avancer(6); await J.attendreTexte(/Touchez une compétence/); await J.p.keyboard.press('Escape'); await J.cliquer('Abandonner la vague'); await J.attendreTexte('Combattre'); await J.pause(400); vrai(!(await J.voit(/Touchez une compétence/)), 'bulle retirée'); await ferme(J);
+  },
+  async volume_importe(b) {
+    const J = await ouvrir(b, { save: avancee() }); await J.entrer(); const son = () => J.ev(() => window.jeu.sound.sounds.filter((q) => q.key.startsWith('m:') && q.isPlaying && q.volume > 0.01).length); await J.quand(() => window.jeu.sound.sounds.some((q) => q.key.startsWith('m:') && q.isPlaying && q.volume > 0.01));
+    const code = Buffer.from(JSON.stringify(avancee({ settings: { ...partie().settings, music: 0 } }))).toString('base64'); await J.cliquer('Paramètres'); await J.cliquer('Importer un code'); await J.p.locator('#code-t').fill(code); await J.p.getByRole('button', { name: 'Charger' }).click(); await J.scene('Title'); await J.pause(2500); egal(await son(), 0, 'musique coupée par la partie importée'); await ferme(J);
+  },
+  /** un coup de zone ne frappe pas les gelées qu'il vient de faire naître */
+  async gelees_et_coup_de_zone(b) {
+    const J = await ouvrir(b, { save: avancee({ slots: ['brunhart', 'ragna', 'godefroy', 'aldric', 'isaure', null, null, null, null], upgrades: { castle: 45, arrow: 1 } }) }); await J.entrer(); await combattre(J);
+    const r = await J.ev(() => { const b = window.jeu.scene.getScene('Game').battle; const h = b.heroes.find((q) => q.melee && q.st.def.aoe); const w = { ...b.queue[0], elite: false }; b.queue = []; window.jeu.loop.sleep(); b.spawn(w); const e = b.enemies.at(-1); e.has = (t) => t === 'split'; e.x = h.x + 40; e.hp = 1; const avant = b.enemies.length; h.strike(e); const nes = b.enemies.filter((q) => q !== e && !q.dead); window.jeu.loop.wake(); return { heros: h.st.def.id, avant, nes: nes.length, intacts: nes.filter((q) => q.hp === q.maxHp).length }; });
+    vrai(r.nes > 0, 'division ' + JSON.stringify(r)); egal(r.intacts, r.nes, 'petites gelées intactes'); await ferme(J);
+  },
   async rotation_titre(b) {
     const J = await ouvrir(b, { w: 390, h: 844, mobile: true }); await J.taille(844, 390); await J.pause(500);
     const [x, W] = await J.ev(() => { const j = window.jeu; return [j.scene.getScene('Title').logo.x, j.scale.width]; }); egal(x, W / 2, 'logo centré'); vrai(W > 2000, 'largeur du paysage'); await ferme(J);

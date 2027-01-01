@@ -256,9 +256,9 @@ class Save {
     }
     return this;
   }
-  /** Ajoute à l'absence le temps écoulé depuis la dernière écriture. */
+  /** Mesure l'absence : `write` garde dans `time` le début de celle qui n'a pas encore été créditée. */
   absent() {
-    this.away += Math.max(0, (Date.now() - this.data.time) / 1000);
+    this.away = Math.max(0, (Date.now() - this.data.time) / 1000);
   }
   /** Vrai si l'évènement `storage` annonce qu'une autre fenêtre du jeu vient de s'ouvrir. */
   taken(e: StorageEvent) {
@@ -266,7 +266,7 @@ class Save {
   }
   write() {
     if (this.locked) return;
-    this.data.time = Date.now();
+    this.data.time = Date.now() - this.away * 1000;
     try {
       const cur = localStorage.getItem(KEY);
       if (cur) localStorage.setItem(BACKUP, cur);

@@ -234,8 +234,10 @@ export class Hero extends Fighter {
       d = this.st.def;
     b.sfx(d.aoe ? 'hammer' : 'sword', 0.5);
     const go = (e: Enemy, k: number) => b.hit(e, this.st.dmg * k, this.st);
+    // voisins relevés avant le coup : les gelées qu'il fait naître n'ont pas à le subir
+    const near = b.enemies.filter((e) => d.aoe && e !== t && !e.dead && Math.abs(e.x - t.x) < d.aoe && e.alt < 160);
     go(t, 1);
-    if (d.aoe) for (const e of b.enemies) if (e !== t && !e.dead && Math.abs(e.x - t.x) < d.aoe && e.alt < 160) go(e, 0.55);
+    near.forEach((e) => e.dead || go(e, 0.55));
     b.fx.play(
       d.element === 'feu' || d.element === 'ombre' ? 'slash_red' : 'slash',
       this.x + 46 * (t.x < this.x ? -1 : 1),

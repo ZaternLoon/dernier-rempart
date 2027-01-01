@@ -53,6 +53,7 @@ export class Ui extends Phaser.Scene {
   /** numéro de la dernière ouverture : un chargement dépassé n'affiche plus son menu */
   private turn = 0;
   private said?: Phaser.GameObjects.Container;
+  private unveil?: () => void;
   private back?: OfflineGain;
   private dirty = false;
   private wait?: Phaser.GameObjects.GameObject[];
@@ -67,7 +68,7 @@ export class Ui extends Phaser.Scene {
     this.menu = this.popup = undefined;
     this.result = undefined;
     this.toasts = [];
-    this.paused = this.wait = undefined;
+    this.paused = this.wait = this.unveil = undefined;
     this.dirty = false;
     this.danger = [0, 1].map((i) =>
       this.add
@@ -165,6 +166,9 @@ export class Ui extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.off.forEach((f) => f());
       this.scale.off('resize', this.relayout, this);
+      // les menus écoutent le bus global : sans cela, chaque reconstruction en laisserait un actif derrière elle
+      this.menu?.destroy();
+      this.popup?.destroy();
     });
     this.scale.on('resize', this.relayout, this);
     this.keys();
@@ -333,6 +337,7 @@ export class Ui extends Phaser.Scene {
   // ---------------------------------------------------------------- menus
   private closeAll() {
     this.turn++;
+    this.unveil?.();
     this.asked = this.replacing = undefined;
     this.menu?.destroy();
     this.menu = undefined;
@@ -358,6 +363,7 @@ export class Ui extends Phaser.Scene {
     this.replacing = undefined;
     this.tuto.hide();
     this.asked = [id, o];
+    this.unveil?.();
     const turn = ++this.turn;
     const show = (m: Menu) => {
       this.menu = m;
@@ -372,10 +378,16 @@ export class Ui extends Phaser.Scene {
       const t = this.time.delayedCall(120, () => {
         sp = [veil(this, 0.4).setDepth(98), this.glass(99)];
       });
-      const end = (f: () => void) => () => {
+      // retiré à l'arrivée des images, ou aussitôt si le joueur passe à autre chose
+      this.unveil = () => {
         t.remove();
         sp?.forEach((q) => q.destroy());
-        if (turn === this.turn) f();
+        this.unveil = undefined;
+      };
+      const end = (f: () => void) => () => {
+        if (turn !== this.turn) return;
+        this.unveil?.();
+        f();
       };
       const ok = end(() => show(mk()));
       const ko = end(() => {
@@ -476,6 +488,9 @@ export class Ui extends Phaser.Scene {
           this.resume();
           this.g.camp(false);
           this.mode(false);
+          this.tuto.hide();
+          this.greet();
+          this.hints();
         },
       }),
     );

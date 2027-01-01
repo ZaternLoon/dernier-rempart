@@ -162,6 +162,7 @@ export class SettingsMenu extends Menu {
     codeBox('Collez votre code de sauvegarde. Il remplacera la partie en cours.', 'Charger', '', (t) => {
       try {
         save.import(t);
+        bus.emit('settings');
         this.restart();
       } catch {
         bus.emit('toast', 'Ce code n’est pas valide');
