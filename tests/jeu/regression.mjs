@@ -137,12 +137,13 @@ const S = {
   },
   async sauvegardes_abimees(b) {
     const cas = { 'json coupé': '{"v":1,"res":', nul: 'null', tableau: '[]', 'héros inconnu': partie({ slots: ['xyz', 'aldric'] }), 'aucun héros': partie({ heroes: { xyz: 1 }, slots: [] }), 'objet inconnu': partie({ items: [{ uid: 1, base: 'zzz', rarity: 'rare', lvl: 1 }] }), 'valeurs fausses': partie({ res: { gold: null, gems: 'a', crystals: 5 }, wave: null, speed: 99, settings: null, stats: 3 }), 'places fausses': partie({ slots: 5 }), 'vague 0': partie({ wave: 0, best: -3 }) };
-    await Promise.all(Object.entries(cas).map(async ([n, v], i) => {
-      await new Promise((r) => setTimeout(r, i * 1500));
+    const reste = Object.entries(cas); // trois parties à la fois : au-delà, la machine sature et les délais ne veulent plus rien dire
+    await Promise.all([0, 1, 2].map(async () => { for (let c; (c = reste.shift()); ) {
+      const [n, v] = c;
       const J = await ouvrir(b, { brut: typeof v === 'string' ? v : JSON.stringify(v) });
       try { await J.entrer(); await J.cliquer('Équipements', { attente: 8000 }); await J.attendreTexte('Reliques', 8000); await J.p.keyboard.press('Escape'); await J.pause(300); await J.cliquer('Combattre', { attente: 8000 }); await (n === 'aucun héros' ? J.attendreTexte(/Placez au moins un héros/) : phase(J, 'fight', 15000)); } catch (e) { throw new Error(`${n} : ${e.message.split('\n')[0]}`); }
       const x = J.erreurs.filter((e) => !/Sauvegarde « .* illisible/.test(e)); egal(x.join('\n'), '', n); await J.fermer();
-    }));
+    } }));
   },
   async deux_fenetres(b) {
     const J = await ouvrir(b, { save: partie() }); await J.entrer(); const p2 = await J.contexte.newPage(); await p2.goto(J.p.url()); await p2.waitForFunction(() => window.jeu?.scene?.isActive?.('Title'), null, { timeout: 60000 });
