@@ -6,7 +6,7 @@ const jeu = (f) => `(() => { const j = window.jeu, g = j.scene.getScene('Game'),
 const phase = (J, p, t = 30000) => J.quand((p) => window.jeu.scene.getScene('Game').battle?.phase === p, p, t);
 const combattre = async (J) => { await J.cliquer('Combattre'); await phase(J, 'fight'); };
 /** vide la vague en cours : le prochain pas de jeu donne la victoire */
-const gagner = (J) => J.ev(jeu('b.queue = []; b.enemies.forEach((e) => e.destroy());'));
+const gagner = (J) => J.ev(jeu('b.queue = []; while (b.enemies.some((e) => !e.dead)) [...b.enemies].forEach((e) => e.dead || b.hurt(e, 1e12));'));
 const perdre = (J) => J.ev(jeu('b.hp = 0.001; b.hurtCastle(1e9, 500, 700, true);'));
 const ferme = async (J) => { egal(J.erreurs.join('\n'), '', 'erreurs de console'); await J.fermer(); };
 const or = async (J) => (await J.ev(jeu('return u.res.v.gold;')));

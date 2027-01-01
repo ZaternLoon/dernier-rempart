@@ -52,6 +52,7 @@ export class Ui extends Phaser.Scene {
   private asked?: [string, any];
   /** numéro de la dernière ouverture : un chargement dépassé n'affiche plus son menu */
   private turn = 0;
+  private said?: Phaser.GameObjects.Container;
   private back?: OfflineGain;
   private dirty = false;
   private wait?: Phaser.GameObjects.GameObject[];
@@ -507,7 +508,8 @@ export class Ui extends Phaser.Scene {
     this.g.scene.resume();
   }
   private caption(t: string) {
-    const c = this.add.container(this.scale.width / 2, 300).setDepth(88),
+    this.said?.destroy(); // deux attaques rapprochées : la nouvelle annonce remplace la précédente
+    const c = (this.said = this.add.container(this.scale.width / 2, 300).setDepth(88)),
       q = title(this, 0, 0, t, 46);
     c.add(q);
     c.setAlpha(0).setScale(1.3);
