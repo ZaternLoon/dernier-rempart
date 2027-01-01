@@ -7,7 +7,7 @@ import type { BossDef } from '../../data/types';
 import { bus } from '../../core/events';
 import { S, save } from '../../systems/save';
 import { num } from '../../utils/format';
-import { Bar, Box, Button, fit, icon, img, slice, title, txt } from '../components/kit';
+import { Bar, Box, Button, fit, icon, img, inside, phone, slice, title, txt } from '../components/kit';
 
 interface SkillBtn {
   h: Hero;
@@ -22,6 +22,12 @@ interface SkillBtn {
 }
 
 const HUD_X = 640;
+/** Échelle des petites jauges de vie : 14 px de haut pour un cadre peint de 20. */
+const HP = 0.7;
+/** Pas des trois réglages rapides, plus large sur téléphone où leur texte grossit. */
+const OPT = () => (phone() ? 136 : 110);
+/** Hauteur de la barre de boss ; sur un écran étroit elle passe sous le ruban de la vague. Les annonces se posent dessous. */
+export const bossY = (W: number) => (W < 1700 ? 256 : 190);
 
 /** ATH de bataille : vie, mana, progression de vague, boss, compétences et réglages rapides. */
 export class BattleHud {
@@ -62,10 +68,11 @@ export class BattleHud {
     const s = this.s,
       W = s.scale.width,
       c = this.opts,
-      y = 1080 - 58;
+      y = 1080 - 58,
+      st = OPT();
     c.removeAll(true);
     const mk = (i: number, ic: string, on: boolean, lab: string, cb: () => void) => {
-      const q = new Button(s, W - SAFE - 46 - i * 104, y - 12, 88, 88, {
+      const q = new Button(s, W - SAFE - 12 - st * 0.35 - i * st, y - 16, 84, 84, {
         round: true,
         color: on ? 'green' : 'blue',
         icon: ic,
@@ -76,7 +83,7 @@ export class BattleHud {
           this.drawOpts();
         },
       });
-      c.add([q, fit(txt(s, q.x, y + 42, lab, 18), 100)]);
+      c.add([q, fit(txt(s, q.x, y + 40, lab, 18), st - 4)]);
     };
     mk(0, 'g_fast', S().speed > 1, 'Vitesse ×' + S().speed, () => {
       S().speed = (S().speed % 3) + 1;
@@ -93,7 +100,7 @@ export class BattleHud {
     this.drawOpts();
   }
   begin(w: number) {
-    this.waveT.setText(`Vague ${w}`);
+    fit(this.waveT.setText(`Vague ${w}`), 290);
     this.bossBox?.c.destroy();
     this.bossBox = undefined;
     this.skills();
@@ -103,7 +110,7 @@ export class BattleHud {
       c = this.dock,
       W = s.scale.width,
       hs = [...this.b.heroes].sort((a, b) => a.slot - b.slot),
-      room = W - 2 * SAFE - 330,
+      room = W - 2 * SAFE - 3 * OPT(),
       st = Math.min(122, room / Math.max(1, hs.length)),
       z = Math.min(108, st - 8);
     c.removeAll(true);
@@ -125,8 +132,8 @@ export class BattleHud {
           .setTint(0x07040f)
           .setAlpha(0.74);
       const face = s.add.image(-z * 0.33, -z * 0.35, 'faces', d.id).setDisplaySize(z * 0.44, z * 0.44),
-        cd = txt(s, 0, 0, '', z * 0.34),
-        mana = txt(s, z * 0.44, z * 0.36, String(d.skill.mana), z * 0.22, { ox: 1, color: '#9fdcff' });
+        cd = txt(s, z * 0.03, -z * 0.05, '', z * 0.31),
+        mana = inside(txt(s, z * 0.39, 0, String(d.skill.mana), z * 0.21, { ox: 1, color: '#9fdcff' }), z);
       const fr = img(s, 0, 0, 'slot_' + d.rarity)
         .setDisplaySize(z, z)
         .setInteractive({ useHandCursor: true });
@@ -136,16 +143,20 @@ export class BattleHud {
       });
       q.add([glow, fr, art, dark, cd, face, mana]);
       if (!s.sys.game.device.input.touch && i < 9)
-        q.add(txt(s, -z * 0.4, z * 0.36, String(i + 1), z * 0.19, { color: '#ffe9b8' }));
+        q.add(inside(txt(s, -z * 0.38, 0, String(i + 1), z * 0.19, { ox: 0, color: '#ffe9b8' }), z));
       let hp: Phaser.GameObjects.Image | undefined;
       if (h.melee) {
+        // cadre à bouts arrondis : seul le milieu s'allonge ; la jauge est un aplat, elle peut s'étirer
+        const w = z * 0.86,
+          y = z * 0.53,
+          iw = w - 10 * HP;
         q.add([
-          img(s, 0, z * 0.53, 'hp_back').setDisplaySize(z * 0.86, 14),
-          (hp = img(s, -z * 0.39, z * 0.53, 'hp_green')
+          s.add.nineslice(0, y, 'ui', 'hp_back', w / HP, 20, 10, 10, 0, 0).setScale(HP),
+          (hp = img(s, -iw / 2, y, 'hp_green')
             .setOrigin(0, 0.5)
-            .setDisplaySize(z * 0.78, 7)),
+            .setDisplaySize(iw, 10 * HP)),
         ]);
-        hp.setData('w', z * 0.78);
+        hp.setData('w', iw);
       }
       c.add(q);
       return { h, c: q, dark, cd, glow, mana, was: false, hp, art };
@@ -159,11 +170,11 @@ export class BattleHud {
     const s = this.s,
       d = e.def as BossDef,
       W = s.scale.width,
-      c = s.add.container((HUD_X + W) / 2, W < 1700 ? 256 : 190),
+      c = s.add.container((HUD_X + W) / 2, bossY(W)),
       b = new Bar(s, 30, 20, Math.min(820, W - HUD_X - 180), 50, 'red');
     c.add([
       b,
-      title(s, 30, -26, `${d.name}, ${d.title}`, 27, { color: '#ffb8a8' }),
+      fit(title(s, 30, -26, `${d.name}, ${d.title}`, 27, { color: '#ffb8a8' }), b.w),
       img(s, -b.w / 2 - 6, 4, 'slot_mythique').setDisplaySize(108, 108),
       s.add.image(-b.w / 2 - 6, 2, 'faces', d.id).setDisplaySize(90, 90),
     ]);

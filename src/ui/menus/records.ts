@@ -7,7 +7,7 @@ import { achReady, achStep, achValue, claimAch } from '../../systems/progress';
 import { armyPower, army } from '../../systems/stats';
 import { bus } from '../../core/events';
 import { num, pct, time } from '../../utils/format';
-import { Bar, Box, Button, CostView, fit, icon, img, title, txt } from '../components/kit';
+import { Bar, Box, Button, CostView, fit, fitBox, icon, img, phone, stack, title, txt } from '../components/kit';
 import { Menu, Tabs, kv, row } from './menu';
 
 /** Succès à paliers, avec récompenses à réclamer. */
@@ -45,7 +45,12 @@ export class AchievementsMenu extends Menu {
         icon(s, 74, rh / 2 - 2, a.icon, 80),
       ]);
       c.add(fit(title(s, 148, 32, a.name, 25, { ox: 0 }), cw - 390));
-      c.add(txt(s, 148, 68, done ? 'Tous les paliers sont atteints' : a.desc(n), 20, { ox: 0, color: '#d8ccf0', stroke: 3 }));
+      c.add(
+        fit(
+          txt(s, 148, 67, done ? 'Tous les paliers sont atteints' : a.desc(n), 20, { ox: 0, color: '#d8ccf0', stroke: 3 }),
+          cw - 390,
+        ),
+      );
       const bar = new Bar(s, 148 + (cw - 400) / 2, 110, cw - 400, 40, ready || done ? 'green' : 'blue');
       bar.set(done ? 1 : v / n, done ? 'Terminé' : `${num(Math.min(v, n))} / ${num(n)}`);
       c.add(bar);
@@ -64,7 +69,11 @@ export class AchievementsMenu extends Menu {
             },
           }),
         );
-      else c.add([txt(s, cw - 122, 42, 'Récompense', 18, { color: '#c9bcd8' }), new CostView(s, cw - 122, 86, a.reward(st), 24)]);
+      else
+        c.add([
+          txt(s, cw - 122, 42, 'Récompense', 18, { color: '#c9bcd8' }),
+          new CostView(s, cw - 122, 86, a.reward(st), 24, false, 200),
+        ]);
       sc.content.add(c);
     });
     sc.content.list.forEach((c) =>
@@ -187,9 +196,9 @@ export class StatsMenu extends Menu {
       sc = this.scroll(this.L, top, this.R - this.L, this.B - top);
     this.body.add(sc);
     const all = [...ENEMIES, ...BOSSES],
-      cols = Math.max(2, Math.floor(sc.w / 500)),
+      cols = Math.max(2, Math.floor(sc.w / (phone() ? 700 : 500))), // texte plus gros sur téléphone : deux colonnes
       cw = (sc.w - 30 - (cols - 1) * 14) / cols,
-      rh = 158;
+      rh = phone() ? 216 : 158;
     all.forEach((e, i) => {
       const seen = S().seen.includes(e.id),
         boss = e.traits.includes('boss'),
@@ -197,36 +206,44 @@ export class StatsMenu extends Menu {
       c.add(img(s, 78, rh / 2, 'slot_' + (boss ? 'mythique' : 'commun')).setDisplaySize(128, 128));
       const f = s.add.image(78, rh / 2, 'faces', e.id).setDisplaySize(106, 106);
       if (!seen) f.setTint(0x120c1e);
-      c.add([f, fit(title(s, 158, 30, seen ? e.name : 'Inconnu', 23, { ox: 0 }), cw - 180)]);
-      c.add(
-        txt(s, 158, 78, seen ? e.desc : 'Vous ne l’avez pas encore croisé.', 17, {
-          ox: 0,
-          align: 'left',
-          wrap: cw - 180,
-          color: '#d8ccf0',
-          stroke: 3,
-        }),
-      );
+      const t = [
+        fit(title(s, 158, 0, seen ? e.name : 'Inconnu', 23, { ox: 0 }), cw - 180),
+        fitBox(
+          txt(s, 158, 0, seen ? e.desc : 'Vous ne l’avez pas encore croisé.', 17, {
+            ox: 0,
+            align: 'left',
+            wrap: cw - 180,
+            color: '#d8ccf0',
+            stroke: 3,
+          }),
+          cw - 180,
+          78,
+        ),
+      ];
       if (seen)
-        c.add(
-          fit(
+        t.push(
+          fitBox(
             txt(
               s,
               158,
-              132,
+              0,
               [
                 e.weak ? 'Faible : ' + ELEMENT[e.weak].name : '',
                 e.resist ? 'Résiste : ' + ELEMENT[e.resist].name : '',
                 ...e.traits.filter((t) => TRAIT[t]).map((t) => TRAIT[t]),
               ]
                 .filter(Boolean)
+                .map((t) => t.replace(/ /g, '\u00a0')) // jamais de coupure au milieu d'un trait
                 .join('   '),
               17,
-              { ox: 0, color: '#ffd98a', stroke: 3 },
+              { ox: 0, align: 'left', color: '#ffd98a', stroke: 3, wrap: phone() ? cw - 180 : undefined },
             ),
             cw - 180,
+            78,
           ),
         );
+      stack((rh - t.reduce((a, q) => a + q.displayHeight - 4, 4)) / 2, -4, ...t);
+      c.add([f, ...t]);
       sc.content.add(c);
     });
     sc.setHeight(Math.ceil(all.length / cols) * (rh + 12) + 8);

@@ -44,9 +44,11 @@ export class Title extends Phaser.Scene {
       frequency: 80,
       advance: 5000,
     });
-    const gap = Math.max(330, (W - 800) / 2);
-    LEFT.forEach((p, i) => this.pose(p, p[1] * gap, i));
-    RIGHT.forEach((p, i) => this.pose(p, W - p[1] * gap, i + 3));
+    // marges étroites (16:10, 4:3) : les personnages rapetissent au lieu de passer derrière le logo
+    const gap = Math.max(330, (W - 800) / 2),
+      k = Math.min(1, Math.max(0.68, gap / 560));
+    LEFT.forEach((p, i) => this.pose(p, p[1] * gap, i, k));
+    RIGHT.forEach((p, i) => this.pose(p, W - p[1] * gap, i + 3, k));
     const gl = this.add
       .image(W / 2, 390, 'pt', 'glow')
       .setDisplaySize(1700, 900)
@@ -81,7 +83,8 @@ export class Title extends Phaser.Scene {
     this.cameras.main.fadeIn(400, 10, 5, 18);
   }
   /** Personnage peint, posé au sol et animé d'une respiration (ou d'un vol plané). */
-  private pose([id, , y, h, fly]: Pose, x: number, i: number) {
+  private pose([id, , y, h0, fly]: Pose, x: number, i: number, size: number) {
+    const h = h0 * size;
     if (!fly) this.add.image(x, y - 6, 'pt', 'shadow').setDisplaySize(h * 0.95, h * 0.2);
     const o = this.add.image(x, y, 'p:' + id).setOrigin(0.5, 1);
     const k = h / o.height;

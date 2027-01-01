@@ -9,7 +9,23 @@ import type { WaveReward } from '../systems/progress';
 import { bus } from '../core/events';
 import { num, time } from '../utils/format';
 import { loop } from '../utils/tween';
-import { Box, Button, face, fit, icon, itemSlot, slice, title, txt, veil } from './components/kit';
+import {
+  Box,
+  Button,
+  face,
+  fit,
+  fitBox,
+  icon,
+  img,
+  itemSlot,
+  phone,
+  quote,
+  slice,
+  stack,
+  title,
+  txt,
+  veil,
+} from './components/kit';
 import { heroArt } from './components/hero';
 import { Menu } from './menus/menu';
 
@@ -63,7 +79,7 @@ export class SlotPicker extends Menu {
   constructor(s: Phaser.Scene, slot: number) {
     super(s, 'Poste de garde', 'up_tower', 1180, 700);
     const cur = S().slots[slot],
-      sc = this.scroll(this.L, this.T, this.R - this.L, this.B - this.T - 86),
+      sc = this.scroll(this.L, this.T, this.R - this.L, this.B - this.T - 88),
       own = ownedHeroes().sort((a, b) => S().heroes[b.id].lvl - S().heroes[a.id].lvl),
       cols = 6,
       st = sc.w / cols;
@@ -72,12 +88,13 @@ export class SlotPicker extends Menu {
         y = 84 + Math.floor(i / cols) * 196,
         at = S().slots.indexOf(h.id),
         f = face(s, x, y, 140, h.id, h.rarity, S().heroes[h.id].lvl);
-      if (at >= 0) f.add(icon(s, 52, -50, 'up_tower', 46));
+      if (at >= 0) f.add([img(s, 54, -52, 'round_gold').setDisplaySize(52, 52), icon(s, 54, -53, 'up_tower', 34)]);
       if (h.id === cur)
         f.addAt(s.add.image(0, 0, 'pt', 'glow').setDisplaySize(250, 250).setTint(0xffe08a).setBlendMode('ADD'), 0);
       f.add([
         fit(txt(s, 0, 88, h.name, 21, { color: RARITY[h.rarity].css }), st - 16),
-        icon(s, -52, -50, CLASS_INFO[h.cls].icon, 44),
+        img(s, -54, -52, 'round_blue').setDisplaySize(52, 52),
+        icon(s, -54, -53, CLASS_INFO[h.cls].icon, 33),
       ]);
       (f.list[h.id === cur ? 1 : 0] as Phaser.GameObjects.Image).setInteractive({ useHandCursor: true }).on('pointerup', () => {
         bus.emit('sfx', 'equip');
@@ -88,7 +105,7 @@ export class SlotPicker extends Menu {
       sc.content.add(f);
     });
     sc.setHeight(Math.ceil(own.length / cols) * 196 + 20);
-    const by = this.B - 34;
+    const by = this.B - 38;
     if (cur)
       this.put(
         new Button(s, -360, by, 320, 76, {
@@ -134,10 +151,12 @@ export interface Question {
 export class ConfirmPopup extends Menu {
   constructor(s: Phaser.Scene, q: Question) {
     super(s, q.name, 'horn', 780, 430);
+    const by = this.B - 42,
+      room = by - 54 - this.T;
     this.put(
-      txt(s, 0, -36, q.text, 27, { wrap: 640 }),
-      new Button(s, -170, 122, 300, 84, { color: 'grey', label: 'Annuler', size: 25, cb: () => this.close() }),
-      new Button(s, 170, 122, 300, 84, {
+      fitBox(txt(s, 0, this.T + room / 2, q.text, 27, { wrap: 630 }), 630, room),
+      new Button(s, -170, by, 300, 84, { color: 'grey', label: 'Annuler', size: 25, cb: () => this.close() }),
+      new Button(s, 170, by, 300, 84, {
         color: 'red',
         label: q.action,
         size: 25,
@@ -154,9 +173,10 @@ export class ConfirmPopup extends Menu {
 export class OfflinePopup extends Menu {
   constructor(s: Phaser.Scene, g: OfflineGain) {
     super(s, 'Bon retour, commandant', 'hourglass', 980, 560);
-    this.put(rays(s, 0, 10, 620), txt(s, 0, -150, `Le rempart a tenu ${time(g.sec)} sans vous.`, 28), gainRow(s, g.cost, 92));
+    const won = gainRow(s, g.cost, 92).setY(-12);
+    this.put(rays(s, 0, -12, 620), txt(s, 0, -152, `Le rempart a tenu ${time(g.sec)} sans vous.`, 28), won);
     this.put(
-      new Button(s, 0, 190, 420, 100, {
+      new Button(s, 0, this.B - 48, 420, 96, {
         color: 'green',
         label: 'Récupérer',
         size: 32,
@@ -170,17 +190,17 @@ export class OfflinePopup extends Menu {
 /** Coffre ouvert ou fusion : les objets apparaissent un à un. */
 export class RevealPopup extends Menu {
   constructor(s: Phaser.Scene, items: ItemState[]) {
-    super(s, items.length > 1 ? 'Trésor découvert' : 'Nouvel équipement', 'chest', Math.max(820, items.length * 300 + 120), 600);
+    const step = Math.min(phone() ? 336 : 280, (s.scale.width - 200) / items.length - 20); // noms plus gros sur téléphone
+    const w = Math.max(820, items.length * (step + 20) + 120);
+    super(s, items.length > 1 ? 'Trésor découvert' : 'Nouvel équipement', 'chest', w, 600);
     items.forEach((it, i) => {
       const b = EQUIP[it.base],
-        x = (i - (items.length - 1) / 2) * 280,
-        c = s.add.container(x, -40);
-      c.add([
-        rays(s, 0, 0, 420, RARITY[it.rarity].color),
-        itemSlot(s, 0, 0, 190, it.rarity, b.icon),
-        fit(title(s, 0, 134, b.name, 25), 262),
-        txt(s, 0, 170, RARITY[it.rarity].name, 22, { color: RARITY[it.rarity].css }),
-      ]);
+        x = (i - (items.length - 1) / 2) * step,
+        c = s.add.container(x, -66),
+        nt = fit(title(s, 0, 0, b.name, 25), step - 14),
+        rt = txt(s, 0, 0, RARITY[it.rarity].name, 22, { color: RARITY[it.rarity].css });
+      stack(112, phone() ? 0 : -4, nt, rt); // sous la vignette
+      c.add([rays(s, 0, 0, 420, RARITY[it.rarity].color), itemSlot(s, 0, 0, 190, it.rarity, b.icon), nt, rt]);
       c.setScale(0);
       s.tweens.add({
         targets: c,
@@ -192,7 +212,7 @@ export class RevealPopup extends Menu {
       });
       this.put(c);
     });
-    this.put(new Button(s, 0, 220, 340, 88, { color: 'green', label: 'Continuer', size: 28, cb: () => this.close() }));
+    this.put(new Button(s, 0, this.B - 44, 340, 88, { color: 'green', label: 'Continuer', size: 28, cb: () => this.close() }));
   }
 }
 
@@ -201,19 +221,35 @@ export class RecruitPopup extends Menu {
   constructor(s: Phaser.Scene, id: string) {
     super(s, 'Un héros vous rejoint', 'horn', 1060, 780);
     const d = HERO[id];
+    const H = this.B - this.T,
+      mid = (this.T + this.B) / 2,
+      aw = 440, // panneau de l'illustration, à gauche
+      x0 = this.L + aw + 20,
+      rw = this.R - x0, // colonne de droite
+      x = x0 + rw / 2,
+      by = this.B - 46,
+      nt = fit(title(s, x, 0, d.name, 52, { color: RARITY[d.rarity].css }), rw),
+      tt = fit(txt(s, x, 0, d.title, 26), rw),
+      ct = txt(s, x, 0, `${CLASS_INFO[d.cls].name}, ${RARITY[d.rarity].name.toLowerCase()}`, 22, { color: RARITY[d.rarity].css }),
+      top = stack(this.T + 14, -2, nt, tt, ct) + 8,
+      sn = fit(txt(s, x0 + 146, 0, d.skill.name, 25, { ox: 0, color: '#ffd98a' }), rw - 164),
+      sd = fitBox(txt(s, x0 + 146, 0, d.skill.desc, 19, { ox: 0, align: 'left', wrap: rw - 164, stroke: 3 }), rw - 164, 140),
+      bh = Math.max(150, sn.displayHeight + sd.displayHeight + 18),
+      room = by - 56 - (top + bh);
+    stack(top + (bh - sn.displayHeight - sd.displayHeight) / 2, 0, sn, sd);
     this.put(
-      slice(s, -250, 24, 470, 590, 'plate'),
-      heroArt(s, -250, 24, 430, 550, id),
-      title(s, 240, -200, d.name, 52, { color: RARITY[d.rarity].css }),
-      txt(s, 240, -146, d.title, 26),
-      txt(s, 240, -98, `${CLASS_INFO[d.cls].name}, ${RARITY[d.rarity].name.toLowerCase()}`, 22, { color: RARITY[d.rarity].css }),
-      slice(s, 240, 30, 470, 200, 'inset'),
-      s.add.image(80, 30, 'skills', id).setDisplaySize(112, 112),
-      fit(txt(s, 150, -30, d.skill.name, 25, { ox: 0, color: '#ffd98a' }), 300),
-      txt(s, 150, 44, d.skill.desc, 19, { ox: 0, align: 'left', wrap: 310, stroke: 3 }),
-      txt(s, 240, 176, `« ${d.lore} »`, 20, { wrap: 450, color: '#d9cbe8', stroke: 3 }),
+      slice(s, this.L + aw / 2, mid, aw, H, 'plate'),
+      heroArt(s, this.L + aw / 2, mid - 1, aw - 24, H - 26, id),
+      nt,
+      tt,
+      ct,
+      slice(s, x, top + bh / 2, rw, bh, 'inset'),
+      s.add.image(x0 + 76, top + bh / 2, 'skills', id).setDisplaySize(112, 112),
+      sn,
+      sd,
+      fitBox(txt(s, x, top + bh + 6 + room / 2, quote(d.lore), 20, { wrap: rw - 10, color: '#d9cbe8', stroke: 3 }), rw, room),
     );
-    this.put(new Button(s, 240, 280, 420, 92, { color: 'gold', label: 'À nos côtés !', size: 30, cb: () => this.close() }));
+    this.put(new Button(s, x, by, 420, 92, { color: 'gold', label: 'À nos côtés !', size: 30, cb: () => this.close() }));
   }
 }
 
@@ -309,9 +345,16 @@ export class ResultPopup {
 }
 
 /** Annonce plein écran : boss, nouveau territoire, nouvelle forteresse. */
-export function announce(s: Phaser.Scene, big: string, small: string, col: 'red' | 'blue' | 'gold' = 'gold', face2?: string) {
+export function announce(
+  s: Phaser.Scene,
+  big: string,
+  small: string,
+  col: 'red' | 'blue' | 'gold' = 'gold',
+  face2?: string,
+  y = 330,
+) {
   const W = s.scale.width,
-    c = s.add.container(W / 2, 330).setDepth(90);
+    c = s.add.container(W / 2, y).setDepth(90);
   const t = title(s, face2 ? 50 : 0, -8, big, 58),
     rw = Math.max(760, t.width + 420);
   c.add([slice(s, 0, 0, rw, 168, 'ribbon_' + col), t, txt(s, 0, 104, small, 30, { color: '#ffe9b8' })]);
@@ -325,8 +368,9 @@ export function announce(s: Phaser.Scene, big: string, small: string, col: 'red'
     targets: c,
     tweens: [
       { alpha: 1, scaleX: 1, scaleY: 1, duration: 280, ease: 'Back.easeOut' },
-      { y: 322, duration: 1500 },
+      { y: y - 8, duration: 1500 },
       { alpha: 0, scaleY: 0.3, duration: 260, onComplete: () => c.destroy() },
     ],
   });
+  return c;
 }

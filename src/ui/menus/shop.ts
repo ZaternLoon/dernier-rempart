@@ -5,7 +5,7 @@ import { bus } from '../../core/events';
 import { num, time } from '../../utils/format';
 import { loop } from '../../utils/tween';
 import type { Resource } from '../../data/types';
-import { Box, Button, CostView, icon, slice, title, txt } from '../components/kit';
+import { Box, Button, CostView, fit, fitBox, icon, phone, slice, stack, title, txt } from '../components/kit';
 import { Menu, row } from './menu';
 
 const SRC: Record<Resource, string> = {
@@ -29,21 +29,29 @@ export class ShopMenu extends Menu {
     const s = this.s,
       W = this.R - this.L,
       b = this.body;
+    // compteurs en haut, comptoir en bas et ses boutons, tous plus hauts sur téléphone ; les coffres prennent le reste
+    const [TOP, LOW, TRADE] = phone() ? [164, 230, 100] : [122, 216, 84];
     b.removeAll(true);
     const rw = (W - 48) / 4;
     (Object.keys(RES) as Resource[]).forEach((k, i) => {
-      const c = row(s, this.L + i * (rw + 16), this.T + 6, rw, 118, 'plate');
-      c.add([
-        icon(s, 62, 58, RES[k].icon, 84),
-        txt(s, 112, 30, RES[k].name, 20, { ox: 0, color: RES[k].css }),
-        txt(s, 112, 62, num(S().res[k]), 32, { ox: 0 }),
-        txt(s, 112, 95, SRC[k], 15, { ox: 0, color: '#c9bcd8', stroke: 2 }),
-      ]);
-      (c.list[4] as Phaser.GameObjects.Text).setScale(Math.min(1, (rw - 126) / (c.list[4] as Phaser.GameObjects.Text).width));
+      const c = row(s, this.L + i * (rw + 16), this.T + 4, rw, TOP, 'plate');
+      const t = [
+        txt(s, 112, 0, RES[k].name, 20, { ox: 0, color: RES[k].css }),
+        txt(s, 112, 0, num(S().res[k]), phone() ? 29 : 32, { ox: 0 }),
+        txt(s, 112, 0, SRC[k], 15, {
+          ox: 0,
+          align: 'left',
+          color: '#c9bcd8',
+          stroke: 2,
+          wrap: phone() ? rw - 126 : undefined, // deux lignes sur téléphone, au lieu d'un texte écrasé
+        }),
+      ].map((q) => fit(q, rw - 126));
+      stack((TOP - t.reduce((a, q) => a + q.displayHeight - 10, 10)) / 2 - 1, -10, ...t);
+      c.add([icon(s, 62, TOP / 2 - 1, RES[k].icon, 84), ...t]);
       b.add(c);
     });
-    const y = this.T + 142,
-      ch = 408,
+    const y = this.T + 4 + TOP + 14,
+      ch = this.B - y - 14 - LOW,
       cw = (W - 48) / 4;
     const daily = dailyReady();
     this.card(
@@ -98,15 +106,15 @@ export class ShopMenu extends Menu {
         },
       ),
     );
-    const ty = y + ch + 18,
-      th = this.B - ty;
-    b.add([slice(s, 0, ty + th / 2, W, th, 'inset'), title(s, this.L + 24, ty + 30, 'Comptoir du troqueur', 25, { ox: 0 })]);
+    const ty = y + ch + 14,
+      th = LOW;
+    b.add([slice(s, 0, ty + th / 2, W, th, 'inset'), title(s, this.L + 24, ty + 31, 'Comptoir du troqueur', 25, { ox: 0 })]);
     const tw = (W - 40 - 48) / 4;
     TRADES.forEach((t, i) => {
       const x = this.L + 20 + i * (tw + 16) + tw / 2,
         g = t.get();
-      b.add(new CostView(s, x, ty + 84, g, 38));
-      const q = new Button(s, x, ty + th - 52, tw - 20, 76, {
+      b.add(new CostView(s, x, ty + 86, g, 38, false, tw - 20));
+      const q = new Button(s, x, ty + th - 14 - TRADE / 2, tw - 20, TRADE, {
         color: 'blue',
         label: 'Échanger',
         size: 22,
@@ -135,20 +143,27 @@ export class ShopMenu extends Menu {
     btn: (x: number, y: number, w: number) => Button,
   ) {
     const s = this.s,
-      c = row(s, x, y, w, h, 'plate');
+      c = row(s, x, y, w, h, 'plate'),
+      pic = Math.min(176, h - 261), // l'illustration laisse deux lignes de texte et le bouton dessous
+      py = 64 + pic / 2;
     const g = s.add
-      .image(w / 2, 150, 'pt', 'glow')
+      .image(w / 2, py, 'pt', 'glow')
       .setDisplaySize(w * 1.05, 330)
       .setTint({ commun: 0xcfa070, rare: 0x6ab4ff, epique: 0xc77aff }[rar] ?? 0xffffff)
       .setBlendMode('ADD')
       .setAlpha(0.6);
-    const i = icon(s, w / 2, 150, ic, 184);
-    loop(s, i, { y: 143, duration: 1500 + w, yoyo: true, ease: 'Sine.easeInOut' });
+    const i = icon(s, w / 2, py, ic, pic);
+    loop(s, i, { y: py - 6, duration: 1500 + w, yoyo: true, ease: 'Sine.easeInOut' });
     c.add([
       g,
       i,
-      title(s, w / 2, 36, name, 26),
-      txt(s, w / 2, 272, desc, 19, { wrap: w - 30, color: '#d8ccf0', stroke: 3 }),
+      fit(title(s, w / 2, 36, name, 26), w - 40),
+      // entre l'illustration et le bouton
+      fitBox(
+        txt(s, w / 2, (py + pic / 2 + 6 + h - 112) / 2, desc, 19, { wrap: w - 40, color: '#d8ccf0', stroke: 3 }),
+        w - 40,
+        h - 112 - py - pic / 2 + 2,
+      ),
       btn(w / 2, h - 62, w - 44),
     ]);
     this.body.add(c);

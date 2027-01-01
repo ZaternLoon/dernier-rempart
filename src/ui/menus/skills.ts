@@ -6,7 +6,7 @@ import { S, save } from '../../systems/save';
 import { heroStats, ownedHeroes, tal, talentPointsSpent, talentPointsTotal } from '../../systems/stats';
 import { levelSkill } from '../../systems/economy';
 import { bus } from '../../core/events';
-import { Box, Button, fit, icon, img, slice, title, txt } from '../components/kit';
+import { Box, Button, fit, fitBox, icon, img, slice, stack, tallest, title, txt } from '../components/kit';
 import { Menu, Tabs, row } from './menu';
 
 const BRANCH = [
@@ -95,23 +95,26 @@ export class SkillsMenu extends Menu {
       l = tal(t.id),
       open = spent >= t.need,
       c = row(s, x, y, w, h);
-    c.add(img(s, 58, h / 2, 'slot_' + (l >= t.max ? 'legendaire' : l ? 'epique' : 'commun')).setDisplaySize(90, 90));
-    const ic = icon(s, 58, h / 2, t.icon, 62);
+    // à gauche l'icône et son niveau, au centre le nom et l'effet, à droite le bouton
+    c.add(img(s, 58, h / 2 - 15, 'slot_' + (l >= t.max ? 'legendaire' : l ? 'epique' : 'commun')).setDisplaySize(86, 86));
+    const ic = icon(s, 58, h / 2 - 15, t.icon, 60);
     if (!open) ic.setTint(0x554a70);
-    c.add([
-      ic,
-      fit(txt(s, 116, h / 2 - 38, t.name, 23, { ox: 0 }), w - 210),
-      txt(s, 116, h / 2 - 8, `${l} / ${t.max}`, 20, { ox: 0, color: '#ffd98a' }),
-    ]);
-    c.add(
-      txt(s, 116, h / 2 + 32, open ? t.text(Math.max(1, l)) : `${t.need} points dans la branche requis`, 17, {
-        ox: 0,
-        align: 'left',
-        wrap: w - 220,
-        color: open ? '#d8ccf0' : '#ff9a8a',
-        stroke: 3,
-      }),
-    );
+    c.add([ic, txt(s, 58, h - 27, `${l} / ${t.max}`, 20, { color: '#ffd98a' })]);
+    const room = w - 212,
+      nt = fit(txt(s, 110, 0, t.name, 23, { ox: 0 }), room),
+      tt = fitBox(
+        txt(s, 110, 0, open ? t.text(Math.max(1, l)) : `${t.need} points dans la branche requis`, 17, {
+          ox: 0,
+          align: 'left',
+          wrap: room,
+          color: open ? '#d8ccf0' : '#ff9a8a',
+          stroke: 3,
+        }),
+        room,
+        h - 18 - nt.displayHeight,
+      );
+    stack((h - nt.displayHeight - tt.displayHeight) / 2, 0, nt, tt);
+    c.add([nt, tt]);
     if (open && l < t.max)
       c.add(
         new Button(s, w - 54, h / 2, 78, 78, {
@@ -146,26 +149,40 @@ export class SkillsMenu extends Menu {
     const list = ownedHeroes(),
       cols = this.w > 1500 ? 2 : 1,
       cw = (sc.w - 30 - (cols - 1) * 16) / cols,
-      rh = 166;
+      room = cw - 372,
+      desc = tallest(
+        s,
+        17,
+        room,
+        list.map((d) => d.skill.desc),
+        { stroke: 3 },
+      ),
+      head = [25, 18, 17].reduce((a, z) => a + tallest(s, z, room, []), 0),
+      rh = Math.max(166, Math.ceil(head + desc - 18 + 22)); // quatre textes, dont les marges se chevauchent de 6 px
     list.forEach((d, i) => {
       const st = S().heroes[d.id],
         hs = heroStats(d.id),
         c = row(s, (i % cols) * (cw + 16), Math.floor(i / cols) * (rh + 12), cw, rh);
       c.add(img(s, 76, rh / 2, 'slot_' + d.rarity).setDisplaySize(118, 118));
       c.add(s.add.image(76, rh / 2, 'skills', d.id).setDisplaySize(94, 94));
-      c.add(fit(txt(s, 150, 28, `${d.skill.name}`, 25, { ox: 0, color: '#ffd98a' }), cw - 370));
-      c.add(txt(s, 150, 58, `${d.name}, niveau ${st.skill}`, 18, { ox: 0, color: '#c9bcd8' }));
-      c.add(txt(s, 150, 99, d.skill.desc, 17, { ox: 0, align: 'left', wrap: cw - 372, stroke: 3 }));
-      c.add(
-        txt(
-          s,
-          150,
-          141,
-          `${d.skill.mana} mana   ${hs.cd.toFixed(1).replace('.', ',')} s   puissance ×${(HERO[d.id].skill.power * skillMult(st.skill)).toFixed(1).replace('.', ',')}`,
-          17,
-          { ox: 0, color: '#9fdcff', stroke: 3 },
+      const t = [
+        fit(txt(s, 150, 0, d.skill.name, 25, { ox: 0, color: '#ffd98a' }), room),
+        fit(txt(s, 150, 0, `${d.name}, niveau ${st.skill}`, 18, { ox: 0, color: '#c9bcd8' }), room),
+        txt(s, 150, 0, d.skill.desc, 17, { ox: 0, align: 'left', wrap: room, stroke: 3 }),
+        fit(
+          txt(
+            s,
+            150,
+            0,
+            `${d.skill.mana} mana   ${hs.cd.toFixed(1).replace('.', ',')} s   puissance ×${(HERO[d.id].skill.power * skillMult(st.skill)).toFixed(1).replace('.', ',')}`,
+            17,
+            { ox: 0, color: '#9fdcff', stroke: 3 },
+          ),
+          room,
         ),
-      );
+      ];
+      stack((rh - t.reduce((a, q) => a + q.displayHeight - 6, 6)) / 2, -6, ...t);
+      c.add(t);
       if (st.skill < 50) {
         const b = new Button(s, cw - 112, rh / 2, 190, 92, {
           color: 'purple',

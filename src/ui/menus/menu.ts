@@ -19,7 +19,7 @@ export abstract class Menu {
     name: string,
     ic: string,
     maxW = 1720,
-    h = 936,
+    h = 956,
   ) {
     this.w = Math.min(maxW, s.scale.width - 56);
     this.h = h;
@@ -34,18 +34,18 @@ export abstract class Menu {
     this.win.setDepth(depth + 1);
     return this;
   }
-  /** Bords intérieurs utiles, en coordonnées de la fenêtre. */
+  /** Bords intérieurs utiles, en coordonnées de la fenêtre : le cadre peint occupe 53 px, le contenu garde 12 px d'air. */
   get L() {
-    return -this.w / 2 + 52;
+    return -this.w / 2 + 65;
   }
   get R() {
-    return this.w / 2 - 52;
+    return this.w / 2 - 65;
   }
   get T() {
     return -this.h / 2 + 84;
   }
   get B() {
-    return this.h / 2 - 48;
+    return this.h / 2 - 65;
   }
 
   protected on(e: string, f: (...a: any[]) => void) {

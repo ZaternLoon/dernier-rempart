@@ -4,7 +4,7 @@ import { TIER_ARCHERS, TIER_LEVELS } from '../../config/balance';
 import { S } from '../../systems/save';
 import { buyUpgrade, upgradeMax } from '../../systems/economy';
 import { tier, up } from '../../systems/stats';
-import { Box, Button, fit, icon, img, title, txt } from '../components/kit';
+import { Box, Button, fit, fitBox, icon, img, phone, stack, title, txt } from '../components/kit';
 import { Menu, Tabs, row } from './menu';
 
 const GROUPS = [
@@ -59,26 +59,32 @@ export class UpgradesMenu extends Menu {
   private castleHead(top: number, W: number) {
     const s = this.s,
       t = tier(),
-      c = row(s, this.L, top, W, 166, 'plate');
+      c = row(s, this.L, top, W, 166, 'plate'),
+      step = Math.min(140, (W - (phone() ? 530 : 470)) / 5),
+      room = W - 24 - (80 + 5 * step + 70); // place laissée au texte, à droite des six vignettes
     TIER_LEVELS.forEach((l, i) => {
-      const x = 96 + i * Math.min(150, (W - 420) / 5.6);
-      const g = img(s, x, 74, 'slot_' + (i === t ? 'legendaire' : i < t ? 'rare' : 'commun')).setDisplaySize(124, 124);
+      const x = 80 + i * step;
+      const g = img(s, x, 69, 'slot_' + (i === t ? 'legendaire' : i < t ? 'rare' : 'commun')).setDisplaySize(108, 108);
       c.add(g);
-      const th = s.add.image(x, 72, 'faces', 'castle' + i).setDisplaySize(100, 100);
+      const th = s.add.image(x, 68, 'faces', 'castle' + i).setDisplaySize(88, 88);
       if (i > t) th.setTint(0x4a4464);
-      c.add([th, txt(s, x, 144, 'Niv. ' + l, 17, { color: i <= t ? '#ffe9b8' : '#9a8fb0' })]);
+      c.add([th, txt(s, x, 138, 'Niv. ' + l, 17, { color: i <= t ? '#ffe9b8' : '#9a8fb0' })]);
     });
-    c.add(txt(s, W - 24, 46, TIER_NAMES[t], 27, { ox: 1, color: '#ffd98a' }));
+    c.add(fit(txt(s, W - 24, 46, TIER_NAMES[t], 27, { ox: 1, color: '#ffd98a' }), room));
     c.add(
-      txt(
-        s,
-        W - 24,
-        96,
-        t < 5
-          ? `Prochain aspect au niveau ${TIER_LEVELS[t + 1]}\n${[6, 9, 9, 9, 9][t]} héros, ${TIER_ARCHERS[t + 1]} archers`
-          : 'Apparence ultime atteinte',
-        19,
-        { ox: 1, align: 'right', color: '#d8ccf0', stroke: 3 },
+      fitBox(
+        txt(
+          s,
+          W - 24,
+          100,
+          t < 5
+            ? `Prochain aspect au niveau ${TIER_LEVELS[t + 1]}\n${[6, 9, 9, 9, 9][t]} héros, ${TIER_ARCHERS[t + 1]} archers`
+            : 'Apparence ultime atteinte',
+          19,
+          { ox: 1, align: 'right', color: '#d8ccf0', stroke: 3 },
+        ),
+        room,
+        88,
       ),
     );
     this.body.add(c);
@@ -100,9 +106,8 @@ export class UpgradesMenu extends Menu {
     );
     const ic = icon(s, 20 + sz / 2, h / 2 - 2, u.icon, sz * 0.72);
     if (!open) ic.setTint(0x554a70);
-    c.add([ic, title(s, sz + 44, h * 0.24, u.name, 28, { ox: 0 })]);
-    const nt = c.list[c.list.length - 1] as Phaser.GameObjects.Text;
-    if (open && u.id !== 'archers') c.add(txt(s, sz + 62 + nt.width, h * 0.25, 'Niv. ' + l, 21, { ox: 0, color: '#c9bcd8' }));
+    const nt = title(s, sz + 44, h * 0.24, u.name, 28, { ox: 0 });
+    c.add([ic, nt]);
     if (!open) {
       c.add([
         txt(s, sz + 44, h * 0.62, `Disponible à la vague ${u.unlock}`, 22, { ox: 0, color: '#ffb39a' }),
@@ -110,14 +115,13 @@ export class UpgradesMenu extends Menu {
       ]);
       return c;
     }
-    c.add(txt(s, sz + 44, h * 0.52, u.text(l), 23, { ox: 0, color: '#ffe9b8' }));
-    const capped = l >= max;
-    c.add(
-      fit(
+    const capped = l >= max,
+      now = fit(txt(s, sz + 44, 0, u.text(l), 23, { ox: 0, color: '#ffe9b8' }), w - sz - 310),
+      next = fit(
         txt(
           s,
           sz + 44,
-          h * 0.79,
+          0,
           capped && u.id === 'archers' && max < 8
             ? 'Agrandissez le château pour loger plus d’archers.'
             : capped
@@ -126,9 +130,14 @@ export class UpgradesMenu extends Menu {
           19,
           { ox: 0, color: capped ? '#ff9a8a' : '#a8e88a', stroke: 3 },
         ),
-        w - sz - 330,
-      ),
-    );
+        w - sz - 310,
+      );
+    // trois lignes réparties sur la hauteur de la plaque, bordure exclue
+    const sum = nt.height + now.displayHeight + next.displayHeight,
+      gap = Math.min(0, (h - 18 - sum) / 2);
+    stack((h - sum - 2 * gap) / 2, gap, nt, now, next);
+    c.add([now, next]);
+    if (u.id !== 'archers') c.add(txt(s, sz + 62 + nt.width, nt.y + 1, 'Niv. ' + l, 21, { ox: 0, color: '#c9bcd8' }));
     if (!capped) {
       const b = new Button(s, w - 134, h / 2, 228, Math.min(104, h - 24), {
         color: 'green',

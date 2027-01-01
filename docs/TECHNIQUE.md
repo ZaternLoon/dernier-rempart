@@ -82,5 +82,10 @@ npm run build && npx vite preview --port 4173 &
 URL=http://localhost:4173/ npm run test:jeu
 URL=http://localhost:4173/ node tests/jeu/regression.mjs defaite_et_revanche clavier
 ```
+- `npm run test:affichage` : ouvre plus de 350 états d'écran (menus, fiches, fenêtres, messages, bataille, cas extrêmes) et mesure chaque texte, bouton et image réellement peints : chevauchements, débordements de cadre, textes trop petits ou écrasés, images déformées, éléments hors de l'écran. À lancer sur le serveur de développement (`npm run dev`). Options : tailles dans `TAILLES` (`m` = tactile), captures dans `PHOTOS`, partage du travail dans `PART` :
+```
+TAILLES=1920x1200,667x375m PHOTOS=captures node tests/jeu/affichage.mjs heros colonies
+PART=1/3 TAILLES=1280x720 npm run test:affichage
+```
 - `python tools/verifier_pixels.py public/assets` : images coupées, vides, floues, pieds mal posés.
 - `galerie.html` : contrôle visuel, avec affichage des ancrages.

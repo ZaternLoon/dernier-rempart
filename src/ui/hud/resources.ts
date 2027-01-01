@@ -6,6 +6,12 @@ import { S } from '../../systems/save';
 import { num } from '../../utils/format';
 import { Box, icon, slice, txt } from '../components/kit';
 
+/** Pas entre deux compteurs, puis bord droit de leur rangée : le bouton d'angle occupe la suite. */
+const STEP = 212;
+export const resRight = (W: number) => W - SAFE - 92;
+/** Bord gauche de la rangée complète, icône de l'or comprise. */
+export const resLeft = (W: number) => resRight(W) - 3 * STEP - 96 - 109;
+
 /** Compteurs de ressources en haut à droite, avec défilement doux des valeurs. */
 export class ResourceBar {
   box: Box;
@@ -36,7 +42,7 @@ export class ResourceBar {
     const ks = Object.keys(RES) as Resource[];
     ks.forEach((k, i) => {
       this.cells[k].setVisible(!on || k === 'gold');
-      this.cells[k].x = this.right - (on ? 0 : (ks.length - 1 - i) * 212) - 96;
+      this.cells[k].x = this.right - (on ? 0 : (ks.length - 1 - i) * STEP) - 96;
     });
   }
   get gold() {

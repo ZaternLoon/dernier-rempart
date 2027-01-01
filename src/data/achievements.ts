@@ -96,7 +96,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'merges',
     name: 'Alchimie',
     icon: 'anvil',
-    desc: (n) => `Fusionner ${n} équipements`,
+    desc: (n) => `Fusionner ${n} équipement${n > 1 ? 's' : ''}`,
     stat: 'merges',
     steps: [1, 10, 40, 120],
     reward: (i) => ({ gems: 15 + i * 15 }),

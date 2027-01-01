@@ -14,10 +14,10 @@ import { loseWave, winWave } from '../systems/progress';
 import { slotCount } from '../systems/stats';
 import { num } from '../utils/format';
 import { loop } from '../utils/tween';
-import { Box, Button, icon, slice, txt, veil, title } from '../ui/components/kit';
-import { BattleHud } from '../ui/hud/battle';
+import { Box, Button, fit, icon, slice, txt, veil, title } from '../ui/components/kit';
+import { BattleHud, bossY } from '../ui/hud/battle';
 import { CampHud } from '../ui/hud/camp';
-import { ResourceBar } from '../ui/hud/resources';
+import { ResourceBar, resRight } from '../ui/hud/resources';
 import { ColoniesMenu } from '../ui/menus/colonies';
 import { GearMenu, GearOpen } from '../ui/menus/gear';
 import { HeroesMenu } from '../ui/menus/heroes';
@@ -53,6 +53,7 @@ export class Ui extends Phaser.Scene {
   /** numéro de la dernière ouverture : un chargement dépassé n'affiche plus son menu */
   private turn = 0;
   private said?: Phaser.GameObjects.Container;
+  private banner?: Phaser.GameObjects.Container;
   private unveil?: () => void;
   private back?: OfflineGain;
   private dirty = false;
@@ -80,7 +81,7 @@ export class Ui extends Phaser.Scene {
     );
     this.hud = new BattleHud(this, b);
     this.camp = new CampHud(this, this.g.castle);
-    this.res = new ResourceBar(this, W - SAFE - 92);
+    this.res = new ResourceBar(this, resRight(W));
     this.corner = new Button(this, W - SAFE - 40, SAFE + 32, 78, 78, {
       round: true,
       color: 'blue',
@@ -109,7 +110,7 @@ export class Ui extends Phaser.Scene {
     on('wave', (w: number) => this.begin(w));
     on('boss', (e: Enemy) => {
       const d = e.def as BossDef;
-      announce(this, d.name, d.title, 'red', d.id);
+      this.proclaim(announce(this, d.name, d.title, 'red', d.id, bossY(this.scale.width) + 140));
       this.hud.boss(e);
     });
     on('bosscast', (n: string) => this.caption(n));
@@ -140,15 +141,11 @@ export class Ui extends Phaser.Scene {
         this.dirty = true;
       });
     on('evolved', (t: number) => {
-      announce(
-        this,
-        TIER_NAMES[t],
-        t <= 2 ? 'De nouveaux postes de garde sont disponibles' : 'Vos murs n’ont jamais été aussi hauts',
-        'gold',
-      );
+      const small = t <= 2 ? 'De nouveaux postes de garde sont disponibles' : 'Vos murs n’ont jamais été aussi hauts';
+      this.proclaim(announce(this, TIER_NAMES[t], small, 'gold'));
       this.camp.refresh();
     });
-    on('env', (e: { name: string }) => announce(this, e.name, 'Nouveau champ de bataille', 'blue'));
+    on('env', (e: { name: string }) => this.proclaim(announce(this, e.name, 'Nouveau champ de bataille', 'blue')));
     on('recruit', (id: string) => {
       const free = S().slots.findIndex((x, i) => !x && i < slotCount());
       if (free >= 0) place(free, id);
@@ -306,7 +303,7 @@ export class Ui extends Phaser.Scene {
         2,
         'Dépensez votre or ici : château plus solide ou flèches plus redoutables. Maintenez pour acheter en série.',
         800,
-        640,
+        622,
         'top',
       );
       this.time.delayedCall(6500, () => {
@@ -524,7 +521,8 @@ export class Ui extends Phaser.Scene {
   }
   private caption(t: string) {
     this.said?.destroy(); // deux attaques rapprochées : la nouvelle annonce remplace la précédente
-    const c = (this.said = this.add.container(this.scale.width / 2, 300).setDepth(88)),
+    const y = bossY(this.scale.width) + 110,
+      c = (this.said = this.add.container(this.scale.width / 2, y).setDepth(88)),
       q = title(this, 0, 0, t, 46);
     c.add(q);
     c.setAlpha(0).setScale(1.3);
@@ -532,18 +530,40 @@ export class Ui extends Phaser.Scene {
       targets: c,
       tweens: [
         { alpha: 1, scale: 1, duration: 220 },
-        { alpha: 0, y: 270, delay: 900, duration: 380, onComplete: () => c.destroy() },
+        { alpha: 0, y: y - 30, delay: 900, duration: 380, onComplete: () => c.destroy() },
       ],
     });
   }
+  /** Une grande annonce arrive : les messages en cours lui laissent la place. */
+  private proclaim(c: Phaser.GameObjects.Container) {
+    this.banner = c;
+    this.stackToasts();
+  }
+  /** Une annonce est-elle visible ? Un menu ouvert la cache. */
+  private get proclaiming() {
+    return !!this.banner?.active && !this.menu && !this.popup;
+  }
+  /** Premier message : sous l'annonce en cours ; en bataille, sous la barre de boss et le titre de la vague. */
+  private toastY() {
+    if (this.proclaiming) return this.banner!.y + 165;
+    return this.g.battle.phase === 'camp' ? 250 : bossY(this.scale.width) + 180;
+  }
+  /** Range les messages du plus récent au plus ancien ; la place est calculée, même s'ils sont encore en mouvement. */
+  private stackToasts() {
+    const l = this.toasts.filter((o) => o.active),
+      y = this.toastY();
+    l.splice(0, l.length - (this.proclaiming ? 2 : 4)).forEach((o) => o.destroy()); // les plus anciens cèdent la place
+    l.forEach((o, i) => this.tweens.add({ targets: o, y: y + 74 * (l.length - 1 - i), duration: 140 }));
+    this.toasts = l;
+  }
   toast(t: string, ic?: string) {
-    const c = this.add.container(this.scale.width / 2, 250).setDepth(300),
-      q = txt(this, ic ? 26 : 0, -1, t, 25),
-      w = q.width + (ic ? 150 : 96);
+    const c = this.add.container(this.scale.width / 2, this.toastY()).setDepth(300),
+      q = fit(txt(this, ic ? 26 : 0, -1, t, 25), this.scale.width - 240),
+      w = q.displayWidth + (ic ? 150 : 96);
     c.add([slice(this, 0, 0, w, 66, 'pill'), q]);
     if (ic) c.add(icon(this, -w / 2 + 46, -2, ic, 50));
-    this.toasts.forEach((o) => o.active && this.tweens.add({ targets: o, y: o.y + 74, duration: 140 }));
-    this.toasts = [...this.toasts.filter((o) => o.active).slice(-3), c];
+    this.toasts.push(c);
+    this.stackToasts();
     c.setScale(0.7).setAlpha(0);
     this.tweens.chain({
       targets: c,

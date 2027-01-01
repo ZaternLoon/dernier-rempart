@@ -119,7 +119,7 @@ export const COLONIES: ColonyDef[] = [
     cost: c(1.4e6, 0.9, 1.18),
     prod: { res: 'stardust', perMin: (l) => l * 0.008 },
     desc: 'Récolte la poussière des étoiles filantes.',
-    x: 0.64,
+    x: 0.626,
     y: 0.145,
   },
 ];

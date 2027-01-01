@@ -6,7 +6,7 @@ import { equip, levelItem, merge, mergeCandidates, ownerOf, salvage, salvageValu
 import { ownedHeroes } from '../../systems/stats';
 import { bus } from '../../core/events';
 import { pct } from '../../utils/format';
-import { Box, Button, face, fit, icon, img, itemSlot, slice, title, txt } from '../components/kit';
+import { Box, Button, face, fit, icon, img, itemSlot, phone, slice, title, txt } from '../components/kit';
 import { Menu, Tabs } from './menu';
 
 const SLOTS: [EquipSlot | null, string][] = [
@@ -28,12 +28,12 @@ export class GearMenu extends Menu {
   private grid!: ReturnType<Menu['scroll']>;
   private det: Box;
   private strip: Box;
-  private readonly dw = 500;
+  private readonly dw = phone() ? 600 : 500;
   constructor(s: Phaser.Scene, o: GearOpen = {}) {
     super(s, 'Équipements', 'arms');
     this.slot = o.slot ?? null;
     this.hero = o.hero ?? S().slots.find((x) => x) ?? ownedHeroes()[0].id;
-    const gw = this.w - 104 - this.dw - 26;
+    const gw = this.R - this.L - this.dw - 26;
     this.put(
       new Tabs(
         s,
@@ -51,7 +51,7 @@ export class GearMenu extends Menu {
       ),
     );
     this.grid = this.scroll(this.L, this.T + 80, gw, this.B - this.T - 80 - 132);
-    this.strip = s.add.container(this.L, this.B - 60);
+    this.strip = s.add.container(this.L, this.B - 61);
     this.det = s.add.container(this.R - this.dw, this.T);
     this.put(this.strip, slice(s, this.R - this.dw / 2, (this.T + this.B) / 2, this.dw, this.B - this.T, 'plate'), this.det);
     this.all();
@@ -115,7 +115,7 @@ export class GearMenu extends Menu {
   private heroes() {
     const s = this.s,
       c = this.strip,
-      gw = this.w - 104 - this.dw - 26;
+      gw = this.R - this.L - this.dw - 26;
     c.removeAll(true);
     c.add(slice(s, gw / 2, 0, gw, 122, 'inset'));
     const own = ownedHeroes().sort((a, b) => S().heroes[b.id].lvl - S().heroes[a.id].lvl),
@@ -143,6 +143,13 @@ export class GearMenu extends Menu {
       W = this.dw,
       H = this.B - this.T,
       it = S().items.find((i) => i.uid === this.sel);
+    // du bas vers le haut : fusion et recyclage, forge, équiper ; sur téléphone les boutons à deux lignes grandissent et l'objet recule
+    const h1 = phone() ? 102 : 88,
+      h2 = phone() ? 102 : 92,
+      y1 = H - 22 - h1 / 2,
+      y2 = y1 - h1 / 2 - 12 - h2 / 2,
+      y3 = y2 - h2 / 2 - 12 - 41,
+      up = phone() ? 30 : 0;
     c.removeAll(true);
     if (!it) {
       c.add(txt(s, W / 2, H / 2, 'Sélectionnez un objet', 24, { color: '#c9bcd8' }));
@@ -154,21 +161,23 @@ export class GearMenu extends Menu {
       sv = (l: number) => equipValue(b.subValue!, it.rarity, l, b.sub!);
     c.add([
       s.add
-        .image(W / 2, 134, 'pt', 'glow')
+        .image(W / 2, 134 - up / 2, 'pt', 'glow')
         .setDisplaySize(430, 430)
         .setTint(RARITY[it.rarity].color)
         .setAlpha(0.55)
         .setBlendMode('ADD'),
-      itemSlot(s, W / 2, 134, 206, it.rarity, b.icon),
+      itemSlot(s, W / 2, 134 - up / 2, 206 - up, it.rarity, b.icon),
     ]);
     c.add([
-      fit(title(s, W / 2, 268, b.name, 32), W - 50),
-      txt(s, W / 2, 308, `${RARITY[it.rarity].name}, niveau ${it.lvl}`, 22, { color: RARITY[it.rarity].css }),
+      fit(title(s, W / 2, 268 - up, b.name, 32), W - 50),
+      txt(s, W / 2, 308 - up, `${RARITY[it.rarity].name}, niveau ${it.lvl}`, 22, { color: RARITY[it.rarity].css }),
     ]);
-    c.add(slice(s, W / 2, 384, W - 40, b.sub ? 112 : 78, 'inset'));
+    c.add(slice(s, W / 2, 384 - up, W - 40, b.sub ? 112 : 78, 'inset'));
     const sg = (st: string) => (st === 'cd' ? '−' : '+');
-    c.add(txt(s, W / 2, b.sub ? 364 : 384, `${sg(b.stat)}${pct(v(it.lvl), 1)} ${STAT_NAME[b.stat]}`, 25, { color: '#ffe9b8' }));
-    if (b.sub) c.add(txt(s, W / 2, 404, `${sg(b.sub)}${pct(sv(it.lvl), 1)} ${STAT_NAME[b.sub]}`, 22, { color: '#bfe6ff' }));
+    const stat = (y: number, k: typeof b.stat, n: number, size: number, color: string) =>
+      c.add(fit(txt(s, W / 2, y, `${sg(k)}${pct(n, 1)} ${STAT_NAME[k]}`, size, { color }), W - 72));
+    stat((b.sub ? 362 : 384) - up, b.stat, v(it.lvl), 25, '#ffe9b8');
+    if (b.sub) stat(404 - up, b.sub, sv(it.lvl), 22, '#bfe6ff');
     const cur = S().items.find((q) => q.uid === S().heroes[this.hero].gear[b.slot]);
     const hn = HERO[this.hero].name;
     c.add(
@@ -176,7 +185,7 @@ export class GearMenu extends Menu {
         txt(
           s,
           W / 2,
-          462,
+          462 - up,
           o
             ? `Porté par ${HERO[o].name}`
             : cur
@@ -192,8 +201,8 @@ export class GearMenu extends Menu {
       new Button(
         s,
         W / 2,
-        H - 282,
-        W - 50,
+        y3,
+        W - 44,
         82,
         o === this.hero
           ? { color: 'grey', label: 'Retirer', size: 26, cb: () => unequip(this.hero, b.slot) }
@@ -201,7 +210,7 @@ export class GearMenu extends Menu {
       ),
     );
     if (it.lvl < EQUIP_MAX) {
-      const u = new Button(s, W / 2, H - 182, W - 50, 92, {
+      const u = new Button(s, W / 2, y2, W - 44, h2, {
         color: 'green',
         label: `Forger au niveau ${it.lvl + 1}`,
         size: 25,
@@ -212,11 +221,11 @@ export class GearMenu extends Menu {
       });
       u.refreshCost();
       c.add(u);
-    } else c.add(txt(s, W / 2, H - 182, 'Forge maximale atteinte', 23, { color: '#ffd98a' }));
-    const bw = (W - 62) / 2,
+    } else c.add(txt(s, W / 2, y2, 'Forge maximale atteinte', 23, { color: '#ffd98a' }));
+    const bw = (W - 54) / 2,
       n = mergeCandidates(it).length,
       r = RARITIES.indexOf(it.rarity);
-    const m = new Button(s, 25 + bw / 2, H - 76, bw, 88, {
+    const m = new Button(s, 22 + bw / 2, y1, bw, h1, {
       color: r < 4 && n >= 2 && !o ? 'purple' : 'grey',
       label: 'Fusionner',
       size: 24,
@@ -247,7 +256,7 @@ export class GearMenu extends Menu {
     c.add(m);
     const sal = salvageValue(it);
     c.add(
-      new Button(s, 37 + bw * 1.5, H - 76, bw, 88, {
+      new Button(s, 32 + bw * 1.5, y1, bw, h1, {
         color: o ? 'grey' : 'red',
         label: 'Recycler',
         size: 24,

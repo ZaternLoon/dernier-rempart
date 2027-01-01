@@ -110,7 +110,11 @@ class AudioMan {
     const go = () => {
       if (this.curKey !== k) return;
       const old = this.cur;
-      if (old) this.scene.tweens.add({ targets: old, volume: 0, duration: 700, onComplete: () => old.destroy() });
+      if (old) {
+        // deux changements rapprochés : le fondu d'entrée encore en cours toucherait un morceau détruit et figerait le jeu
+        this.scene.tweens.killTweensOf(old);
+        this.scene.tweens.add({ targets: old, volume: 0, duration: 700, onComplete: () => old.destroy() });
+      }
       const n = this.s.add('m:' + k, { loop: true, volume: 0 }) as any;
       n.play();
       this.cur = n;

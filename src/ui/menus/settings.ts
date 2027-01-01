@@ -2,7 +2,7 @@ import { codeBox } from '../components/codebox';
 import type Phaser from 'phaser';
 import { S, save } from '../../systems/save';
 import { bus } from '../../core/events';
-import { Bar, Box, Button, icon, img, slice, title, txt } from '../components/kit';
+import { Bar, Box, Button, fit, fitBox, icon, img, slice, title, txt } from '../components/kit';
 import { Menu, row } from './menu';
 
 /** Curseur peint, glissable à la souris et au doigt. */
@@ -65,7 +65,7 @@ export class SettingsMenu extends Menu {
       a.add([
         slice(s, W / 2, y, W - 40, 92, 'inset'),
         txt(s, 46, y - 16, n, 23, { ox: 0 }),
-        txt(s, 46, y + 18, d, 17, { ox: 0, color: '#c9bcd8', stroke: 3 }),
+        fit(txt(s, 46, y + 17, d, 17, { ox: 0, color: '#c9bcd8', stroke: 3 }), W - 174),
         i,
         z,
       ]);
@@ -91,7 +91,7 @@ export class SettingsMenu extends Menu {
     tog(
       508,
       'Effets complets',
-      'Désactivez pour soulager un téléphone modeste',
+      'À désactiver si le jeu ralentit',
       () => st.quality === 'haute',
       (v) => {
         st.quality = v ? 'haute' : 'legere';
@@ -110,13 +110,17 @@ export class SettingsMenu extends Menu {
 
     b.add([icon(s, 60, 54, 'map', 60), title(s, 104, 52, 'Sauvegarde', 30, { ox: 0 })]);
     b.add(
-      txt(
-        s,
-        36,
-        138,
-        'La partie est enregistrée dans ce navigateur, automatiquement. Le code de sauvegarde permet de la transférer sur un autre appareil.',
-        20,
-        { ox: 0, align: 'left', wrap: W - 72, color: '#d8ccf0', stroke: 3 },
+      fitBox(
+        txt(
+          s,
+          36,
+          142,
+          'La partie est enregistrée dans ce navigateur, automatiquement. Le code de sauvegarde permet de la transférer sur un autre appareil.',
+          20,
+          { ox: 0, align: 'left', wrap: W - 72, color: '#d8ccf0', stroke: 3 },
+        ),
+        W - 72,
+        112,
       ),
     );
     b.add(
@@ -130,15 +134,19 @@ export class SettingsMenu extends Menu {
     b.add(new Button(s, W / 2, 342, W - 60, 82, { color: 'blue', label: 'Importer un code', size: 24, cb: () => this.load() }));
     b.add(new Button(s, W / 2, 438, W - 60, 82, { color: 'red', label: 'Recommencer à zéro', size: 24, cb: () => this.reset() }));
     b.add([
-      slice(s, W / 2, H - 166, W - 60, 226, 'parch'),
-      txt(s, W / 2, H - 232, 'Raccourcis', 22, { color: '#5a3216', stroke: 0, shadow: false }),
-      txt(
-        s,
-        W / 2,
-        H - 156,
-        'Espace : lancer la vague   1 à 9 : compétences\nV : vitesse   A : enchaîner   S : sorts automatiques\nP : pause   Échap : fermer',
-        19,
-        { color: '#4a2a14', stroke: 0, shadow: false, wrap: W - 110, spacing: 8 },
+      slice(s, W / 2, H - 149, W - 48, 250, 'parch'),
+      txt(s, W / 2, H - 236, 'Raccourcis', 22, { color: '#5a3216', stroke: 0, shadow: false }),
+      fitBox(
+        txt(
+          s,
+          W / 2,
+          H - 152,
+          'Espace : lancer la vague   1 à 9 : compétences\nV : vitesse   A : enchaîner   S : sorts automatiques\nP : pause   Échap : fermer',
+          19,
+          { color: '#4a2a14', stroke: 0, shadow: false, wrap: W - 110, spacing: 8 },
+        ),
+        W - 110,
+        130,
       ),
     ]);
     this.put(a, b);

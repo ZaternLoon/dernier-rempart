@@ -5,16 +5,21 @@ import { S } from '../../systems/save';
 import { RES, buyColony, collect, colonyCap, colonyRate } from '../../systems/economy';
 import { bus } from '../../core/events';
 import { num } from '../../utils/format';
-import { Bar, Box, Button, fit, icon, img, slice, title, txt } from '../components/kit';
+import { Bar, Box, Button, fit, icon, img, phone, slice, tallest, title, txt } from '../components/kit';
 import { Menu } from './menu';
 import type { Resource } from '../../data/types';
+
+/** Fiche : hauteur des boutons du bas, de la jauge de réserve et d'une ligne de production. */
+const LOW = 196;
+const STOCK = 54;
+const LINE = 66;
 
 /** Carte du royaume : huit colonies à fonder, développer et récolter. */
 export class ColoniesMenu extends Menu {
   private map: Box;
   private det: Box;
   private sel: string;
-  private readonly dw = 470;
+  private readonly dw = phone() ? 540 : 470;
   private stock?: Bar;
   private bubbles: { c: ColonyDef; t: Phaser.GameObjects.Text; b: Box }[] = [];
   constructor(s: Phaser.Scene) {
@@ -34,7 +39,7 @@ export class ColoniesMenu extends Menu {
   private drawMap() {
     const s = this.s,
       c = this.map,
-      W = this.w - 104 - this.dw - 26,
+      W = this.R - this.L - this.dw - 26,
       H = this.B - this.T;
     c.removeAll(true);
     this.bubbles = [];
@@ -78,24 +83,29 @@ export class ColoniesMenu extends Menu {
       if (!l) b.setTint(open ? 0xb8a8c8 : 0x3a3050).setAlpha(open ? 0.85 : 0.9);
       c.add(b);
       if (!open) c.add(icon(s, x, y, 'lock', 62 * f));
-      else if (!l) c.add(img(s, x, y - 46, 'pin'));
+      else if (!l) c.add(img(s, x, y - 46 * f, 'pin').setScale(f));
       const t = fit(
         txt(s, x, y + r + 5, l ? `${q.name}  ${l}` : open ? q.name : `Vague ${q.unlock}`, 19, {
           color: open ? '#fff3cf' : '#ff9a8a',
           stroke: 3,
+          wrap: phone() ? 300 : undefined, // texte plus gros sur téléphone : un nom long passe sur deux lignes
         }),
-        176,
+        phone() ? 300 : 176,
       );
-      c.add([slice(s, x, y + r + 7, t.displayWidth + 34, 42, 'pill'), t]);
+      const ph = Math.max(42, t.displayHeight + 8),
+        half = t.displayWidth / 2 + 30;
+      t.setPosition(Math.min(W - half, Math.max(half, x)), y + r - 16 + ph / 2);
+      c.add([slice(s, t.x, t.y + 2, t.displayWidth + 34, ph, 'pill'), t]);
       if (l && q.prod) {
-        const bb = s.add.container(x, y - r - 13),
-          t = txt(s, 14, -2, '', 20);
-        bb.add([slice(s, 0, 0, 128, 46, 'pill'), icon(s, -38, -2, RES[q.prod.res].icon, 40), t]);
+        const bb = s.add.container(x, Math.max(44, y - r - 13)), // jamais sous le cadre de la carte
+          pw = phone() ? 158 : 140,
+          t = txt(s, pw / 2 - 48, -2, '', 20).setData('w', pw - 54);
+        bb.add([slice(s, pw / 2 - 66, 0, pw, 46, 'pill'), icon(s, -40, -2, RES[q.prod.res].icon, 38), t]);
         c.add(bb);
         this.bubbles.push({ c: q, t, b: bb });
       }
     }
-    const all = new Button(s, W - 160, H - 50, 290, 76, {
+    const all = new Button(s, W - 147, H - 50, 264, 76, {
       color: 'green',
       label: 'Tout récolter',
       icon: 'up_sack',
@@ -120,7 +130,7 @@ export class ColoniesMenu extends Menu {
     if (this.closed) return;
     for (const b of this.bubbles) {
       const v = S().stock[b.c.id] ?? 0;
-      b.t.setText(num(Math.floor(v)));
+      fit(b.t.setText(num(Math.floor(v))), b.t.getData('w'));
       b.b.setAlpha(v >= 1 ? 1 : 0.55);
     }
     const q = COLONIES.find((c) => c.id === this.sel)!;
@@ -140,28 +150,39 @@ export class ColoniesMenu extends Menu {
       open = S().best >= q.unlock;
     c.removeAll(true);
     this.stock = undefined;
-    const th = s.add.image(W / 2, 150, 'th:' + q.env);
-    const k = Math.max((W - 48) / th.width, 236 / th.height);
-    th.setScale(k).setCrop((th.width - (W - 48) / k) / 2, (th.height - 236 / k) / 2, (W - 48) / k, 236 / k);
-    const b = s.add.image(W / 2, 168, 'b:' + q.image);
-    b.setScale(230 / Math.max(b.width, b.height));
+    // le paysage prend la hauteur que laisse la colonie la plus fournie : deux lignes, une réserve, deux boutons
+    const dh = tallest(
+        s,
+        20,
+        W - 60,
+        COLONIES.map((d) => d.desc),
+        { stroke: 3 },
+      ),
+      art = Math.min(260, H - LOW - STOCK - 2 * LINE - dh - 110),
+      foot = 20 + art;
+    const th = s.add.image(W / 2, 20 + art / 2, 'th:' + q.env);
+    const k = Math.max((W - 52) / th.width, art / th.height);
+    th.setScale(k).setCrop((th.width - (W - 52) / k) / 2, (th.height - art / k) / 2, (W - 52) / k, art / k);
+    const b = s.add.image(W / 2, 20 + art * 0.52, 'b:' + q.image);
+    b.setScale((art * 0.92) / Math.max(b.width, b.height));
     if (!open) {
       b.setTint(0x3a3050);
       th.setTint(0x6a6080);
     }
-    c.add([th, slice(s, W / 2, 150, W - 30, 252, 'pic_frame'), b]);
-    c.add([slice(s, W / 2, 290, W, 88, 'ribbon_blue'), fit(title(s, W / 2, 282, q.name, 28), W - 170)]);
-    c.add(txt(s, W / 2, 342, ENVS.find((e) => e.id === q.env)!.name + (l ? `, niveau ${l}` : ''), 20, { color: '#ffd98a' }));
-    c.add(txt(s, W / 2, 396, q.desc, 20, { wrap: W - 60, color: '#e6dcf4', stroke: 3 }));
-    let y = 468;
+    c.add([th, slice(s, W / 2, 20 + art / 2, W - 32, art + 16, 'pic_frame'), b]);
+    c.add([slice(s, W / 2, foot + 14, W - 14, 88, 'ribbon_blue'), fit(title(s, W / 2, foot + 6, q.name, 28), W - 170)]);
+    const place = ENVS.find((e) => e.id === q.env)!.name + (l ? `, niveau ${l}` : '');
+    c.add(fit(txt(s, W / 2, foot + 65, place, 20, { color: '#ffd98a' }), W - 60));
+    c.add(txt(s, W / 2, foot + 82 + dh / 2, q.desc, 20, { wrap: W - 60, color: '#e6dcf4', stroke: 3 }));
+    let y = foot + 86 + dh + LINE / 2;
     const line = (ic: string, a: string, n?: string) => {
       c.add([
-        slice(s, W / 2, y, W - 44, 62, 'inset'),
+        slice(s, W / 2, y, W - 44, LINE - 6, 'inset'),
         icon(s, 56, y - 1, ic, 44),
-        fit(txt(s, 88, y - 1, a, 21, { ox: 0 }), n ? W - 236 : W - 130),
+        fit(txt(s, 88, y - 1, a, 21, { ox: 0 }), n ? W - 246 : W - 126),
       ]);
-      if (n) c.add(txt(s, W - 36, y - 1, n, 20, { ox: 1, color: '#a8e88a' }));
-      y += 70;
+      if (n) c.add(fit(txt(s, W - 38, y - 1, n, 20, { ox: 1, color: '#a8e88a' }), 112));
+      y += LINE;
     };
     const f = (v: number) => (v < 10 ? v.toFixed(2).replace('.', ',') : num(v));
     if (q.prod) {
@@ -171,11 +192,11 @@ export class ColoniesMenu extends Menu {
     }
     if (q.buff) line('up_tome', q.buff.text(Math.max(1, l)));
     if (l && q.prod) {
-      this.stock = new Bar(s, W / 2, y + 2, W - 60, 46, 'gold');
+      this.stock = new Bar(s, W / 2, y - LINE / 2 + STOCK / 2, W - 52, 46, 'gold');
       c.add(this.stock);
       this.refresh();
       c.add(
-        new Button(s, W / 2, H - 150, W - 50, 72, {
+        new Button(s, W / 2, H - 156, W - 44, 72, {
           color: 'gold',
           label: 'Récolter',
           size: 25,
@@ -186,13 +207,13 @@ export class ColoniesMenu extends Menu {
     }
     if (!open) {
       c.add([
-        icon(s, W / 2, H - 120, 'lock', 74),
-        txt(s, W / 2, H - 56, `Repoussez la vague ${q.unlock}`, 23, { color: '#ffb39a' }),
+        icon(s, W / 2, H - 126, 'lock', 74),
+        txt(s, W / 2, H - 62, `Repoussez la vague ${q.unlock}`, 23, { color: '#ffb39a' }),
       ]);
       return;
     }
     if (l < COLONY_MAX) {
-      const u = new Button(s, W / 2, H - 60, W - 50, 92, {
+      const u = new Button(s, W / 2, H - 66, W - 44, 92, {
         color: 'green',
         label: l ? `Développer au niveau ${l + 1}` : 'Fonder la colonie',
         size: 25,
@@ -203,6 +224,6 @@ export class ColoniesMenu extends Menu {
       });
       u.refreshCost();
       c.add(u);
-    } else c.add(txt(s, W / 2, H - 60, 'Développement maximal', 24, { color: '#ffd98a' }));
+    } else c.add(txt(s, W / 2, H - 66, 'Développement maximal', 24, { color: '#ffd98a' }));
   }
 }

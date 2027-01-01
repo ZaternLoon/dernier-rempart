@@ -203,9 +203,9 @@ const S = {
         if (dx > 5 && dy > Math.min(a.h, c.h) * 0.42) fautes.push(`${n} : « ${a.t} » sur « ${c.t} »`);
       }
     };
-    await releve('camp'); await J.ev(() => { window.jeu.scene.getScene('Ui').camp.box.visible = false; });
+    await releve('camp'); await J.ev(() => { const u = window.jeu.scene.getScene('Ui'); u.camp.box.visible = u.res.box.visible = false; }); // assombris derrière le menu
     for (const [n, onglets] of Object.entries({ heros: [], competences: ['Sorts des héros'], ameliorations: ['Archers', 'Défenses', 'Armée'], equipements: [], colonies: [], ressources: [], succes: [], statistiques: ['Bestiaire'], parametres: [] })) {
-      await J.ev((n) => window.jeu.scene.getScene('Ui').open(n), n); await J.quand(() => window.jeu.scene.getScene('Ui').menu, null, 60000); await J.pause(350); await J.ev(() => { window.jeu.scene.getScene('Ui').camp.box.visible = false; }); await releve(n);
+      await J.ev((n) => window.jeu.scene.getScene('Ui').open(n), n); await J.quand(() => window.jeu.scene.getScene('Ui').menu, null, 60000); await J.pause(350); await J.ev(() => { { const u = window.jeu.scene.getScene('Ui'); u.camp.box.visible = u.res.box.visible = false; } /* assombris derrière le menu */ }); await releve(n);
       for (const o of onglets) { await J.cliquer(o); await J.pause(200); await releve(n + ' / ' + o); }
       await J.p.keyboard.press('Escape'); await J.pause(200);
     }
@@ -213,6 +213,41 @@ const S = {
   },
   textes_lisibles_4_3: (b) => S.textes_lisibles(b, 1024, 768),
   textes_lisibles_telephone: (b) => S.textes_lisibles(b, 667, 375),
+  /** aller-retour éclair entre camp et bataille : deux fondus de musique qui se croisent ne figent plus le jeu */
+  async musiques_rapprochees(b) {
+    const J = await ouvrir(b, { save: avancee() }); await J.pause(600); await J.cliquer('Reprendre la garde'); await J.scene('Ui');
+    const r = await J.ev(async () => {
+      const dort = (ms) => new Promise((r) => setTimeout(r, ms)), g = window.jeu.scene.getScene('Game'), combat = async () => { for (let i = 0; i < 400 && !g.launch(); i++) await dort(50); for (let i = 0; i < 4000 && g.battle.phase !== 'fight'; i++) await dort(5); };
+      await combat(); await dort(2500); g.camp(false); await dort(2000); // les deux morceaux sont chargés
+      for (let i = 0; i < 3; i++) { await combat(); g.camp(false); await dort(1600); }
+      const avant = window.jeu.loop.frame; await dort(800); return window.jeu.loop.frame > avant;
+    });
+    vrai(r, 'le jeu est figé'); egal(J.erreurs.join('\n'), '', 'erreurs'); await ferme(J);
+  },
+  /** tout ce qui a été replacé répond là où il est peint : achats rapides, synergies, cases d'équipement, listes, options de bataille */
+  async zones_cliquables(b, w = 1920, h = 1200) {
+    const mobile = h < 500, J = await ouvrir(b, { w, h, mobile, save: avancee({ res: { gold: 1e9, gems: 9000, crystals: 9000, stardust: 900 } }) }); await J.pause(600);
+    const appui = (x, y) => (mobile ? J.p.touchscreen.tap(x, y) : J.clic(x, y)), texte = async (t) => { const q = await J.attendreTexte(t); await appui(q.x, q.y); await J.pause(250); };
+    /** centres, en pixels de la page, des objets sensibles d'un conteneur de l'interface */
+    const sensibles = (chemin) => J.ev((chemin) => { const j = window.jeu, r = j.canvas.getBoundingClientRect(), k = r.width / j.scale.width, out = [], go = (o) => { if (o.input?.enabled) { const m = o.getWorldTransformMatrix(); out.push({ x: r.left + m.tx * k, y: r.top + m.ty * k, n: o.frame?.name ?? o.type }); } o.list?.forEach(go); }; go(chemin.split('.').reduce((a, q) => a[q], j.scene.getScene('Ui'))); return out; }, chemin);
+    const niveau = (id) => J.ev((id) => JSON.parse(localStorage.getItem('dernier-rempart.sauvegarde'))?.upgrades?.[id] ?? 0, id), menu = () => J.ev(() => window.jeu.scene.getScene('Ui').menu?.constructor.name ?? '');
+    await texte('Reprendre la garde'); await J.scene('Ui'); await J.pause(900);
+    const syn = (await sensibles('camp.bonus')).filter((q) => q.n === 'Zone'); vrai(syn.length >= 3, 'synergies visibles');
+    for (const q of syn) { await appui(q.x, q.y); await J.quand(() => window.jeu.scene.getScene('Ui').toasts.some((o) => o.active)); await J.quand(() => !window.jeu.scene.getScene('Ui').toasts.some((o) => o.active)); }
+    const lu = () => J.ev(() => window.jeu.scene.getScene('Ui').camp.quickBtns.map((b) => { const m = b.getWorldTransformMatrix(), j = window.jeu, r = j.canvas.getBoundingClientRect(), k = r.width / j.scale.width; return [r.left + m.tx * k, r.top + m.ty * k]; }));
+    for (const [i, avant] of [[0, 'Niv. 45'], [1, 'Niv. 40']]) { await J.attendreTexte(avant); await appui(...(await lu())[i]); await J.attendreTexte(avant.replace(/\d+/, (n) => +n + 1)); }
+    for (let i = 0; i < 3; i++) {
+      await texte('Héros'); await J.quand(() => window.jeu.scene.getScene('Ui').menu?.det); await J.pause(450);
+      const cases = (await sensibles('menu.det')).filter((q) => /^slot_/.test(q.n)); egal(cases.length, 3, 'cases d’équipement'); await appui(cases[i].x, cases[i].y);
+      await J.attendreTexte(['Armes', 'Armures', 'Reliques'][i]); await J.pause(450); const q = (await J.textes('Ui')).filter((t) => t.t === 'Équipements'); vrai(q.length, 'atelier ouvert'); await J.p.keyboard.press('Escape'); await J.pause(300);
+      if (await menu()) { await J.p.keyboard.press('Escape'); await J.pause(300); }
+    }
+    await texte('Statistiques'); await texte('Bestiaire'); await J.pause(300); const haut = async () => (await J.textes('Ui')).find((t) => /Gobelin|Inconnu/.test(t.t))?.y, y0 = await haut(); await J.p.mouse.move(w * 0.4, h * 0.7); await J.p.mouse.down(); for (let i = 1; i <= 8; i++) await J.p.mouse.move(w * 0.4, h * (0.7 - i * 0.03)); await J.p.mouse.up(); await J.pause(400); vrai((await haut()) < y0 - 20, 'liste défilée au glisser');
+    await J.p.keyboard.press('Escape'); await J.pause(300); await texte('Combattre'); await phase(J, 'fight'); await J.pause(600); const v = await J.attendreTexte(/^Vitesse/); await appui(v.x, v.y - (24 * h) / 720); await J.attendreTexte('Vitesse ×2');
+    egal(J.erreurs.join('\n'), '', 'erreurs'); await ferme(J);
+  },
+  zones_cliquables_telephone: (b) => S.zones_cliquables(b, 667, 375),
+  zones_cliquables_4_3: (b) => S.zones_cliquables(b, 1024, 768),
   async tactile(b) {
     const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: partie({ wave: 2, best: 1 }) }); await J.pause(600); let q = await J.attendreTexte('Reprendre la garde'); await J.p.touchscreen.tap(q.x, q.y); await J.scene('Ui'); await J.pause(800); q = await J.attendreTexte('Combattre'); await J.p.touchscreen.tap(q.x, q.y); await phase(J, 'fight'); await J.avancer(8); q = await J.bouton('gear'); await J.p.touchscreen.tap(...q); await J.attendreTexte('Pause'); q = await J.attendreTexte('Reprendre'); await J.p.touchscreen.tap(q.x, q.y); await J.pause(300); vrai(!(await J.etat()).pauseJeu, 'reprise au doigt'); await ferme(J);
   },

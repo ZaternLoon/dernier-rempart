@@ -23,9 +23,12 @@ export interface TxtOpt {
   spacing?: number;
 }
 
-/** Sur un écran de téléphone, les petits textes grossissent (15 px logiques deviennent 21) pour rester lisibles. */
-const phone = () => Math.min(window.innerHeight, window.innerWidth) < 520;
-export const legible = (size: number) => (phone() && size < 27 ? size + (27 - size) * 0.5 : size);
+/** Sur un écran de téléphone, les petits textes grossissent pour rester lisibles : jamais moins de 9 px une fois affichés. */
+export const phone = () => Math.min(window.innerHeight, window.innerWidth) < 520;
+export const legible = (size: number) =>
+  phone() && size < 27
+    ? Math.max(size + (27 - size) * 0.5, Math.min(27, (9.4 * 1080) / Math.min(window.innerHeight, window.innerWidth)))
+    : size;
 
 export function txt(s: Phaser.Scene, x: number, y: number, t: string, size: number, o: TxtOpt = {}) {
   size = legible(size);
@@ -49,6 +52,30 @@ export const fit = (t: Phaser.GameObjects.Text, w: number) => {
   t.setScale(1);
   if (t.width > w) t.setScale(w / t.width);
   return t;
+};
+/** Réduit un texte, caractères compris, pour qu'il tienne dans `w` × `h` : un paragraphe trop long se resserre au lieu de déborder. */
+export const fitBox = (t: Phaser.GameObjects.Text, w: number, h: number) => {
+  for (let z = parseFloat(String(t.style.fontSize)); t.height > h && z > 11; z -= 0.5) t.setFontSize(z);
+  return fit(t, w);
+};
+/** Empile des textes à partir de `y`, d'après leur hauteur réelle ; renvoie le bas du dernier. */
+export const stack = (y: number, gap: number, ...l: Phaser.GameObjects.Text[]) => {
+  for (const t of l) {
+    t.y = y + t.originY * t.displayHeight;
+    y += t.displayHeight + gap;
+  }
+  return y - gap;
+};
+/** Citation : les guillemets restent collés aux mots qu'ils encadrent. */
+export const quote = (t: string) => `«\u00a0${t}\u00a0»`;
+/** Hauteur du plus long de ces textes une fois coupé à la largeur `wrap` : sert à réserver la même place à chacun. */
+export const tallest = (s: Phaser.Scene, size: number, wrap: number, texts: string[], o: TxtOpt = {}) => {
+  const t = txt(s, 0, 0, 'A', size, { ...o, wrap }),
+    one = t.height,
+    line = t.setText('A\nA').height - one,
+    n = Math.max(1, ...texts.map((q) => t.getWrappedText(q).length));
+  t.destroy();
+  return one + (n - 1) * line;
 };
 export const title = (s: Phaser.Scene, x: number, y: number, t: string, size: number, o: TxtOpt = {}) =>
   txt(s, x, y, t, size, { font: TITLE, weight: '900', color: '#fff3cf', ...o });
@@ -176,8 +203,11 @@ export class Button extends Phaser.GameObjects.Container {
       if (o.icon) this.body2.add((this.ic = icon(s, 0, -2, o.icon, o.iconSize ?? w * 0.56, o.atlas)));
       if (o.label) this.body2.add((this.label = txt(s, 0, h * 0.5 + 6, o.label, o.size ?? 20)));
     } else {
-      const ly = hasCost ? -h * 0.15 : o.sub ? -h * 0.1 : -2;
-      if (o.label) this.body2.add((this.label = txt(s, 0, ly, o.label, fs)));
+      // deux lignes se partagent la partie peinte du bouton, bordure exclue
+      const two = hasCost || !!o.sub,
+        gap = phone() ? Math.min(3.5, Math.max(0, 32 - 0.325 * h)) : 0; // textes grossis : il faut 32 px entre les deux lignes
+      if (o.label)
+        this.body2.add((this.label = txt(s, 0, two ? -h * 0.175 - gap : -2, o.label, two ? Math.min(fs, h * 0.29) : fs)));
       if (o.icon) {
         const is = o.iconSize ?? h * 0.62;
         this.body2.add((this.ic = icon(s, 0, -2, o.icon, is, o.atlas)));
@@ -190,10 +220,11 @@ export class Button extends Phaser.GameObjects.Container {
         }
       } else if (this.label) fit(this.label, w - 40);
       if (hasCost) {
-        this.costBox = new CostView(s, 0, h * 0.2, (o.cost ?? o.gain)!, o.costSize ?? Math.min(24, h * 0.28), !!o.gain);
+        const cs = o.costSize ?? Math.min(24, h * 0.25);
+        this.costBox = new CostView(s, 0, o.label ? h * 0.15 : -2, (o.cost ?? o.gain)!, cs, !!o.gain, w - 36);
         this.body2.add(this.costBox);
       }
-      if (o.sub) this.body2.add(txt(s, 0, h * 0.22, o.sub, fs * 0.6, { color: '#ffeebb' }));
+      if (o.sub) this.body2.add(fit(txt(s, 0, h * 0.16, o.sub, fs * 0.66, { color: '#ffeebb' }), w - 40));
     }
     this.setSize(w, h);
     this.setInteractive({ useHandCursor: true });
@@ -278,6 +309,8 @@ export class CostView extends Phaser.GameObjects.Container {
     public cost: Cost,
     public size: number,
     public gain = false,
+    /** largeur à ne pas dépasser : un prix en plusieurs ressources se resserre */
+    private max = Infinity,
   ) {
     super(s, x, y);
     s.add.existing(this);
@@ -294,7 +327,7 @@ export class CostView extends Phaser.GameObjects.Container {
     let x = 0;
     const ob: GO[] = [];
     for (const k of ks) {
-      const i = icon(this.scene, x + this.size * 0.65, 0, RES[k].icon, this.size * 1.35);
+      const i = icon(this.scene, x + this.size * 0.65, 0, RES[k].icon, this.size * 1.25);
       const t = txt(this.scene, x + this.size * 1.45, 0, (this.gain ? '+' : '') + num(c[k]!), this.size, { ox: 0 });
       t.setName(k);
       ob.push(i, t);
@@ -304,6 +337,7 @@ export class CostView extends Phaser.GameObjects.Container {
       o.x -= (x - 8) / 2;
     });
     this.add(ob);
+    this.setScale(Math.min(1, this.max / (x - 8)));
     this.refresh();
     return this;
   }
@@ -354,7 +388,7 @@ export class Bar extends Phaser.GameObjects.Container {
     const w = Math.max(30, (this.iw / k) * v);
     this.f.setVisible(v > 0.004);
     this.f.setSize(w, 30);
-    if (t !== undefined) this.label?.setText(t);
+    if (t !== undefined && this.label && this.label.text !== t) fit(this.label.setText(t), this.iw - 12);
     return this;
   }
   get value() {
@@ -535,13 +569,13 @@ export class Window extends Phaser.GameObjects.Container {
       this.add(img(s, sx * (w / 2 - 58), sy * (h / 2 - 58), 'win_corner').setFlip(sx > 0, sy > 0));
     this.body2 = s.add.container(0, 0);
     this.add(this.body2);
-    const nt = title(s, 0, -h / 2 + 6 + 2, name, 42);
-    const rw = Math.max(460, nt.width + 260);
-    this.add(slice(s, 0, -h / 2 + 14, rw, 110, 'ribbon_red'));
-    this.add(nt);
-    if (ic) {
-      this.add(icon(s, -nt.width / 2 - 44, -h / 2 + 6, ic, 66));
-    }
+    // l'icône et le titre forment un groupe centré sur la partie peinte du ruban (62 px de bordure de chaque côté)
+    const nt = title(s, 0, -h / 2 + 5.5, name, 42),
+      side = ic ? 76 : 0,
+      rw = Math.max(460, nt.width + side + 2 * 62 + 28);
+    nt.x = side / 2;
+    this.add([slice(s, 0, -h / 2 + 14, rw, 120, 'ribbon_red'), nt]);
+    if (ic) this.add(icon(s, -nt.width / 2, -h / 2 + 5, ic, 62));
     if (onClose)
       this.add(
         new Button(s, w / 2 - 22, -h / 2 + 22, 84, 84, {
@@ -567,6 +601,9 @@ export function veil(s: Phaser.Scene, a = 0.62, cb?: () => void) {
   return g;
 }
 
+/** Pose un texte au bas d'une vignette de côté `size`, juste au-dessus de sa bordure peinte. */
+export const inside = (t: Phaser.GameObjects.Text, size: number) => t.setY(size * 0.39 - t.displayHeight / 2 + 4);
+
 /** Vignette de rareté + icône + niveau (équipements, butin). */
 export function itemSlot(
   s: Phaser.Scene,
@@ -581,7 +618,7 @@ export function itemSlot(
   const c = s.add.container(x, y);
   c.add(img(s, 0, 0, 'slot_' + rarity).setDisplaySize(size, size));
   if (ic) c.add(icon(s, 0, -1, ic, size * 0.66, atlas));
-  if (lvl) c.add(txt(s, size * 0.36, size * 0.32, String(lvl), size * 0.22, { ox: 1 }));
+  if (lvl) c.add(inside(txt(s, size * 0.37, 0, String(lvl), size * 0.21, { ox: 1 }), size));
   return c;
 }
 /** Portrait rond-carré d'un héros (visage recadré) dans son cadre de rareté. */
@@ -590,7 +627,10 @@ export function face(s: Phaser.Scene, x: number, y: number, size: number, id: st
   c.add(img(s, 0, 0, 'slot_' + rarity).setDisplaySize(size, size));
   c.add(s.add.image(0, -size * 0.01, 'faces', id).setDisplaySize(size * 0.8, size * 0.8));
   if (lvl) {
-    c.add(txt(s, 0, size * 0.36, 'Niv. ' + lvl, size * 0.17));
+    // vignette trop étroite pour le libellé : le nombre seul, comme sur les objets, plutôt qu'un texte écrasé
+    const t = txt(s, 0, 0, 'Niv. ' + lvl, size * 0.16);
+    if (t.width > size * 0.92) t.setText(String(lvl));
+    c.add(inside(fit(t, size * 0.8), size));
   }
   return c;
 }

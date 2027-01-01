@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { SAFE } from '../../config/layout';
+import { resLeft } from './resources';
 import { isBossWave } from '../../config/balance';
 import { BOSSES } from '../../data/enemies';
 import { envForWave } from '../../data/environments';
@@ -13,7 +14,7 @@ import { armyPower, synergies, up } from '../../systems/stats';
 import { bossForWave, waveEnemies } from '../../systems/waves';
 import { num } from '../../utils/format';
 import { loop } from '../../utils/tween';
-import { Box, Button, fit, icon, img, slice, title, txt } from '../components/kit';
+import { Box, Button, fit, icon, img, phone, slice, stack, title, txt } from '../components/kit';
 import type { CastleView } from '../../entities/castle';
 
 const NAV: [string, string, string][] = [
@@ -62,12 +63,13 @@ export class CampHud {
     NAV.forEach(([id, n, ic], i) => {
       const x = x0 + i * st,
         c = s.add.container(x, y + 4),
-        i2 = icon(s, 0, -16, ic, 84),
-        t = fit(txt(s, 0, 40, n, 21), st - 10),
+        iy = phone() ? -23 : -20, // le nom, plus gros sur téléphone, remonte vers l'icône
+        i2 = icon(s, 0, iy, ic, phone() ? 76 : 82),
+        t = fit(txt(s, 0, 35, n, 21), st - 4),
         z = s.add.zone(0, 0, st - 4, 122).setInteractive({ useHandCursor: true }),
-        d = img(s, 36, -44, 'dot');
-      z.on('pointerover', () => s.tweens.add({ targets: i2, y: -24, duration: 90 }))
-        .on('pointerout', () => s.tweens.add({ targets: i2, y: -16, duration: 120 }))
+        d = img(s, 36, -47, 'dot');
+      z.on('pointerover', () => s.tweens.add({ targets: i2, y: iy - 6, duration: 90 }))
+        .on('pointerout', () => s.tweens.add({ targets: i2, y: iy, duration: 120 }))
         .on('pointerup', () => {
           bus.emit('sfx', 'click');
           bus.emit('open', id);
@@ -99,8 +101,8 @@ export class CampHud {
       env = envForWave(w);
     c.removeAll(true);
     c.add(slice(s, 0, 0, 440, 560, 'plate'));
-    c.add([slice(s, 0, -262, 460, 104, boss ? 'ribbon_red' : 'ribbon_blue'), title(s, 0, -270, `Vague ${w}`, 42)]);
-    c.add(txt(s, 0, -200, env.name, 24, { color: '#ffd98a' }));
+    c.add([slice(s, 0, -262, 460, 104, boss ? 'ribbon_red' : 'ribbon_blue'), fit(title(s, 0, -270, `Vague ${w}`, 42), 290)]);
+    c.add(fit(txt(s, 0, -200, env.name, 24, { color: '#ffd98a' }), 390));
     const go = (d: number) => {
       S().wave = Math.min(S().best + 1, Math.max(1, S().wave + d));
       bus.emit('sfx', 'page', 0.5);
@@ -127,18 +129,25 @@ export class CampHud {
     const foes = waveEnemies(w)
       .filter((e) => !BOSSES.some((b) => b.id === e))
       .slice(0, 5);
-    c.add(txt(s, 0, -158, boss ? 'Un titan marche sur le château' : 'Éclaireurs : ennemis repérés', 20, { color: '#c9bcd8' }));
+    c.add(
+      fit(
+        txt(s, 0, -163, boss ? 'Un titan marche sur le château' : 'Éclaireurs : ennemis repérés', 20, { color: '#c9bcd8' }),
+        390,
+      ),
+    );
     if (boss) {
       const b = bossForWave(w);
+      // nom et titre centrés ensemble entre la légende et les vignettes : un long titre passe sur deux lignes
+      const who = [fit(title(s, 84, 0, b.name, 32, { color: '#ffb0a0' }), 220), txt(s, 84, 0, b.title, 20, { wrap: 220 })];
+      stack(-76 - (who[0].displayHeight + who[1].displayHeight - 8) / 2, -8, ...who);
       const g = s.add.image(-118, -50, 'pt', 'glow').setDisplaySize(290, 290).setTint(0xff5a4a).setBlendMode('ADD').setAlpha(0.6);
       c.add([
         g,
         img(s, -118, -50, 'slot_mythique').setDisplaySize(166, 166),
         s.add.image(-118, -52, 'faces', b.id).setDisplaySize(138, 138),
-        fit(title(s, 84, -88, b.name, 32, { color: '#ffb0a0' }), 220),
-        fit(txt(s, 84, -48, b.title, 20), 220),
+        ...who,
       ]);
-      foes.slice(0, 3).forEach((e, i) => this.foe(e, 20 + i * 66, 6, 60));
+      foes.slice(0, 3).forEach((e, i) => this.foe(e, 24 + i * 62, 13, 54));
     } else foes.forEach((e, i) => this.foe(e, (i - (foes.length - 1) / 2) * 82, -84, 76));
     if (!boss) {
       c.add([
@@ -149,18 +158,22 @@ export class CampHud {
       ]);
     }
     const tog = (x: number, y: number, n: string, v: boolean, cb: () => void) => {
-      const z = s.add.zone(x + 92, y, 196, 54).setInteractive({ useHandCursor: true });
+      const z = s.add.zone(x + 97, y, 192, 54).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => {
         cb();
         bus.emit('sfx', 'click');
         this.drawWave();
       });
-      c.add([img(s, x + 20, y, v ? 'check_on' : 'check_off').setDisplaySize(48, 48), txt(s, x + 50, y, n, 20, { ox: 0 }), z]);
+      c.add([
+        img(s, x + 23, y, v ? 'check_on' : 'check_off').setDisplaySize(48, 48),
+        fit(txt(s, x + 52, y, n, 20, { ox: 0 }), 140),
+        z,
+      ]);
     };
-    tog(-200, 74, 'Enchaîner', S().auto, () => {
+    tog(-195, 74, 'Enchaîner', S().auto, () => {
       S().auto = !S().auto;
     });
-    tog(0, 74, 'Rejouer', S().farm, () => {
+    tog(3, 74, 'Rejouer', S().farm, () => {
       S().farm = !S().farm;
     });
     this.fight = new Button(s, 0, 178, 396, 132, {
@@ -190,34 +203,31 @@ export class CampHud {
     c.removeAll(true);
     this.quickBtns = [];
     const x = 800,
-      top = 690;
+      top = 684;
     (
       [
         ['castle', 'Château'],
         ['arrow', 'Archers'],
       ] as const
     ).forEach(([id, n], i) => {
-      const y = top + i * 106,
+      const y = top + i * 122,
         l = up(id);
       if (l >= upgradeMax(id)) return;
+      const name = txt(s, x - 73, y - 27, n, 23, { ox: 0 });
       c.add([
-        slice(s, x, y, 300, 98, 'plate'),
-        icon(s, x - 104, y - 2, UPGRADE[id].icon, 74),
-        txt(s, x - 62, y - 24, n, 23, { ox: 0 }),
-        txt(s, x + 134, y - 24, 'Niv. ' + l, 19, { ox: 1, color: '#c9bcd8' }),
+        slice(s, x, y, 320, 116, 'plate'),
+        icon(s, x - 110, y - 1, UPGRADE[id].icon, 70),
+        name,
+        fit(txt(s, x + 145, y - 27, 'Niv. ' + l, 19, { ox: 1, color: '#c9bcd8' }), 209 - name.width),
       ]);
-      const b = new Button(s, x + 38, y + 18, 204, 54, {
+      const b = new Button(s, x + 43, y + 17, 202, 54, {
         color: 'green',
-        label: '',
-        size: 1,
         cost: UPGRADE[id].cost(l),
         costSize: 25,
         hold: 'rapide:' + id,
         sfx: 'levelup',
         cb: () => buyUpgrade(id),
       });
-      b.label?.setVisible(false);
-      b.costBox!.y = -2;
       b.refreshCost();
       this.quickBtns.push(b);
       c.add(b);
@@ -241,9 +251,10 @@ export class CampHud {
       this.slots.add(z);
     });
     this.bonus.removeAll(true);
-    synergies().forEach((k, i) => {
+    const syn = synergies(),
+      y0 = SAFE + 648 + (syn.length - 1) * 74 + 44 > resLeft(s.scale.width) ? 112 : 34; // sous les ressources si la rangée ne laisse pas la place
+    syn.forEach((k, i) => {
       const x = 648 + i * 74,
-        y0 = s.scale.width < 1700 ? 112 : 34,
         z = s.add.zone(x, y0, 70, 70).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => bus.emit('toast', CLASS_INFO[k].synergy, CLASS_INFO[k].icon));
       this.bonus.add([img(s, x, y0, 'round_purple').setDisplaySize(68, 68), icon(s, x, y0 - 2, CLASS_INFO[k].icon, 44), z]);
