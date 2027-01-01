@@ -61,9 +61,3 @@ Tout se joue à la souris ou au doigt. Au clavier :
 | P, Échap | Pause, fermer |
 
 La partie est enregistrée dans le navigateur. Un code, dans les Paramètres, permet de la transférer sur un autre appareil.
-
-## Documentation
-
-- [Bible artistique](docs/BIBLE_ARTISTIQUE.md)
-- [Documentation technique](docs/TECHNIQUE.md)
-- [Provenance et licences des assets](ASSET_LICENSES.md)
