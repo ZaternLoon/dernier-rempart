@@ -352,16 +352,18 @@ export function announce(
   col: 'red' | 'blue' | 'gold' = 'gold',
   face2?: string,
   y = 330,
+  /** bord à ne pas dépasser à droite : au camp, le panneau de la vague */
+  right = s.scale.width,
 ) {
-  const W = s.scale.width,
-    c = s.add.container(W / 2, y).setDepth(90);
   const t = title(s, face2 ? 50 : 0, -8, big, 58),
-    rw = Math.max(760, t.width + 420);
+    rw = Math.min(Math.max(760, t.width + 420), right - 40),
+    c = s.add.container(Math.min(s.scale.width / 2, right - 20 - rw / 2), y).setDepth(90);
+  fit(t, rw - 180);
   c.add([slice(s, 0, 0, rw, 168, 'ribbon_' + col), t, txt(s, 0, 104, small, 30, { color: '#ffe9b8' })]);
   if (face2)
     c.add([
-      itemSlot(s, -t.width / 2 - 64, -6, 150, 'mythique'),
-      s.add.image(-t.width / 2 - 64, -8, 'faces', face2).setDisplaySize(124, 124),
+      itemSlot(s, -t.displayWidth / 2 - 64, -6, 150, 'mythique'),
+      s.add.image(-t.displayWidth / 2 - 64, -8, 'faces', face2).setDisplaySize(124, 124),
     ]);
   c.setAlpha(0).setScale(1.5, 0.2);
   s.tweens.chain({

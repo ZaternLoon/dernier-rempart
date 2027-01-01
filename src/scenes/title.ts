@@ -47,7 +47,8 @@ export class Title extends Phaser.Scene {
     // marges étroites (16:10, 4:3) : les personnages rapetissent au lieu de passer derrière le logo
     const gap = Math.max(330, (W - 800) / 2),
       k = Math.min(1, Math.max(0.68, gap / 560));
-    LEFT.forEach((p, i) => this.pose(p, p[1] * gap, i, k));
+    // écran large : le personnage du bord s'avance pour ne pas être coupé ; ailleurs il passerait derrière son voisin
+    LEFT.forEach((p, i) => this.pose(p, Math.max(p[1] * gap, Math.min(p[3] * 0.4, gap - 600)), i, k));
     RIGHT.forEach((p, i) => this.pose(p, W - p[1] * gap, i + 3, k));
     const gl = this.add
       .image(W / 2, 390, 'pt', 'glow')

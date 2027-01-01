@@ -17,6 +17,9 @@ import { loop } from '../../utils/tween';
 import { Box, Button, fit, icon, img, phone, slice, stack, title, txt } from '../components/kit';
 import type { CastleView } from '../../entities/castle';
 
+/** Bord gauche du panneau de la vague, pointes du ruban comprises. */
+export const waveLeft = (W: number) => W - SAFE - 460;
+
 const NAV: [string, string, string][] = [
   ['heros', 'Héros', 'helmet'],
   ['competences', 'Compétences', 'book'],

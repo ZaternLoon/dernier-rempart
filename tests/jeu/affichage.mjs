@@ -34,8 +34,8 @@ etat('camp_fin', fin({ auto: true, farm: true }));
 for (const c of [1, 5, 14, 28, 48, 75]) etat('camp_chateau_' + c, avancee({ upgrades: { castle: c, arrow: 40, archers: 2 } }));
 for (const w of [10, 20, 30, 40, 50, 60, 70]) etat('camp_boss_' + w, avancee({ wave: w, best: 99 }));
 etat('camp_messages', avancee(), `u.toast('Chargement impossible : vérifiez votre connexion', 'hourglass'); await pas(0.2); u.toast('Un point de talent toutes les deux vagues inédites'); await dort(60); u.toast('Synergie activée : ' + M.heroes.CLASS_INFO.guerisseur.synergy, 'cls_guerisseur'); await pas(0.3); await dort(250);`);
-for (let t = 1; t < 6; t++) etat('annonce_chateau_' + t, avancee({ upgrades: { castle: [1, 5, 14, 28, 48, 75][t], arrow: 40, archers: 2 } }), `M.bus.bus.emit('evolved', ${t}); await pas(0.5);`);
-for (let i = 0; i < 6; i++) etat('annonce_lieu_' + i, avancee(), `M.bus.bus.emit('env', M.env.ENVS[${i}]); await pas(0.5);`);
+for (let t = 1; t < 6; t++) etat('annonce_chateau_' + t, avancee({ upgrades: { castle: [1, 5, 14, 28, 48, 75][t], arrow: 40, archers: 2 } }), `M.bus.bus.emit('evolved', ${t}); await pas(0.5); await jusqua(() => u.banner?.scaleY === 1);`);
+for (let i = 0; i < 6; i++) etat('annonce_lieu_' + i, avancee(), `M.bus.bus.emit('env', M.env.ENVS[${i}]); await pas(0.5); await jusqua(() => u.banner?.scaleY === 1);`);
 etat('annonce_messages', avancee(), `u.toast('Synergie activée', 'cls_guerisseur'); M.bus.bus.emit('env', M.env.ENVS[1]); await dort(80); for (const r of ['gold', 'gems', 'crystals', 'stardust']) { u.toast('+12 ' + r, r); await dort(40); } await dort(300);`);
 // héros
 for (const h of TOUS) {

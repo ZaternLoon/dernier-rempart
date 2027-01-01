@@ -16,7 +16,7 @@ import { num } from '../utils/format';
 import { loop } from '../utils/tween';
 import { Box, Button, fit, icon, slice, txt, veil, title } from '../ui/components/kit';
 import { BattleHud, bossY } from '../ui/hud/battle';
-import { CampHud } from '../ui/hud/camp';
+import { CampHud, waveLeft } from '../ui/hud/camp';
 import { ResourceBar, resRight } from '../ui/hud/resources';
 import { ColoniesMenu } from '../ui/menus/colonies';
 import { GearMenu, GearOpen } from '../ui/menus/gear';
@@ -110,7 +110,7 @@ export class Ui extends Phaser.Scene {
     on('wave', (w: number) => this.begin(w));
     on('boss', (e: Enemy) => {
       const d = e.def as BossDef;
-      this.proclaim(announce(this, d.name, d.title, 'red', d.id, bossY(this.scale.width) + 140));
+      this.proclaim(d.name, d.title, 'red', d.id, bossY(this.scale.width) + 140);
       this.hud.boss(e);
     });
     on('bosscast', (n: string) => this.caption(n));
@@ -142,10 +142,10 @@ export class Ui extends Phaser.Scene {
       });
     on('evolved', (t: number) => {
       const small = t <= 2 ? 'De nouveaux postes de garde sont disponibles' : 'Vos murs n’ont jamais été aussi hauts';
-      this.proclaim(announce(this, TIER_NAMES[t], small, 'gold'));
+      this.proclaim(TIER_NAMES[t], small, 'gold');
       this.camp.refresh();
     });
-    on('env', (e: { name: string }) => this.proclaim(announce(this, e.name, 'Nouveau champ de bataille', 'blue')));
+    on('env', (e: { name: string }) => this.proclaim(e.name, 'Nouveau champ de bataille', 'blue'));
     on('recruit', (id: string) => {
       const free = S().slots.findIndex((x, i) => !x && i < slotCount());
       if (free >= 0) place(free, id);
@@ -534,9 +534,10 @@ export class Ui extends Phaser.Scene {
       ],
     });
   }
-  /** Une grande annonce arrive : les messages en cours lui laissent la place. */
-  private proclaim(c: Phaser.GameObjects.Container) {
-    this.banner = c;
+  /** Grande annonce, à côté du panneau de la vague s'il est affiché ; les messages en cours lui laissent la place. */
+  private proclaim(big: string, small: string, col: 'red' | 'blue' | 'gold', face?: string, y?: number) {
+    const W = this.scale.width;
+    this.banner = announce(this, big, small, col, face, y, this.g.battle.phase === 'camp' ? waveLeft(W) : W);
     this.stackToasts();
   }
   /** Une annonce est-elle visible ? Un menu ouvert la cache. */
