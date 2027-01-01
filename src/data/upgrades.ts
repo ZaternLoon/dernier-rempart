@@ -180,6 +180,15 @@ export const UPGRADES: UpgradeDef[] = [
     note: 'Chaque pièce compte, surtout les autres.',
   },
 ];
+/** Aspects successifs du château, aux niveaux `TIER_LEVELS`. */
+export const TIER_NAMES = [
+  'Fortin de pierre',
+  'Donjon de pierre',
+  'Château fort',
+  'Citadelle royale',
+  'Forteresse des arcanes',
+  'Bastion céleste',
+];
 export const UPGRADE = Object.fromEntries(UPGRADES.map((u) => [u.id, u])) as Record<string, UpgradeDef>;
 
 export interface TalentDef {

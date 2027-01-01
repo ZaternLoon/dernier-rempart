@@ -63,7 +63,7 @@ const PASSIVE: Partial<Record<string, Record<string, number>>> = {
   crit: { isaure: 0.08, ombre: 0.1 },
   critDmg: { kenji: 0.3, kage: 0.35 },
   bossDmg: { sigrun: 0.25, odrak: 0.35 },
-  regen: { sylvan: 0.01, celeste: 0.015 },
+  regen: { sylvan: 0.0025, celeste: 0.00375 },
   goldBonus: { brunhart: 0.1, anselme: 0.12, mortis: 0.2 },
   rate: { ragna: 0.08, fauvel: 0.08 },
   summonPower: { zahra: 0.4 },
@@ -101,7 +101,7 @@ export function army(): Army {
   const gearGold = squad().reduce((a, h) => a + gear(h).gold, 0);
   return {
     castleHp: castleHp(up('castle')) * (1 + tal('t_wall') * 0.06) * (1 + passive('castleHp')),
-    regen: up('regen') * 0.0008 + passive('regen') * 0.25,
+    regen: up('regen') * 0.0008 + passive('regen'),
     mana: (100 + up('mana') * 6) * (1 + passive('mana')),
     manaRegen: (5 + up('manaRegen') * 0.35) * (1 + tal('t_mana') * 0.05),
     archers: Math.min(TIER_ARCHERS[tier()], 2 + up('archers')),

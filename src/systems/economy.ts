@@ -1,7 +1,7 @@
 import type { Cost, Rarity, Resource } from '../data/types';
 import { bus } from '../core/events';
 import { EQUIPMENT, RARITIES, EQUIP, EQUIP_MAX, equipCost } from '../data/equipment';
-import { COLONIES } from '../data/colonies';
+import { COLONIES, COLONY_MAX } from '../data/colonies';
 import { HERO } from '../data/heroes';
 import { UPGRADE } from '../data/upgrades';
 import {
@@ -247,7 +247,7 @@ export const colonyCap = (id: string) => colonyRate(id) * 60 * 4; // quatre heur
 export function buyColony(id: string) {
   const c = COLONIES.find((q) => q.id === id)!;
   const l = S().colonies[id] ?? 0;
-  if (S().best < c.unlock || l >= 50 || !pay(c.cost(l))) return false;
+  if (S().best < c.unlock || l >= COLONY_MAX || !pay(c.cost(l))) return false;
   S().colonies[id] = l + 1;
   bus.emit('colony', id);
   return true;

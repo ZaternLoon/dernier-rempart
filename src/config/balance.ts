@@ -1,4 +1,4 @@
-/** Toutes les courbes d'équilibrage, en fonctions pures (testées dans tests/balance.test.mjs). */
+/** Toutes les courbes d'équilibrage, en fonctions pures (testées dans tests/verifier.mjs). */
 import type { Cost, Rarity } from '../data/types';
 
 export const RARITY_MULT: Record<Rarity, number> = { commun: 1, rare: 1.6, epique: 2.6, legendaire: 4.4, mythique: 7.5 };

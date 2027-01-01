@@ -23,6 +23,7 @@ const c = (a: number, k: number, r: number) => {
 };
 const gp = (a: number) => (l: number) => (l ? a * l * Math.pow(1.055, l - 1) : 0);
 
+export const COLONY_MAX = 50;
 export const COLONIES: ColonyDef[] = [
   {
     id: 'ferme',

@@ -1,14 +1,18 @@
 const SUF = ['', 'K', 'M', 'Md', 'B', 'Bd', 'T', 'Td', 'Qa', 'Qi'];
 
-/** 1234 -> « 1,23 K » ; notation courte à la française. */
+/** 1234 -> « 1,23K » ; notation courte à la française, puis puissances de dix au-delà de « Qi ». */
 export function num(n: number): string {
+  if (Number.isNaN(n)) return '0';
   if (!isFinite(n)) return '∞';
   const neg = n < 0 ? '-' : '';
   n = Math.abs(n);
   if (n < 1000) return neg + (n < 10 && n % 1 > 0.049 ? n.toFixed(1).replace('.', ',') : String(Math.floor(n + 1e-6)));
-  const e = Math.min(SUF.length - 1, Math.floor(Math.log10(n) / 3));
-  const v = n / Math.pow(1000, e);
-  return neg + (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0)).replace('.', ',') + SUF[e];
+  // trois chiffres significatifs ; l'arrondi peut faire passer au palier suivant (999 999 -> 1,00M)
+  let e = Math.floor(Math.log10(n) / 3);
+  let t = (n / Math.pow(1000, e)).toPrecision(3);
+  if (+t >= 1000) t = (n / Math.pow(1000, ++e)).toPrecision(3);
+  if (e >= SUF.length) return neg + n.toExponential(2).replace('.', ',').replace('+', '');
+  return neg + t.replace('.', ',') + SUF[e];
 }
 export const pct = (v: number, d = 0) => `${(v * 100).toFixed(d).replace('.', ',')} %`;
 export function time(s: number): string {

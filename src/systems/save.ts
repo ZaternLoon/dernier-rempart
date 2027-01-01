@@ -1,4 +1,10 @@
 import type { Rarity, Resource } from '../data/types';
+import { ACHIEVEMENTS } from '../data/achievements';
+import { COLONIES, COLONY_MAX } from '../data/colonies';
+import { ENEMY } from '../data/enemies';
+import { EQUIP, EQUIP_MAX, RARITIES } from '../data/equipment';
+import { HERO } from '../data/heroes';
+import { TALENTS, UPGRADE } from '../data/upgrades';
 import { bus } from '../core/events';
 
 export interface HeroState {
@@ -64,6 +70,8 @@ export interface SaveData {
 }
 
 const KEY = 'dernier-rempart.sauvegarde';
+const BACKUP = KEY + '.bak';
+const OWNER = KEY + '.fenetre';
 const VERSION = 1;
 
 export const fresh = (): SaveData => ({
@@ -107,68 +115,181 @@ export const fresh = (): SaveData => ({
   seen: [],
 });
 
-/** Ajoute les champs manquants d'une ancienne sauvegarde sans rien écraser. */
-function upgrade(d: any): SaveData {
-  const f = fresh() as any;
-  for (const k of Object.keys(f)) {
-    if (d[k] === undefined) d[k] = f[k];
-    else if (f[k] && typeof f[k] === 'object' && !Array.isArray(f[k]))
-      for (const q of Object.keys(f[k])) if (d[k][q] === undefined && k !== 'heroes') d[k][q] = f[k][q];
+const num = (v: unknown, def: number, min = 0, max = 1e300) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
+const int = (v: unknown, def: number, min = 0, max = 1e9) => Math.floor(num(v, def, min, max));
+const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as any) : {});
+const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+
+/**
+ * Remet une sauvegarde d'équerre : complète les champs absents d'une ancienne version, écarte ce que le jeu ne connaît pas
+ * et ramène chaque nombre dans ses bornes. Une sauvegarde abîmée ne doit jamais empêcher de jouer.
+ */
+export function repair(raw: unknown): SaveData {
+  const d = obj(raw);
+  const f = fresh();
+  if (!d.res || !d.heroes) throw new Error('sauvegarde illisible');
+  const now = Date.now();
+
+  const known = (src: unknown, max: (id: string) => number | undefined, min = 0) => {
+    const o: Record<string, number> = {};
+    for (const [k, v] of Object.entries(obj(src))) {
+      const m = max(k);
+      if (m !== undefined && typeof v === 'number') o[k] = int(v, min, min, m);
+    }
+    return o;
+  };
+
+  const res = Object.fromEntries(Object.entries(f.res).map(([k, v]) => [k, num(obj(d.res)[k], v)])) as SaveData['res'];
+  const best = int(d.best, 0);
+  const upgrades = { ...f.upgrades, ...known(d.upgrades, (k) => UPGRADE[k]?.max) };
+  upgrades.castle = Math.max(1, upgrades.castle);
+  upgrades.arrow = Math.max(1, upgrades.arrow);
+
+  const uids = new Set<number>();
+  const items = list(d.items).filter((i) => {
+    const ok = i && EQUIP[i.base] && RARITIES.includes(i.rarity) && Number.isInteger(i.uid) && i.uid > 0 && !uids.has(i.uid);
+    if (ok) uids.add(i.uid);
+    return ok;
+  }) as ItemState[];
+  items.forEach((i) => {
+    i.lvl = int(i.lvl, 1, 1, EQUIP_MAX);
+  });
+
+  const heroes: SaveData['heroes'] = {};
+  const worn = new Set<number>();
+  for (const [id, h] of Object.entries(obj(d.heroes))) {
+    if (!HERO[id] || !h || typeof h !== 'object') continue;
+    const gear: HeroState['gear'] = {};
+    for (const sl of ['arme', 'armure', 'relique'] as const) {
+      const it = items.find((i) => i.uid === h.gear?.[sl]);
+      if (!it || worn.has(it.uid) || EQUIP[it.base].slot !== sl) continue;
+      worn.add(it.uid);
+      gear[sl] = it.uid;
+    }
+    heroes[id] = { lvl: int(h.lvl, 1, 1), stars: int(h.stars, 0, 0, 5), skill: int(h.skill, 1, 1, 50), gear };
   }
-  d.v = VERSION;
-  while (d.slots.length < 9) d.slots.push(null);
-  return d;
+  if (!Object.keys(heroes).length) Object.assign(heroes, f.heroes);
+
+  const placed = new Set<string>();
+  const src = Array.isArray(d.slots) ? d.slots : f.slots;
+  const slots = f.slots.map((_, i) => {
+    const h = src[i];
+    if (typeof h !== 'string' || !heroes[h] || placed.has(h)) return null;
+    placed.add(h);
+    return h;
+  });
+
+  const st = obj(d.settings);
+  const settings: Settings = {
+    music: num(st.music, f.settings.music, 0, 1),
+    sfx: num(st.sfx, f.settings.sfx, 0, 1),
+    numbers: st.numbers !== false,
+    shake: st.shake !== false,
+    quality: st.quality === 'legere' ? 'legere' : 'haute',
+  };
+  const stats = Object.fromEntries(Object.entries(f.stats).map(([k, v]) => [k, num(obj(d.stats)[k], v)])) as unknown as Stats;
+  const foes = new Set<string>(list(d.seen).filter((e) => typeof e === 'string' && ENEMY[e]));
+
+  return {
+    v: VERSION,
+    time: num(d.time, now),
+    res,
+    wave: int(d.wave, 1, 1, best + 1),
+    best,
+    upgrades,
+    talents: known(d.talents, (k) => TALENTS.find((t) => t.id === k)?.max),
+    heroes,
+    slots,
+    items,
+    uid: Math.max(int(d.uid, 1, 1), ...items.map((i) => i.uid + 1)),
+    colonies: known(d.colonies, (k) => (COLONIES.some((c) => c.id === k) ? COLONY_MAX : undefined)),
+    stock: Object.fromEntries(
+      Object.entries(obj(d.stock))
+        .filter(([k]) => COLONIES.some((c) => c.id === k))
+        .map(([k, v]) => [k, num(v, 0)]),
+    ),
+    ach: known(d.ach, (k) => ACHIEVEMENTS.find((a) => a.id === k)?.steps.length),
+    stats,
+    settings,
+    auto: d.auto === true,
+    autoSkill: d.autoSkill === true,
+    speed: int(d.speed, 1, 1, 3),
+    tuto: int(d.tuto, 0),
+    // une horloge remise à l'heure ne doit pas bloquer le présent quotidien
+    daily: num(d.daily, 0, 0, now),
+    farm: d.farm === true,
+    seen: [...foes],
+  };
 }
 
 class Save {
   data: SaveData = fresh();
-  /** secondes écoulées depuis la dernière session, lues une fois au lancement */
+  /** secondes d'absence pas encore récompensées (voir `offline`) */
   away = 0;
-  private ok = true;
+  /** une autre fenêtre du jeu a pris la main : celle-ci n'écrit plus */
+  locked = false;
+  private readonly id = Math.random().toString(36).slice(2);
+  private warned = false;
 
   load() {
-    try {
-      const raw = localStorage.getItem(KEY) ?? localStorage.getItem(KEY + '.bak');
-      if (raw) {
-        this.data = upgrade(JSON.parse(raw));
-        this.away = Math.max(0, (Date.now() - this.data.time) / 1000);
-      }
-    } catch (e) {
-      console.warn('Sauvegarde illisible, tentative avec la copie de secours', e);
+    let main: string | null = null;
+    for (const k of [KEY, BACKUP]) {
       try {
-        const b = localStorage.getItem(KEY + '.bak');
-        if (b) this.data = upgrade(JSON.parse(b));
-      } catch {
-        this.data = fresh();
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        if (k === KEY) main = raw;
+        this.data = repair(JSON.parse(raw));
+        this.absent();
+        main = null;
+        break;
+      } catch (e) {
+        console.warn(`Sauvegarde « ${k} » illisible`, e);
       }
+    }
+    try {
+      // rien de lisible : on garde l'original de côté avant de repartir à neuf
+      if (main) localStorage.setItem(KEY + '.illisible', main);
+      localStorage.setItem(OWNER, this.id);
+    } catch {
+      /* stockage indisponible : la partie reste jouable, `write` préviendra */
     }
     return this;
   }
+  /** Ajoute à l'absence le temps écoulé depuis la dernière écriture. */
+  absent() {
+    this.away += Math.max(0, (Date.now() - this.data.time) / 1000);
+  }
+  /** Vrai si l'évènement `storage` annonce qu'une autre fenêtre du jeu vient de s'ouvrir. */
+  taken(e: StorageEvent) {
+    return e.key === OWNER && !!e.newValue && e.newValue !== this.id;
+  }
   write() {
-    if (!this.ok) return;
+    if (this.locked) return;
     this.data.time = Date.now();
     try {
       const cur = localStorage.getItem(KEY);
-      if (cur) localStorage.setItem(KEY + '.bak', cur);
+      if (cur) localStorage.setItem(BACKUP, cur);
       localStorage.setItem(KEY, JSON.stringify(this.data));
+      this.warned = false;
     } catch {
-      this.ok = false;
-      bus.emit('toast', 'Sauvegarde impossible dans ce navigateur');
+      if (!this.warned) bus.emit('toast', 'Sauvegarde impossible dans ce navigateur');
+      this.warned = true;
     }
   }
   export() {
     return btoa(unescape(encodeURIComponent(JSON.stringify(this.data))));
   }
   import(s: string) {
-    const d = JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
-    if (!d || typeof d !== 'object' || !d.res || !d.heroes) throw new Error('code invalide');
-    this.data = upgrade(d);
+    this.data = repair(JSON.parse(decodeURIComponent(escape(atob(s.trim())))));
+    this.away = 0;
     this.write();
   }
   reset() {
     const s = this.data.settings;
     this.data = fresh();
     this.data.settings = s;
+    this.away = 0;
     this.write();
   }
 }
