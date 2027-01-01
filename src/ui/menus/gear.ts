@@ -1,0 +1,253 @@
+import type Phaser from 'phaser';
+import { EQUIP, EQUIP_MAX, EquipSlot, RARITIES, STAT_NAME, equipCost, equipValue } from '../../data/equipment';
+import { HERO, RARITY } from '../../data/heroes';
+import { ItemState, S } from '../../systems/save';
+import { equip, levelItem, merge, mergeCandidates, ownerOf, salvage, salvageValue, unequip } from '../../systems/economy';
+import { ownedHeroes } from '../../systems/stats';
+import { bus } from '../../core/events';
+import { pct } from '../../utils/format';
+import { Box, Button, face, fit, icon, img, itemSlot, slice, title, txt } from '../components/kit';
+import { Menu, Tabs } from './menu';
+
+const SLOTS: [EquipSlot | null, string][] = [
+  [null, 'Tout'],
+  ['arme', 'Armes'],
+  ['armure', 'Armures'],
+  ['relique', 'Reliques'],
+];
+export interface GearOpen {
+  hero?: string;
+  slot?: EquipSlot;
+}
+
+/** Coffre d'équipements : tri, forge, fusion, recyclage et attribution aux héros. */
+export class GearMenu extends Menu {
+  private slot: EquipSlot | null;
+  private hero: string;
+  private sel?: number;
+  private grid!: ReturnType<Menu['scroll']>;
+  private det: Box;
+  private strip: Box;
+  private readonly dw = 500;
+  constructor(s: Phaser.Scene, o: GearOpen = {}) {
+    super(s, 'Équipements', 'arms');
+    this.slot = o.slot ?? null;
+    this.hero = o.hero ?? S().slots.find((x) => x) ?? ownedHeroes()[0].id;
+    const gw = this.w - 104 - this.dw - 26;
+    this.put(
+      new Tabs(
+        s,
+        this.L,
+        this.T + 30,
+        SLOTS.map((q) => q[1]),
+        SLOTS.findIndex((q) => q[0] === this.slot),
+        (i) => {
+          this.slot = SLOTS[i][0];
+          this.sel = undefined;
+          this.grid.setHeight(0, false);
+          this.all();
+        },
+        Math.min(190, gw / 4 - 8),
+      ),
+    );
+    this.grid = this.scroll(this.L, this.T + 80, gw, this.B - this.T - 80 - 132);
+    this.strip = s.add.container(this.L, this.B - 60);
+    this.det = s.add.container(this.R - this.dw, this.T);
+    this.put(this.strip, slice(s, this.R - this.dw / 2, (this.T + this.B) / 2, this.dw, this.B - this.T, 'plate'), this.det);
+    this.all();
+    this.on('items', () => this.all());
+    this.on('res', () => this.detail());
+  }
+  private list() {
+    const r = (i: ItemState) => RARITIES.indexOf(i.rarity) * 100 + i.lvl;
+    return S()
+      .items.filter((i) => !this.slot || EQUIP[i.base].slot === this.slot)
+      .sort((a, b) => r(b) - r(a) || a.uid - b.uid);
+  }
+  private all() {
+    const l = this.list();
+    if (!l.some((i) => i.uid === this.sel)) {
+      const g = this.slot && S().heroes[this.hero].gear[this.slot];
+      this.sel = g || l[0]?.uid;
+    }
+    this.cells(l);
+    this.heroes();
+    this.detail();
+  }
+
+  private cells(l: ItemState[]) {
+    const s = this.s,
+      g = this.grid;
+    g.clear();
+    if (!l.length) {
+      g.content.add([
+        icon(s, g.w / 2, 150, 'chest', 170).setTint(0x8f86ad),
+        txt(s, g.w / 2, 290, 'Votre râtelier est vide.\nLes boss, certaines vagues et les coffres donnent de l’équipement.', 24, {
+          wrap: g.w - 80,
+          color: '#c9bcd8',
+        }),
+      ]);
+      g.setHeight(0);
+      return;
+    }
+    const cols = Math.floor((g.w - 20) / 118),
+      step = (g.w - 20) / cols;
+    l.forEach((it, i) => {
+      const x = step * ((i % cols) + 0.5),
+        y = 62 + Math.floor(i / cols) * 120,
+        o = ownerOf(it.uid);
+      if (it.uid === this.sel)
+        g.content.add(s.add.image(x, y, 'pt', 'glow').setDisplaySize(190, 190).setTint(0xffe08a).setBlendMode('ADD'));
+      const c = itemSlot(s, x, y, 108, it.rarity, EQUIP[it.base].icon, it.lvl);
+      (c.list[0] as Phaser.GameObjects.Image).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+        this.sel = it.uid;
+        it.isNew = false;
+        bus.emit('sfx', 'click', 0.6);
+        this.all();
+      });
+      if (o) c.add(s.add.image(-34, 32, 'faces', o).setDisplaySize(44, 44));
+      if (it.isNew) c.add(img(s, 42, -42, 'dot'));
+      c.setSize(108, 108);
+      g.content.add(c);
+    });
+    g.setHeight(Math.ceil(l.length / cols) * 120 + 10);
+  }
+  private heroes() {
+    const s = this.s,
+      c = this.strip,
+      gw = this.w - 104 - this.dw - 26;
+    c.removeAll(true);
+    c.add(slice(s, gw / 2, 0, gw, 122, 'inset'));
+    const own = ownedHeroes().sort((a, b) => S().heroes[b.id].lvl - S().heroes[a.id].lvl),
+      n = Math.min(own.length, Math.floor((gw - 30) / 104));
+    let list = own.slice(0, n);
+    if (!list.some((h) => h.id === this.hero)) list = [HERO[this.hero], ...list.slice(0, n - 1)];
+    list.forEach((h, i) => {
+      const f = face(s, 66 + i * 104, 0, 96, h.id, h.rarity, S().heroes[h.id].lvl);
+      if (h.id === this.hero)
+        f.addAt(s.add.image(0, 0, 'pt', 'glow').setDisplaySize(170, 170).setTint(0xffe08a).setBlendMode('ADD'), 0);
+      (f.list[h.id === this.hero ? 1 : 0] as Phaser.GameObjects.Image)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerup', () => {
+          this.hero = h.id;
+          bus.emit('sfx', 'click', 0.6);
+          this.heroes();
+          this.detail();
+        });
+      c.add(f);
+    });
+  }
+  private detail() {
+    const s = this.s,
+      c = this.det,
+      W = this.dw,
+      H = this.B - this.T,
+      it = S().items.find((i) => i.uid === this.sel);
+    c.removeAll(true);
+    if (!it) {
+      c.add(txt(s, W / 2, H / 2, 'Sélectionnez un objet', 24, { color: '#c9bcd8' }));
+      return;
+    }
+    const b = EQUIP[it.base],
+      o = ownerOf(it.uid),
+      v = (l: number) => equipValue(b.value, it.rarity, l, b.stat),
+      sv = (l: number) => equipValue(b.subValue!, it.rarity, l, b.sub!);
+    c.add([
+      s.add
+        .image(W / 2, 134, 'pt', 'glow')
+        .setDisplaySize(430, 430)
+        .setTint(RARITY[it.rarity].color)
+        .setAlpha(0.55)
+        .setBlendMode('ADD'),
+      itemSlot(s, W / 2, 134, 206, it.rarity, b.icon),
+    ]);
+    c.add([
+      fit(title(s, W / 2, 268, b.name, 32), W - 50),
+      txt(s, W / 2, 308, `${RARITY[it.rarity].name}, niveau ${it.lvl}`, 22, { color: RARITY[it.rarity].css }),
+    ]);
+    c.add(slice(s, W / 2, 384, W - 40, b.sub ? 112 : 78, 'inset'));
+    const sg = (st: string) => (st === 'cd' ? '−' : '+');
+    c.add(txt(s, W / 2, b.sub ? 364 : 384, `${sg(b.stat)}${pct(v(it.lvl), 1)} ${STAT_NAME[b.stat]}`, 25, { color: '#ffe9b8' }));
+    if (b.sub) c.add(txt(s, W / 2, 404, `${sg(b.sub)}${pct(sv(it.lvl), 1)} ${STAT_NAME[b.sub]}`, 22, { color: '#bfe6ff' }));
+    const cur = S().items.find((q) => q.uid === S().heroes[this.hero].gear[b.slot]);
+    const hn = HERO[this.hero].name;
+    c.add(
+      fit(
+        txt(
+          s,
+          W / 2,
+          462,
+          o
+            ? `Porté par ${HERO[o].name}`
+            : cur
+              ? `${hn} porte : ${EQUIP[cur.base].name}, ${RARITY[cur.rarity].name.toLowerCase()}`
+              : `${hn} n’a rien à cet emplacement`,
+          19,
+          { color: '#c9bcd8' },
+        ),
+        W - 50,
+      ),
+    );
+    c.add(
+      new Button(
+        s,
+        W / 2,
+        H - 282,
+        W - 50,
+        82,
+        o === this.hero
+          ? { color: 'grey', label: 'Retirer', size: 26, cb: () => unequip(this.hero, b.slot) }
+          : { color: 'gold', label: `Équiper ${hn}`, size: 26, sfx: 'equip', cb: () => equip(this.hero, it.uid) },
+      ),
+    );
+    if (it.lvl < EQUIP_MAX) {
+      const u = new Button(s, W / 2, H - 182, W - 50, 92, {
+        color: 'green',
+        label: `Forger au niveau ${it.lvl + 1}`,
+        size: 25,
+        cost: equipCost(it.rarity, it.lvl),
+        hold: true,
+        sfx: 'hammer',
+        cb: () => levelItem(it.uid),
+      });
+      u.refreshCost();
+      c.add(u);
+    } else c.add(txt(s, W / 2, H - 182, 'Forge maximale atteinte', 23, { color: '#ffd98a' }));
+    const bw = (W - 62) / 2,
+      n = mergeCandidates(it).length,
+      r = RARITIES.indexOf(it.rarity);
+    const m = new Button(s, 25 + bw / 2, H - 76, bw, 88, {
+      color: r < 4 && n >= 2 && !o ? 'purple' : 'grey',
+      label: 'Fusionner',
+      size: 24,
+      sub:
+        r >= 4
+          ? 'rareté maximale'
+          : o
+            ? 'retirez-le d’abord'
+            : `${Math.min(3, n + 1)} / 3 ${RARITY[it.rarity].name.toLowerCase()}s`,
+      sfx: 'merge',
+      cb: () => {
+        const x = merge(it.uid);
+        if (x) {
+          this.sel = x.uid;
+          this.all();
+          bus.emit('reveal', [x]);
+        } else bus.emit('toast', o ? 'Cet objet est porté par un héros' : 'Il faut trois objets libres de même rareté');
+      },
+    });
+    c.add(m);
+    const sal = salvageValue(it);
+    c.add(
+      new Button(s, 37 + bw * 1.5, H - 76, bw, 88, {
+        color: o ? 'grey' : 'red',
+        label: 'Recycler',
+        size: 24,
+        gain: sal,
+        cb: () => {
+          if (!salvage(it.uid)) bus.emit('toast', 'Cet objet est porté par un héros');
+        },
+      }),
+    );
+  }
+}

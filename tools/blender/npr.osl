@@ -1,0 +1,117 @@
+// Shader NPR "peinture cel-shading" de Dernier Rempart.
+// Tout l'éclairage est calculé ici (aucune lampe Blender) : rendu net, sans bruit, identique d'une frame à l'autre.
+float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+color toLin(color c) { return color(clamp(c[0], 0, 1), clamp(c[1], 0, 1), clamp(c[2], 0, 1)); } // rendu en vue 'Raw' : on reste en sRGB
+
+shader npr(
+  float AO = 1,
+  vector Col = 0.8,
+  vector Par = 0,
+  vector Pat = 0,
+  vector Rest = 0,
+  vector Puv = 0,      // position écran au repos (u, v depuis le haut) + orientation face caméra
+  vector Pid = 0,      // identifiant de pièce, profondeur au repos
+  float Mode = 0,      // 0 = NPR, 1 = carte identité/profondeur, 2 = peinture reprojetée
+  string PaintTex = "",
+  string IdTex = "",
+  vector KeyDir = vector(-0.42, -0.62, 0.66),
+  vector RimDir = vector(0.75, 0.25, 0.45),
+  color ShadowTint = color(0.47, 0.40, 0.66),
+  color LightTint = color(1.0, 0.94, 0.80),
+  color RimTint = color(0.62, 0.80, 1.0),
+  float Ground = 0.0,
+  float Height = 2.0,
+  float HitFlash = 0.0,
+  output closure color Out = 0)
+{
+  if (Mode > 0.5 && Mode < 1.5) {
+    float d = clamp(Pid[1], 0, 1) * 255.0; float hi = floor(d);
+    Out = color(Pid[0] / 255.0, hi / 255.0, d - hi) * emission(); return;
+  }
+  if (Mode > 2.5) { Out = color(Par[2] < -0.5, Par[1] > 0.6, 0) * emission(); return; } // 3 = masque des traits du visage (R) et des lueurs (V)
+  color base = color(Col[0], Col[1], Col[2]);
+  vector par = Par; // x = métal, y = lueur, z = brillance
+  vector pat = Pat; // x = bruit/fourrure, y = écailles, z = bois/strates
+  vector rest = Rest; // position au repos : les motifs suivent le personnage
+  float metal = par[0], glow = par[1], gloss = par[2];
+
+  point p = point(rest[0], rest[1], rest[2]);
+  vector L = normalize(KeyDir), V = -I, Nn = normalize(N);
+  vector RL = normalize(RimDir);
+
+  // matière peinte : variations de valeur larges + grain fin
+  float n1 = noise("uperlin", p * 3.1) - 0.5;
+  float n2 = noise("uperlin", p * 11.0) - 0.5;
+  color b = base * (1 + 0.16 * n1 + 0.07 * n2);
+
+  if (pat[0] > 0.01) { // fourrure / étoffe : stries verticales
+    float f = noise("uperlin", point(p[0] * 16, p[2] * 4.0 + p[1] * 9, 0.5));
+    b *= 1 + pat[0] * 0.55 * (ss(0.35, 0.65, f) - 0.5);
+  }
+  if (pat[1] > 0.01) { // écailles
+    point q = p * 9.0; float fz = floor(q[2] * 1.3);
+    float u = q[0] + q[1] + 0.5 * mod(fz, 2); float a = mod(u, 1.0) - 0.5; float w = mod(q[2] * 1.3, 1.0);
+    float d = sqrt(a * a * 2.2 + (1 - w) * (1 - w));
+    b *= 1 - pat[1] * 0.38 * ss(0.72, 0.98, d) + pat[1] * 0.12 * ss(0.5, 0.2, d);
+  }
+  if (pat[2] > 0.01) { // veines de bois
+    float g = noise("uperlin", point(p[0] * 14, p[1] * 14, p[2] * 2.2));
+    b *= 1 - pat[2] * 0.45 * ss(0.48, 0.60, abs(mod(g * 4, 1.0) - 0.5) + 0.2);
+  }
+
+  float ndl = dot(Nn, L) * 0.5 + 0.5;
+  float occ = mix(1, AO, 0.85);
+  float h = ndl * mix(0.55, 1, occ) + 0.07 * n1 + 0.05 * n2;
+  float s1 = ss(0.40, 0.52, h);
+  float s2 = ss(0.72, 0.84, h);
+
+  color shadow = b * ShadowTint;
+  color lit = b * 1.0;
+  color high = mix(b * 1.22, LightTint, 0.14);
+  color c = mix(shadow, lit, s1);
+  c = mix(c, high, s2 * 0.85);
+  c *= mix(0.62, 1.0, ss(0.15, 0.75, occ));
+
+  if (metal > 0.01) { // métal peint : reflet d'horizon net, comme à la gouache
+    vector R = reflect(I, Nn);
+    float m = R[2] * 0.75 - R[0] * 0.30 + 0.06 * n2;
+    float warm = clamp((b[0] - b[2]) * 1.6, 0, 1);
+    color md = b * mix(color(0.36, 0.36, 0.52), color(0.62, 0.46, 0.50), warm);
+    color mm = b * 0.86;
+    color mh = mix(b * 1.35, color(1, 0.98, 0.92), 0.50);
+    color mc = mix(md, mm, ss(-0.42, -0.18, m));
+    mc = mix(mc, mix(b * 1.1, mh, 0.35), ss(0.16, 0.24, m));
+    mc = mix(mc, mh, ss(0.44, 0.52, m) * (1 - ss(0.74, 0.86, m)));
+    mc *= mix(0.55, 1.0, ss(0.1, 0.75, occ)) * mix(0.80, 1.06, s1);
+    c = mix(c, mc, metal);
+  }
+  if (gloss > 0.01) {
+    vector H = normalize(L + V);
+    float sp = pow(max(dot(Nn, H), 0), 38);
+    c = mix(c, color(1, 0.98, 0.93), gloss * ss(0.35, 0.6, sp) * 0.9);
+  }
+  // liseré froid à contre-jour
+  float fr = 1 - abs(dot(Nn, V));
+  float rim = ss(0.55, 0.72, fr) * ss(0.05, 0.40, dot(Nn, RL)) * occ;
+  c = mix(c, c * 0.45 + RimTint * 0.62, rim * 0.62);
+
+  if (Mode > 1.5) { // peinture SDXL reprojetée, uniquement là où la surface était visible au repos
+    color id = texture(IdTex, Puv[0], 1 - Puv[1], "interp", "closest", "width", 0.0, "blur", 0.0, "wrap", "black");
+    float same = 1 - step(0.5, abs(id[0] * 255.0 - Pid[0]));
+    float dz = abs((id[1] * 255.0 + id[2]) / 255.0 - Pid[1]);
+    float w = same * (1 - ss(0.012, 0.022, dz)) * ss(0.10, 0.30, abs(Puv[2]));
+    color pt = texture(PaintTex, Puv[0], 1 - Puv[1], "interp", "linear", "width", 0.0, "blur", 0.0, "wrap", "clamp");
+    c = mix(c, pt, w); glow *= 0.45;
+    c = mix(c, c * 0.5 + RimTint * 0.55, rim * 0.28 * w);
+  }
+  // ancrage au sol
+  c *= mix(0.80, 1.0, ss(0.0, 0.45, (P[2] - Ground) / max(Height, 0.01)));
+
+  if (glow > 0.01) {
+    float core = ss(0.25, 0.95, abs(dot(Nn, V)));
+    color gcol = mix(base * 1.02, color(1, 1, 1), core * 0.72);
+    c = mix(c, gcol, glow);
+  }
+  c = mix(c, color(1, 1, 1), HitFlash);
+  Out = toLin(c) * emission();
+}

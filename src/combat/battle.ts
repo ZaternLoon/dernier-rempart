@@ -1,0 +1,642 @@
+import Phaser from 'phaser';
+import { CASTLE_X, DEPTH, GROUND_Y, LANE_TOP, WALL_X } from '../config/layout';
+import { isBossWave, waveBonusGold } from '../config/balance';
+import { unitAnims } from '../core/assets';
+import { bus } from '../core/events';
+import type { Element } from '../data/types';
+import { Enemy } from '../entities/enemy';
+import { Guard, Hero, Summon } from '../entities/allies';
+import type { Actor } from '../entities/actor';
+import type { CastleView } from '../entities/castle';
+import type { Fx } from '../effects/fx';
+import { S } from '../systems/save';
+import { Army, HeroStats, army, heroStats, up } from '../systems/stats';
+import { Spawn, buildWave } from '../systems/waves';
+import { rnd } from '../utils/format';
+import { Proj, arrow, foeShot, straight, updateProj } from './projectiles';
+
+export interface HitOpt {
+  elem?: Element;
+  dot?: boolean;
+  big?: boolean;
+  crit?: number;
+  critDmg?: number;
+  boss?: number;
+  pierce?: number;
+  quiet?: boolean;
+}
+export interface Zone {
+  x: number;
+  w: number;
+  t: number;
+  tick: number;
+  acc: number;
+  fn: (e: Enemy) => void;
+  each?: () => void;
+  spr?: Phaser.GameObjects.Sprite;
+}
+export type Phase = 'camp' | 'fight' | 'won' | 'lost';
+
+/** Simulation de la bataille : vagues, ciblage, dégâts, récompenses. Ne connaît ni menus ni sauvegarde directe. */
+export class Battle {
+  enemies: Enemy[] = [];
+  allies: Actor[] = [];
+  heroes: Hero[] = [];
+  guards: Guard[] = [];
+  proj: Proj[] = [];
+  zones: Zone[] = [];
+  timers: { t: number; fn: () => void }[] = [];
+  phase: Phase = 'camp';
+  speed = 1;
+  wave = 1;
+  army: Army = army();
+  hp = 1;
+  mana = 0;
+  shield = 0;
+  shieldMax = 1;
+  queue: Spawn[] = [];
+  total = 1;
+  killed = 0;
+  time = 0;
+  goldWon = 0;
+  hasteT = 0;
+  hasteK = 0;
+  regenT = 0;
+  regenK = 0;
+  boss?: Enemy;
+  lootX = 0;
+  lootY = 0;
+  private cdBal = 1;
+  private cdCan = 2;
+  private mines: { x: number; y: number; o: Phaser.GameObjects.Image }[] = [];
+  private lowWarn = 0;
+  constructor(
+    public scene: Phaser.Scene,
+    public fx: Fx,
+    public castle: CastleView,
+  ) {}
+  get W() {
+    return this.scene.scale.width;
+  }
+  anims(id: string) {
+    return unitAnims(this.scene, id);
+  }
+  sfx(k: string, v = 1, r = 1) {
+    bus.emit('sfx', k, v, r);
+  }
+  after(t: number, fn: () => void) {
+    this.timers.push({ t, fn });
+  }
+  setSpeed(v: number) {
+    this.speed = v;
+    this.fx.speed = v;
+  }
+
+  // ---------------------------------------------------------------- mise en place
+  /** Recrée héros et archers d'après la sauvegarde (camp). */
+  garrison() {
+    this.army = army();
+    this.heroes.forEach((h) => h.destroy());
+    this.guards.forEach((g) => g.destroy());
+    this.heroes = [];
+    this.guards = [];
+    const S2 = S().slots;
+    const c = this.castle;
+    c.slots.forEach((p, i) => {
+      const id = S2[i];
+      if (!id || !this.scene.textures.exists('u:' + id)) return;
+      const h = new Hero(this, heroStats(id, this.army), i, p.x, p.y);
+      h.seat(p.x, p.y);
+      this.heroes.push(h);
+    });
+    const n = this.army.archers,
+      rank = c.tier < 2 ? 1 : c.tier < 4 ? 2 : 3;
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+      this.guards.push(new Guard(this, rank, c.deck.x + t * c.deckHalf * 0.84 + 4, c.deck.y, i, 21 + 0.002 * i));
+    }
+    if (this.phase === 'camp') {
+      this.hp = this.army.castleHp;
+      this.mana = this.army.mana;
+    }
+    c.defenses(up('ballista'), up('cannon'));
+  }
+  start(w: number) {
+    this.wave = w;
+    this.phase = 'fight';
+    this.queue = buildWave(w);
+    this.total = this.queue.length;
+    this.killed = 0;
+    this.time = 0;
+    this.goldWon = 0;
+    this.hp = this.army.castleHp;
+    this.mana = Math.min(this.army.mana, Math.max(this.mana, this.army.mana * 0.6));
+    this.shield = 0;
+    this.hasteT = this.regenT = 0;
+    this.boss = undefined;
+    this.castle.repair();
+    // ligne de front en quinconce devant la porte
+    const front = this.heroes.filter((h) => h.melee);
+    front.forEach((h, n) => {
+      h.leap(WALL_X + 38 + n * (front.length > 3 ? 72 : 100), LANE_TOP + (n % 2 ? 74 : 12));
+      this.allies.push(h);
+    });
+    this.layMines();
+    bus.emit('wave', w);
+  }
+  private layMines() {
+    const l = up('bombs');
+    if (!l) return;
+    const n = Math.min(6, 1 + Math.floor(l / 8));
+    for (let i = 0; i < n; i++) {
+      const x = 860 + (this.W - 1060) * ((i + 0.5) / n),
+        y = rnd(LANE_TOP + 12, LANE_TOP + 86);
+      const o = this.scene.add.image(x, y, 'icons', 'up_bomb').setDepth(DEPTH.units + y - 790);
+      o.setScale(44 / o.width);
+      this.mines.push({ x, y, o });
+    }
+  }
+  /** Nettoie le terrain et ramène tout le monde au château. */
+  reset(phase: Phase = 'camp') {
+    this.phase = phase;
+    this.enemies.forEach((e) => e.destroy());
+    this.allies.forEach((a) => a instanceof Summon && a.destroy());
+    this.enemies = [];
+    this.allies = [];
+    this.proj.forEach((p) => p.spr.destroy());
+    this.proj = [];
+    this.zones.forEach((z) => z.spr && this.fx.free(z.spr));
+    this.zones = [];
+    this.timers = [];
+    this.mines.forEach((m) => m.o.destroy());
+    this.mines = [];
+    this.boss = undefined;
+    this.shield = 0;
+    this.castle.dome(0);
+    this.garrison();
+  }
+
+  // ---------------------------------------------------------------- boucle
+  step(raw: number) {
+    const dt = Math.min(0.05, raw) * this.speed;
+    if (this.phase === 'camp') return;
+    this.time += dt;
+    const live = this.phase === 'fight';
+    for (let i = this.timers.length - 1; i >= 0; i--) {
+      const t = this.timers[i];
+      t.t -= dt;
+      if (t.t <= 0) {
+        this.timers.splice(i, 1);
+        t.fn();
+      }
+    }
+    while (live && this.queue.length && this.queue[0].at <= this.time) this.spawn(this.queue.shift()!);
+    if (live && this.queue.length && !this.enemies.some((e) => !e.dead) && this.queue[0].at > this.time + 0.5) {
+      const d = this.queue[0].at - this.time - 0.4;
+      this.queue.forEach((q) => {
+        q.at -= d;
+      });
+    }
+    if (live) {
+      this.mana = Math.min(this.army.mana, this.mana + this.army.manaRegen * dt);
+      const heal = this.army.castleHp * (this.army.regen + (this.regenT > 0 ? this.regenK : 0)) * dt * this.army.heal;
+      if (this.hp > 0) this.hp = Math.min(this.army.castleHp, this.hp + heal);
+      if (this.regenT > 0) this.regenT -= dt;
+      if (this.hasteT > 0) this.hasteT -= dt;
+      if (this.shield > 0) {
+        this.shield = Math.max(0, this.shield - this.shieldMax * 0.06 * dt);
+        this.castle.dome(this.shield / this.shieldMax);
+      }
+    }
+    for (const e of this.enemies) e.update(dt);
+    for (const h of this.heroes) h.update(dt);
+    for (const a of this.allies) if (a instanceof Summon) a.update(dt);
+    for (const g of this.guards) g.update(dt);
+    updateProj(this, dt);
+    this.updateZones(dt);
+    if (live) this.defenses(dt);
+    this.checkMines();
+    this.enemies = this.enemies.filter((e) => !e.gone);
+    this.allies = this.allies.filter((a) => !a.gone);
+    this.castle.damage(this.hp / this.army.castleHp);
+    if (this.lowWarn > 0) this.lowWarn -= dt;
+    if (live && S().autoSkill) this.auto();
+    if (live && this.hp <= 0) this.lose();
+    else if (live && !this.queue.length && !this.enemies.some((e) => !e.dead)) this.win();
+  }
+  private spawn(s: Spawn) {
+    const e = new Enemy(this, s.def, this.wave, s.elite);
+    this.enemies.push(e);
+    if (e.boss) {
+      this.boss = e;
+      this.sfx('bossroar');
+      this.fx.shake(0.008, 500);
+      bus.emit('boss', e);
+    }
+  }
+  private updateZones(dt: number) {
+    for (const z of this.zones) {
+      z.t -= dt;
+      z.acc += dt;
+      if (z.acc >= z.tick) {
+        z.acc -= z.tick;
+        z.each?.();
+        for (const e of this.enemies) if (!e.dead && Math.abs(e.x - z.x) < z.w / 2 + e.w * 0.3) z.fn(e);
+      }
+      if (z.t <= 0 && z.spr) {
+        const sp = z.spr;
+        z.spr = undefined;
+        this.scene.tweens.add({ targets: sp, alpha: 0, duration: 350, onComplete: () => this.fx.free(sp) });
+      }
+    }
+    this.zones = this.zones.filter((z) => z.t > 0);
+  }
+  private checkMines() {
+    for (let i = this.mines.length - 1; i >= 0; i--) {
+      const m = this.mines[i];
+      const e = this.enemies.find((q) => !q.dead && q.alt < 40 && Math.abs(q.x - m.x) < q.w * 0.4 + 14);
+      if (!e) continue;
+      m.o.destroy();
+      this.mines.splice(i, 1);
+      const l = up('bombs');
+      this.blast(m.x, m.y - 30, 130, 160 * (1 + 0.3 * (l - 1)) * Math.pow(1.05, l - 1), 'feu', { fx: 'explosion', scale: 0.8 });
+    }
+  }
+  private defenses(dt: number) {
+    const b = up('ballista'),
+      c = up('cannon');
+    const mob = this.nearest(0);
+    if (!mob || mob.x > this.W - 60) return;
+    this.cdBal -= dt;
+    this.cdCan -= dt;
+    const all = this.army.all;
+    if (b && this.cdBal <= 0) {
+      this.cdBal = 2.6;
+      const p = this.castle.fire('ballista');
+      this.sfx('ballista', 0.6);
+      straight(this, 'p_bolt', p.x, p.y, 1350, {
+        dmg: 26 * (1 + 0.24 * (b - 1)) * Math.pow(1.03, b - 1) * all,
+        pierce: 5,
+        scale: 0.62,
+        elem: 'physique',
+        armor: 0.5,
+        band: 150,
+        aimY: mob.cy,
+      });
+    }
+    if (c && this.cdCan <= 0) {
+      this.cdCan = 4.2;
+      const p = this.castle.fire('cannon');
+      this.sfx('cannon', 0.8);
+      this.fx.play('smoke', p.x + 20, p.y - 6, { scale: 0.7 });
+      this.fx.shake(0.002, 90);
+      const t = this.densest(150) ?? mob;
+      const dmg = 44 * (1 + 0.24 * (c - 1)) * Math.pow(1.03, c - 1) * all;
+      arrow(this, 'p_cannonball', p.x, p.y, t, {
+        arc: 150,
+        speed: 820,
+        scale: 0.22,
+        spin: 6,
+        hit: (x, y) => this.blast(x, y, 125, dmg, 'feu', { fx: 'explosion', scale: 0.72 }),
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- ciblage
+  /** Ennemi le plus avancé ; `spread` répartit les tirs sur les trois premiers. */
+  nearest(x: number, spread = 0): Enemy | undefined {
+    const l: Enemy[] = [];
+    for (const e of this.enemies) if (!e.dead && e.x < this.W - 10 && e.x > x - 200) l.push(e);
+    if (!l.length) return;
+    l.sort((a, b) => a.x - b.x);
+    return l[Math.min(l.length - 1, spread % 3)];
+  }
+  strongest() {
+    let b: Enemy | undefined;
+    for (const e of this.enemies) if (!e.dead && e.x < this.W && (!b || e.hp > b.hp)) b = e;
+    return b;
+  }
+  /** Centre du groupe le plus dense dans un rayon r. */
+  densest(r: number): Enemy | undefined {
+    let b: Enemy | undefined;
+    let n = -1;
+    for (const e of this.enemies) {
+      if (e.dead || e.x > this.W - 30) continue;
+      let k = e.boss ? 2 : 0;
+      for (const f of this.enemies) if (!f.dead && Math.abs(f.x - e.x) < r) k++;
+      if (k > n) {
+        n = k;
+        b = e;
+      }
+    }
+    return b;
+  }
+  visible() {
+    return this.enemies.filter((e) => !e.dead && e.x < this.W + 20);
+  }
+
+  // ---------------------------------------------------------------- dégâts
+  /** Coup d'un héros : applique critique, passifs d'altération et bonus de boss. */
+  hit(e: Enemy, dmg: number, st: HeroStats, big = true) {
+    const p = st.def.passiveId;
+    if (!e.dead) {
+      if (p === 'burn') {
+        e.burn = 3;
+        e.burnDps = Math.max(e.burnDps, dmg * 0.22);
+      }
+      if (p === 'slow') {
+        e.slow = 2.2;
+        e.slowK = 0.6;
+      }
+      if (p === 'poisonHit') {
+        e.pois = 4;
+        e.poisDps = Math.max(e.poisDps, dmg * 0.25);
+      }
+    }
+    this.hurt(e, dmg, { elem: st.def.element, crit: st.crit, critDmg: st.critDmg, boss: st.boss, big });
+  }
+  hurt(e: Enemy, dmg: number, o: HitOpt = {}) {
+    if (e.dead) return;
+    const el = o.elem ?? 'physique';
+    let k = 1;
+    let weak = false;
+    if (e.def.weak === el) {
+      k *= 1.5;
+      weak = true;
+    }
+    if (e.def.resist === el) k *= 0.6;
+    if (e.has('armor') && el === 'physique') k *= 1 - 0.3 * (1 - Math.max(this.army.armorBreak, o.pierce ?? 0));
+    if (e.has('ghost') && el === 'physique' && !o.dot && Math.random() < 0.3) {
+      this.fx.number(e.x, e.top, 'Esquive', 'mana');
+      return;
+    }
+    if (e.warded > 0) k *= 0.6;
+    if (e.boss) k *= o.boss ?? this.army.boss;
+    if (e.freeze > 0) k *= 1.15;
+    const cr = !o.dot && Math.random() < (o.crit ?? this.army.crit);
+    if (cr) {
+      k *= o.critDmg ?? this.army.critDmg;
+      S().stats.crits++;
+    }
+    const v = dmg * k * rnd(0.93, 1.07);
+    e.hp -= v;
+    const st = S().stats;
+    st.damage += v;
+    if (v > st.maxHit) st.maxHit = v;
+    if (!o.dot) e.onHit(!!o.big && v > e.maxHp * 0.06);
+    if (!o.quiet) this.fx.number(e.x, e.top - 6, v, cr ? 'crit' : weak ? 'weak' : 'dmg');
+    if (e.hp <= 0) this.kill(e);
+  }
+  private kill(e: Enemy) {
+    const s = S();
+    e.die();
+    if (e.reward) this.killed++;
+    s.stats.kills++;
+    const g = Math.max(1, Math.round(e.gold * this.army.gold));
+    this.goldWon += g;
+    s.res.gold += g;
+    s.stats.gold += g;
+    bus.emit('goldfx', e.x, e.cy, g, e.boss ? 14 : e.elite ? 5 : e.w > 90 ? 3 : 1);
+    if (this.army.manaOnKill) this.mana = Math.min(this.army.mana, this.mana + this.army.manaOnKill);
+    this.fx.burst(
+      e.id.startsWith('skel') || e.id === 'necrothus'
+        ? 'bone'
+        : e.id === 'golem' || e.id === 'titanoth'
+          ? 'stone'
+          : e.id === 'slime'
+            ? 'poison'
+            : e.id === 'wraith' || e.id === 'cultist'
+              ? 'shadow'
+              : e.id === 'treant'
+                ? 'wood'
+                : 'blood',
+      e.x,
+      e.cy,
+      e.boss ? 30 : 8,
+    );
+    if (e.has('split') && e.reward)
+      for (let i = 0; i < 2; i++) {
+        const n = new Enemy(this, e.def, this.wave, false, e.x + (i ? 34 : -20), 0.4);
+        n.reward = false;
+        n.y = e.y + (i ? 10 : -10);
+        this.enemies.push(n);
+      }
+    if (e.has('explode')) this.fx.play('explosion', e.x, e.cy, { scale: 0.55 });
+    if (e.boss) {
+      s.stats.bosses++;
+      this.boss = undefined;
+      this.sfx('explosion');
+      this.fx.shake(0.014, 700);
+      this.fx.flash(0xffe2a0, 420, 0.45);
+      for (let i = 0; i < 6; i++)
+        this.after(i * 0.13, () => this.fx.play('explosion', e.x + rnd(-130, 130), e.cy + rnd(-120, 90), { scale: rnd(0.5, 1) }));
+      bus.emit('bossdead', e);
+    }
+  }
+  /** Explosion de zone. */
+  blast(
+    x: number,
+    y: number,
+    r: number,
+    dmg: number,
+    elem: Element,
+    o: {
+      fx?: string;
+      scale?: number;
+      st?: HeroStats;
+      stun?: number;
+      slow?: number;
+      freeze?: number;
+      knock?: number;
+      sfx?: string;
+      depth?: number;
+      quiet?: boolean;
+    } = {},
+  ) {
+    if (o.fx) this.fx.play(o.fx, x, y, { scale: o.scale ?? r / 130, depth: o.depth });
+    if (o.sfx !== '')
+      this.sfx(
+        o.sfx ??
+          (elem === 'feu'
+            ? 'explosion'
+            : elem === 'glace'
+              ? 'ice'
+              : elem === 'foudre'
+                ? 'thunder'
+                : elem === 'sacre'
+                  ? 'holy'
+                  : elem === 'arcane'
+                    ? 'arcane'
+                    : elem === 'ombre'
+                      ? 'dark'
+                      : 'hammer'),
+        0.6,
+      );
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const dx = Math.max(0, Math.abs(e.x - x) - e.w * 0.35);
+      if (dx > r) continue;
+      if (Math.abs(e.cy - y) > r + e.h * 0.6) continue;
+      const k = 1 - 0.35 * (dx / r);
+      if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun);
+      if (o.slow) {
+        e.slow = Math.max(e.slow, o.slow);
+        e.slowK = 0.5;
+      }
+      if (o.freeze) e.freeze = Math.max(e.freeze, o.freeze * (e.boss ? 0.25 : 1));
+      if (o.knock && !e.boss) e.vxKnock = o.knock;
+      if (o.st) this.hit(e, dmg * k, o.st);
+      else this.hurt(e, dmg * k, { elem, big: true });
+    }
+  }
+  guardArrow(g: Guard) {
+    const t = g.target!;
+    const sh = (tt: Enemy, j: number) => {
+      const l = up('arrow');
+      const look = l >= 100 ? 'p_arrowIce' : l >= 50 ? 'p_arrowFire' : 'p_arrow';
+      const dmg = this.army.archerDmg;
+      S().stats.arrows++;
+      arrow(this, look, g.x + 16, g.y - 62, tt, {
+        arc: 60 + rnd(0, 50) + j * 20,
+        speed: 1050,
+        scale: l >= 20 ? 0.34 : 0.29,
+        trail: l >= 100 ? 'snow' : l >= 50 ? 'ember' : l >= 20 ? 'streak' : undefined,
+        hit: (x, y, e) => {
+          if (e) this.hurt(e, dmg, { elem: 'physique' });
+          this.fx.play('hit', x, y, { scale: 0.28, angle: rnd(0, 90) });
+          this.sfx('arrowhit', 0.25);
+        },
+      });
+    };
+    this.sfx('bow', 0.22);
+    sh(t, 0);
+    if (Math.random() < this.army.multishot) sh(this.nearest(0, 1) ?? t, 1);
+  }
+
+  // ---------------------------------------------------------------- coups reçus
+  hurtAlly(a: Actor, dmg: number, from?: Enemy) {
+    if (a.dead) return;
+    if (a instanceof Hero) {
+      if (a.guard > 0) {
+        dmg *= 0.35;
+        this.fx.play('hit', a.x + 30, a.cy, { scale: 0.35 });
+      }
+      a.hp -= dmg;
+      a.blink(0.06);
+      if (a.hp <= 0) a.fall();
+    } else {
+      a.hp -= dmg;
+      a.blink(0.06);
+    }
+    if (from && Math.random() < 0.6) this.fx.burst('spark', a.x + 20, a.cy, 3);
+  }
+  hurtCastle(dmg: number, x: number, y: number, big = false) {
+    if (this.phase !== 'fight') return;
+    dmg *= this.army.reduce;
+    if (this.shield > 0) {
+      const q = Math.min(this.shield, dmg);
+      this.shield -= q;
+      dmg -= q;
+      this.castle.dome(this.shield / this.shieldMax, true);
+      if (dmg <= 0) {
+        this.fx.play('hit_ice', x, y, { scale: 0.45 });
+        return;
+      }
+    }
+    this.hp -= dmg;
+    this.fx.number(Math.min(x, WALL_X) - rnd(0, 40), y - 30, dmg, 'hurt');
+    this.fx.burst('stone', Math.min(x, WALL_X), y, big ? 12 : 4);
+    this.fx.burst('dust', Math.min(x, WALL_X), y, big ? 6 : 2);
+    this.castle.shock(big);
+    this.sfx('wallhit', big ? 0.9 : 0.35);
+    bus.emit('castlehit', dmg);
+    if (this.hp < this.army.castleHp * 0.25 && this.lowWarn <= 0) {
+      this.lowWarn = 9;
+      bus.emit('danger');
+    }
+  }
+  boom(e: Enemy) {
+    if (e.dead) return;
+    const x = e.x,
+      y = e.cy;
+    this.fx.play('explosion', x, y, { scale: 0.9 });
+    this.sfx('explosion', 0.9);
+    this.fx.shake(0.005, 200);
+    const near = this.allies.filter((a) => !a.dead && Math.abs(a.x - x) < 130);
+    near.forEach((a) => this.hurtAlly(a, e.dmg));
+    if (x < WALL_X + 160) this.hurtCastle(e.dmg, WALL_X, y, true);
+    e.hp = 0;
+    e.die();
+    if (e.reward) this.killed++;
+  }
+  foeShot(e: Enemy, t?: Actor) {
+    foeShot(this, e, t);
+  }
+  healCastle(k: number) {
+    const v = this.army.castleHp * k * this.army.heal;
+    this.hp = Math.min(this.army.castleHp, this.hp + v);
+    this.fx.number(CASTLE_X, GROUND_Y - 420, v, 'heal');
+    return v;
+  }
+
+  // ---------------------------------------------------------------- compétences
+  cast(h: Hero): boolean {
+    const m = h.st.def.skill.mana;
+    if (this.phase !== 'fight' || !h.ready) return false;
+    if (this.mana < m) {
+      bus.emit('nomana');
+      return false;
+    }
+    if (!h.cast()) return false;
+    this.mana -= m;
+    S().stats.skills++;
+    this.fx.play('circle', h.x, h.melee ? h.y - 4 : h.y + 2, {
+      sx: 0.5,
+      sy: 0.14,
+      tint: h.st.def.color,
+      add: true,
+      life: 0.7,
+      depth: h.melee ? DEPTH.units - 1 : 21.4,
+    });
+    bus.emit('cast', h);
+    return true;
+  }
+  private auto() {
+    const n = this.visible().length;
+    if (!n) return;
+    for (const h of this.heroes) {
+      if (!h.ready || this.mana < h.st.def.skill.mana) continue;
+      const k = h.st.def.skill.kind;
+      const support = k === 'heal' || k === 'regen' || k === 'bulwark' || k === 'drain';
+      if (
+        support ? this.hp < this.army.castleHp * (k === 'drain' ? 0.85 : 0.72) : n >= 3 || this.boss || this.queue.length === 0
+      ) {
+        this.cast(h);
+        return;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- fin de vague
+  private win() {
+    this.phase = 'won';
+    const bonus = Math.round(waveBonusGold(this.wave) * this.army.gold * (isBossWave(this.wave) ? 4 : 1));
+    S().res.gold += bonus;
+    S().stats.gold += bonus;
+    this.goldWon += bonus;
+    S().stats.waves++;
+    for (const h of this.heroes) if (!h.dead) h.play('victory', 1, true);
+    for (const g of this.guards) g.cheer();
+    this.sfx('victory', 0.7);
+    bus.emit('won', this.wave, this.goldWon);
+  }
+  private lose() {
+    this.phase = 'lost';
+    this.hp = 0;
+    S().stats.defeats++;
+    this.castle.collapse(this.fx);
+    this.sfx('defeat', 0.9);
+    this.fx.shake(0.016, 900);
+    bus.emit('lost', this.wave, this.goldWon);
+  }
+}

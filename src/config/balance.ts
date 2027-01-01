@@ -1,0 +1,49 @@
+/** Toutes les courbes d'équilibrage, en fonctions pures (testées dans tests/balance.test.mjs). */
+import type { Cost, Rarity } from '../data/types';
+
+export const RARITY_MULT: Record<Rarity, number> = { commun: 1, rare: 1.6, epique: 2.6, legendaire: 4.4, mythique: 7.5 };
+
+// ------------------------------------------------------------------ ennemis
+export const enemyHp = (base: number, w: number) => base * (1 + 0.095 * (w - 1)) * Math.pow(1.053, w - 1);
+export const enemyDmg = (base: number, w: number) => base * (1 + 0.05 * (w - 1)) * Math.pow(1.034, w - 1);
+export const enemyGold = (base: number, w: number) => base * (1 + 0.06 * (w - 1)) * Math.pow(1.038, w - 1);
+export const waveBudget = (w: number) => 7 + w * 1.1 + Math.pow(w, 1.18) * 0.18;
+export const waveBonusGold = (w: number) => 30 * (1 + 0.1 * (w - 1)) * Math.pow(1.04, w - 1);
+export const isBossWave = (w: number) => w % 10 === 0;
+
+// ------------------------------------------------------------------ château et archers
+export const castleHp = (lvl: number) => 320 * (1 + 0.2 * (lvl - 1)) * Math.pow(1.03, lvl - 1);
+export const TIER_LEVELS = [1, 5, 14, 28, 48, 75];
+export const castleTier = (lvl: number) => {
+  let t = 0;
+  TIER_LEVELS.forEach((l, i) => {
+    if (lvl >= l) t = i;
+  });
+  return t;
+};
+export const TIER_SLOTS = [3, 6, 9, 9, 9, 9];
+export const TIER_ARCHERS = [4, 5, 6, 8, 9, 10];
+export const archerDmg = (lvl: number) => 7 * (1 + 0.2 * (lvl - 1)) * Math.pow(1.028, lvl - 1);
+export const archerRate = (lvl: number) => 0.62 * (1 + 0.035 * lvl);
+
+// ------------------------------------------------------------------ héros
+export const heroDmg = (atk: number, lvl: number, stars: number, rarity: Rarity) =>
+  atk * Math.sqrt(RARITY_MULT[rarity]) * (1 + 0.16 * (lvl - 1)) * Math.pow(1.03, lvl - 1) * (1 + 0.35 * stars);
+export const heroHp = (hp: number, lvl: number, stars: number, rarity: Rarity) =>
+  hp * Math.sqrt(RARITY_MULT[rarity]) * (1 + 0.14 * (lvl - 1)) * Math.pow(1.026, lvl - 1) * (1 + 0.3 * stars);
+export const heroCost = (lvl: number, rarity: Rarity): Cost => ({
+  gold: Math.round(42 * RARITY_MULT[rarity] * (1 + 0.28 * (lvl - 1)) * Math.pow(1.062, lvl - 1)),
+});
+export const heroStarCost = (stars: number, rarity: Rarity): Cost => ({
+  stardust: Math.round((3 + stars * 4) * RARITY_MULT[rarity]),
+  crystals: Math.round((10 + 14 * stars) * RARITY_MULT[rarity]),
+});
+export const skillMult = (lvl: number) => 1 + 0.22 * (lvl - 1);
+export const skillCost = (lvl: number, rarity: Rarity): Cost => ({
+  crystals: Math.round((2 + lvl * 1.6 + Math.pow(lvl, 1.55) * 0.5) * Math.sqrt(RARITY_MULT[rarity])),
+});
+
+export const geo = (a: number, k: number, r: number) => (lvl: number) => Math.round(a * (1 + k * lvl) * Math.pow(r, lvl));
+
+export const OFFLINE_CAP_H = 10;
+export const OFFLINE_EFFICIENCY = 0.5;

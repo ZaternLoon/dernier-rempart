@@ -1,0 +1,161 @@
+import Phaser from 'phaser';
+import { HEROES } from '../data/heroes';
+import { ENVS } from '../data/environments';
+import { COLONIES } from '../data/colonies';
+
+/** Chemins et chargement des ressources. Les personnages sont chargés à la demande (voir `need`). */
+export const A = 'assets/';
+export const FX = [
+  'explosion',
+  'arcane',
+  'shadowburst',
+  'ice',
+  'lightning',
+  'chain',
+  'holy',
+  'heal',
+  'buff',
+  'poison',
+  'slash',
+  'slash_red',
+  'hit',
+  'hit_ice',
+  'hit_magic',
+  'smoke',
+  'flame',
+  'flame_blue',
+  'flame_green',
+  'fireball',
+  'meteor',
+  'orb_arcane',
+  'orb_holy',
+  'orb_soul',
+  'orb_spirit',
+  'orb_spark',
+  'breath',
+  'shock',
+  'cracks',
+  'tornado',
+  'circle',
+  'web',
+  'dome',
+  'flag0',
+  'flag1',
+  'flag2',
+  'flag3',
+  'flag4',
+  'flag5',
+];
+
+const atlas = (s: Phaser.Scene, key: string, path: string) => {
+  if (!s.textures.exists(key)) s.load.atlas(key, `${A}${path}.webp`, `${A}${path}.json`);
+};
+const image = (s: Phaser.Scene, key: string, path: string) => {
+  if (!s.textures.exists(key)) s.load.image(key, `${A}${path}.webp`);
+};
+
+export const loadUnit = (s: Phaser.Scene, id: string) => atlas(s, 'u:' + id, 'units/' + id);
+export function loadEnv(s: Phaser.Scene, env: string) {
+  image(s, 'bg:' + env, `bg/${env}`);
+  image(s, 'ground:' + env, `bg/ground_${env}`);
+  atlas(s, 'props:' + env, `bg/props_${env}`);
+}
+export function loadCastle(s: Phaser.Scene, t: number) {
+  image(s, 'castle' + t, `castle/castle${t}`);
+  image(s, `castle${t}f`, `castle/castle${t}f`);
+  image(s, `castle${t}d`, `castle/castle${t}d`);
+  image(s, `castle${t}df`, `castle/castle${t}df`);
+}
+
+export function loadCore(s: Phaser.Scene) {
+  atlas(s, 'ui', 'ui/ui');
+  atlas(s, 'icons', 'ui/icons');
+  atlas(s, 'skills', 'ui/skills');
+  atlas(s, 'faces', 'ui/faces');
+  atlas(s, 'pt', 'fx/particles');
+  atlas(s, 'clouds', 'bg/clouds');
+  for (const t of ['velvet', 'wood']) image(s, 'tex_' + t, 'ui/tex_' + t);
+  s.load.json('castle', A + 'castle/castle.json');
+  s.load.bitmapFont('num', A + 'ui/num.png', A + 'ui/num.fnt');
+  for (const f of FX) atlas(s, 'fx:' + f, 'fx/' + f);
+}
+
+/**
+ * Rend à la carte graphique ce qui n'est plus affiché : anciens territoires, anciens paliers du château, personnages absents
+ * du prochain combat. À n'appeler qu'au camp, une fois les ennemis retirés ; tout se recharge à la demande.
+ */
+export function release(s: Phaser.Scene, envs: string[], tier: number, units: Set<string>, maxUnits = 16) {
+  const T = s.textures;
+  for (const k of T.getTextureKeys()) {
+    const [kind, id] = k.split(':');
+    const oldEnv = (kind === 'bg' || kind === 'ground' || kind === 'props') && !envs.includes(id);
+    const oldCastle = /^castle\d/.test(k) && !k.startsWith('castle' + tier);
+    if (oldEnv || oldCastle) T.remove(k);
+  }
+  const idle = T.getTextureKeys().filter((k) => k.startsWith('u:') && !units.has(k.slice(2)));
+  for (const k of idle.slice(0, Math.max(0, idle.length + units.size - maxUnits))) {
+    const id = k.slice(2);
+    for (const a of Object.keys(unitMeta(s, id).anims)) s.anims.remove(`${id}:${a}`);
+    T.remove(k);
+  }
+}
+
+/** Charge des ressources pendant le jeu puis appelle `cb` ; sans attente si tout est déjà là. */
+export function need(s: Phaser.Scene, add: () => void, cb: () => void) {
+  add();
+  if (s.load.list.size === 0 && !s.load.isLoading()) {
+    cb();
+    return;
+  }
+  s.load.once(Phaser.Loader.Events.COMPLETE, cb);
+  if (!s.load.isLoading()) s.load.start();
+}
+
+export interface UnitMeta {
+  anchor: { x: number; y: number };
+  ppu: number;
+  bodyHeight: number;
+  anims: Record<string, { frames: number; loop: boolean; fps: number }>;
+}
+export const unitMeta = (s: Phaser.Scene, id: string): UnitMeta => (s.textures.get('u:' + id).customData as any).meta;
+
+/** Crée les animations d'un personnage à partir des métadonnées de son atlas. */
+export function unitAnims(s: Phaser.Scene, id: string) {
+  const m = unitMeta(s, id);
+  for (const [a, d] of Object.entries(m.anims)) {
+    const key = `${id}:${a}`;
+    if (s.anims.exists(key)) continue;
+    s.anims.create({
+      key,
+      frames: Array.from({ length: d.frames }, (_, i) => ({ key: 'u:' + id, frame: `${a}_${i}` })),
+      frameRate: d.fps,
+      repeat: d.loop ? -1 : 0,
+    });
+  }
+  return m;
+}
+export function fxAnims(s: Phaser.Scene) {
+  for (const f of FX) {
+    const m = (s.textures.get('fx:' + f).customData as any).meta;
+    if (s.anims.exists('fx:' + f)) continue;
+    s.anims.create({
+      key: 'fx:' + f,
+      frames: Array.from({ length: m.count }, (_, i) => ({ key: 'fx:' + f, frame: `${f}_${i}` })),
+      frameRate: m.fps,
+      repeat: m.loop ? -1 : 0,
+    });
+  }
+}
+export const loadPortrait = (s: Phaser.Scene, id: string) => image(s, 'p:' + id, 'portraits/' + id);
+export const loadCard = (s: Phaser.Scene, cls: string) => image(s, 'card:' + cls, 'cards/' + cls);
+export const loadAllPortraits = (s: Phaser.Scene) => {
+  HEROES.forEach((h) => {
+    loadPortrait(s, h.id);
+    loadCard(s, h.cls);
+  });
+};
+export const loadMap = (s: Phaser.Scene) => {
+  image(s, 'map', 'bg/map');
+  COLONIES.forEach((c) => image(s, 'b:' + c.image, 'build/' + c.image));
+  ENVS.forEach((e) => image(s, 'th:' + e.id, 'bg/th_' + e.id));
+};

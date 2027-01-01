@@ -1,0 +1,11 @@
+// Encrage : coque extrudée dont seules les faces arrière sont visibles. Le trait est teinté par la couleur locale.
+color toLin(color c) { return c; }
+shader ink(vector Col = 0.5, vector Par = 0, float Mode = 0, float Tint = 0.20, color Ink = color(0.075, 0.045, 0.11), output closure color Out = 0)
+{
+  color base = color(Col[0], Col[1], Col[2]); vector par = Par;
+  color c = mix(Ink, base * Tint + Ink * 0.75, 0.75);
+  c = mix(c, base * 0.45, par[1]);
+  if (backfacing()) Out = transparent();
+  else if (Mode > 2.5 || (Mode > 0.5 && Mode < 1.5)) Out = color(0) * emission();
+  else Out = toLin(c) * emission();
+}

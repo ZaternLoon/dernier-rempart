@@ -1,0 +1,544 @@
+import { CASTLE_X, DEPTH, GROUND_Y, LANE_BOTTOM, LANE_TOP, WALL_X } from '../config/layout';
+import type { Element, SkillKind } from '../data/types';
+import { Hero, Summon } from '../entities/allies';
+import type { Enemy } from '../entities/enemy';
+import { pick, rnd } from '../utils/format';
+import type { Battle } from './battle';
+import { arrow, straight } from './projectiles';
+
+const GY = (LANE_TOP + LANE_BOTTOM) / 2 + 10;
+/** Point d'impact : là où les ennemis sont les plus serrés, sinon devant le château. */
+const spot = (b: Battle, r = 200) => {
+  const e = b.densest(r);
+  return { x: e ? e.x : WALL_X + 420, y: e ? e.cy : GY - 60, e };
+};
+const randomFoe = (b: Battle) => {
+  const v = b.visible();
+  return v.length ? pick(v) : undefined;
+};
+
+/** Averse : n projectiles tombant du ciel pendant d secondes. */
+function rain(
+  b: Battle,
+  h: Hero,
+  n: number,
+  d: number,
+  k: string,
+  elem: Element,
+  r: number,
+  o: {
+    scale?: number;
+    trail?: string;
+    fx?: string;
+    fxScale?: number;
+    slow?: number;
+    isFx?: boolean;
+    spin?: number;
+    sfx?: string;
+    speed?: number;
+    shake?: number;
+    share?: number;
+  } = {},
+) {
+  const dmg = (h.st.skillDmg / n) * (o.share ?? 3.2);
+  for (let i = 0; i < n; i++)
+    b.after((i / n) * d, () => {
+      const t = randomFoe(b);
+      const x = (t ? t.x : rnd(WALL_X + 120, b.W - 120)) + rnd(-70, 70);
+      const y = GY - rnd(-10, 50);
+      arrow(
+        b,
+        k,
+        x - rnd(260, 420),
+        -60,
+        { x, y },
+        {
+          arc: 0,
+          speed: o.speed ?? 1500,
+          scale: o.scale ?? 0.38,
+          trail: o.trail,
+          fx: o.isFx,
+          spin: o.spin,
+          hit: (px, py) => {
+            b.blast(px, py, r, dmg, elem, { st: h.st, fx: o.fx, scale: o.fxScale, slow: o.slow, sfx: o.sfx ?? '' });
+            if (o.shake) b.fx.shake(o.shake, 110);
+          },
+        },
+      );
+    });
+}
+function summon(b: Battle, h: Hero, kind: string, n: number, k: number) {
+  const base = h.st.dmg * k * b.army.summon;
+  for (let i = 0; i < n; i++)
+    b.after(i * 0.16, () => {
+      const x = WALL_X + 50 + i * 54,
+        y = LANE_TOP + 10 + ((i * 41) % 84);
+      b.fx.play(
+        kind === 'skeleton' ? 'shadowburst' : kind === 'golem' ? 'shock' : 'hit_ice',
+        x,
+        y - (kind === 'golem' ? 0 : 50),
+        { scale: kind === 'golem' ? 0.9 : 0.8 },
+      );
+      b.fx.burst(kind === 'golem' ? 'stone' : kind === 'skeleton' ? 'bone' : 'leaf', x, y - 30, 12);
+      b.allies.push(new Summon(b, kind, x, y, base));
+    });
+  b.sfx('summon');
+}
+
+type Cast = (b: Battle, h: Hero, dmg: number) => void;
+const melee = (b: Battle, h: Hero, r: number) => b.visible().filter((e) => Math.abs(e.x - h.x) < r + e.w * 0.4);
+
+const CASTS: Record<SkillKind, Cast> = {
+  whirlwind: (b, h, d) => {
+    const z = b.fx.play('tornado', h.x, h.y + 10, { oy: 0.95, scale: 0.8, life: 2.0, depth: DEPTH.units + 160 });
+    b.sfx('wind');
+    for (let i = 0; i < 8; i++)
+      b.after(i * 0.25, () => {
+        z.x = h.x;
+        melee(b, h, 190).forEach((e) => b.hit(e, d / 6, h.st));
+      });
+  },
+  frenzy: (b, h) => {
+    h.frenzy = 7;
+    b.fx.play('buff', h.x, h.y + 10, { oy: 0.86, tint: 0xff8a7a });
+    b.sfx('roar', 0.6, 1.3);
+  },
+  quake: (b, h, d) => {
+    const x = h.x + 190;
+    b.fx.play('cracks', x, h.y + 6, { scale: 1.3, life: 1.6, depth: DEPTH.units - 1 });
+    b.fx.play('shock', x, h.y + 4, { scale: 1.25, depth: DEPTH.units - 0.5 });
+    b.fx.burst('stone', x, h.y, 26);
+    b.blast(x, h.y - 50, 330, d, 'physique', { st: h.st, stun: 2, knock: 260, sfx: 'quake' });
+    b.fx.shake(0.012, 420);
+  },
+  arrowRain: (b, h) => {
+    rain(b, h, 22, 1.5, 'p_arrow', 'physique', 62, { trail: 'streak', fx: 'hit', fxScale: 0.4, sfx: 'arrowhit' });
+    b.sfx('bow');
+  },
+  iceRain: (b, h) =>
+    rain(b, h, 20, 1.5, 'p_arrowIce', 'glace', 74, { trail: 'snow', fx: 'hit_ice', fxScale: 0.6, slow: 3, sfx: 'ice' }),
+  fireRain: (b, h) =>
+    rain(b, h, 20, 1.6, 'p_arrowFire', 'feu', 84, { trail: 'ember', fx: 'explosion', fxScale: 0.5, sfx: 'fire' }),
+  volley: (b, h, d) => {
+    for (let i = 0; i < 5; i++)
+      b.after(i * 0.12, () => {
+        const t = b.nearest(0, i) ?? b.nearest(0);
+        b.sfx('ballista', 0.5);
+        straight(b, 'p_bolt', h.x + 46, h.y - 54, 1900, {
+          dmg: d / 2.6,
+          pierce: 99,
+          scale: 0.55,
+          st: h.st,
+          aimY: (t ? t.cy : GY - 60) + (i - 2) * 18,
+          trail: 'streak',
+          band: 90,
+        });
+      });
+  },
+  fireball: (b, h, d) => {
+    const p = spot(b);
+    b.sfx('fire');
+    arrow(
+      b,
+      'meteor',
+      p.x - 620,
+      -140,
+      { x: p.x, y: GY - 40 },
+      {
+        arc: 0,
+        speed: 980,
+        scale: 1.15,
+        fx: true,
+        trail: 'ember',
+        hit: (x, y) => {
+          b.fx.play('explosion', x, y - 50, { scale: 1.9 });
+          b.fx.play('shock', x, GY, { scale: 1.1, depth: DEPTH.units - 1 });
+          b.fx.play('cracks', x, GY, { scale: 1, life: 1.4, depth: DEPTH.units - 2 });
+          b.fx.flash(0xff9a3a, 260, 0.35);
+          b.fx.shake(0.013, 420);
+          b.blast(x, y - 40, 280, d, 'feu', { st: h.st, knock: 200 });
+        },
+      },
+    );
+  },
+  freeze: (b, h, d) => {
+    b.fx.flash(0xa8e8ff, 420, 0.45);
+    b.sfx('ice');
+    for (const e of b.visible()) {
+      b.fx.play('ice', e.x, e.y + 12, { oy: 0.86, scale: 0.45 + e.w / 260, depth: e.spr.depth + 1 });
+      e.freeze = Math.max(e.freeze, e.boss ? 0.9 : 3.4);
+      b.hit(e, d / 2.2, h.st);
+    }
+  },
+  chain: (b, h, d) => {
+    let x = h.x + 40,
+      y = h.y - 90;
+    const v = b.visible().sort((p, q) => p.x - q.x);
+    if (!v.length) return;
+    b.sfx('thunder');
+    for (let i = 0; i < Math.min(12, Math.max(4, v.length * 2)); i++) {
+      const t = v[i % v.length];
+      b.after(i * 0.07, () => {
+        if (t.gone) return;
+        zap(b, x, y, t.x, t.cy);
+        x = t.x;
+        y = t.cy;
+        if (!t.dead) b.hit(t, d * Math.pow(0.9, i) * 0.55, h.st);
+        b.fx.burst('elec', x, y, 6);
+      });
+    }
+  },
+  arcaneBlast: (b, h, d) => {
+    const p = spot(b, 260);
+    const c = b.fx.play('circle', p.x, GY - 70, { scale: 0.9, tint: 0xd98aff, add: true, life: 1.0 });
+    b.scene.tweens.add({ targets: c, angle: 240, scale: 0.35, duration: 1000 / b.speed });
+    b.sfx('arcane');
+    for (let i = 0; i < 8; i++)
+      b.after(i * 0.11, () =>
+        b.visible().forEach((e) => {
+          if (!e.boss && Math.abs(e.x - p.x) < 360) e.x += (p.x - e.x) * 0.2;
+        }),
+      );
+    b.after(0.95, () => {
+      b.fx.play('arcane', p.x, GY - 90, { scale: 2 });
+      b.fx.flash(0xc86aff, 240, 0.3);
+      b.fx.shake(0.011, 360);
+      b.blast(p.x, GY - 70, 300, d, 'arcane', { st: h.st, stun: 1 });
+    });
+  },
+  bulwark: (b, h) => {
+    b.shieldMax = b.shield = Math.max(b.shield, b.army.castleHp * 0.34 * b.army.heal * (1 + h.st.skillDmg / (h.st.dmg * 40)));
+    h.guard = 8;
+    b.castle.dome(1);
+    b.fx.play('buff', h.x, h.y + 10, { oy: 0.86, tint: 0x9ad0ff });
+    b.sfx('holy', 0.8);
+  },
+  pierce: (b, h, d) => {
+    b.sfx('sword');
+    b.sfx('wind', 0.7);
+    const p = straight(b, 'slash_red', h.x + 30, h.y - 60, 1500, {
+      dmg: d,
+      scale: 1.25,
+      st: h.st,
+      band: 260,
+      aimY: h.y - 70,
+      isFx: true,
+      fx: 'slash_red',
+      fxScale: 0.7,
+    });
+    (p.spr as any).anims.stop();
+    p.spr.setFrame('slash_red_3').setOrigin(0.5);
+    b.fx.flash(0xff6a5a, 160, 0.25);
+  },
+  taunt: (b, h, d) => {
+    h.guard = 8;
+    h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.4);
+    b.fx.play('shock', h.x + 30, h.y + 4, { scale: 1, depth: DEPTH.units - 1 });
+    b.sfx('hammer');
+    b.sfx('horn', 0.5);
+    b.blast(h.x + 60, h.y - 50, 260, d, 'physique', { st: h.st, stun: 1.8, sfx: '' });
+    b.fx.shake(0.008, 260);
+  },
+  dash: (b, h, d) => {
+    const x0 = h.x,
+      x1 = Math.min(b.W - 160, (b.densest(260)?.x ?? x0 + 300) + 150);
+    b.sfx('sword');
+    b.sfx('wind', 0.6);
+    for (let i = 0; i <= 6; i++)
+      b.after(i * 0.05, () => {
+        const x = x0 + (x1 - x0) * (i / 6);
+        h.x = x;
+        b.fx.play('slash_red', x, h.y - 66, { scale: 0.9, angle: rnd(-40, 40) });
+        b.fx.burst('petal', x, h.y - 50, 5);
+      });
+    b.after(0.3, () => {
+      b.enemies.forEach((e) => {
+        if (!e.dead && e.x > x0 - 40 && e.x < x1 + 60) b.hit(e, d, h.st);
+      });
+    });
+  },
+  execute: (b, h, d) => {
+    const t = b.strongest();
+    if (!t) return;
+    b.fx.burst('shadow', h.x, h.y - 60, 16);
+    h.x = Math.max(WALL_X, t.x - t.w * 0.5 - 20);
+    b.fx.burst('shadow', h.x, h.y - 60, 16);
+    b.sfx('dark');
+    b.after(0.12, () => {
+      b.fx.play('slash_red', t.x, t.cy, { scale: 1.3, angle: 30 });
+      b.fx.play('slash_red', t.x, t.cy, { scale: 1.3, angle: -60 });
+      b.sfx('sword');
+      b.fx.shake(0.008, 180);
+      b.hit(t, t.hp < t.maxHp * 0.25 && !t.boss ? t.hp * 3 : d, h.st);
+    });
+  },
+  poison: (b, h, d) => {
+    const p = spot(b, 260);
+    b.sfx('poison');
+    const spr = b.fx.play('poison', p.x, GY + 14, { oy: 0.84, scale: 1.25, alpha: 0.9 });
+    b.zones.push({
+      x: p.x,
+      w: 480,
+      t: 6,
+      tick: 0.5,
+      acc: 0.4,
+      spr,
+      fn: (e) => {
+        b.hurt(e, d / 8, { elem: 'poison', dot: true });
+        e.pois = 2;
+        e.poisDps = Math.max(e.poisDps, d / 16);
+        e.slow = 0.7;
+        e.slowK = 0.7;
+      },
+    });
+  },
+  shurikens: (b, h, d) => {
+    for (let i = 0; i < 22; i++)
+      b.after(i * 0.05, () => {
+        straight(b, 'p_shuriken', h.x + 30, h.y - 70, 1500, {
+          dmg: d / 7,
+          pierce: 4,
+          scale: 0.26,
+          spin: 30,
+          st: h.st,
+          aimY: GY - rnd(0, 320),
+          band: 60,
+          fx: 'hit_magic',
+          fxScale: 0.35,
+        });
+        if (i % 3 === 0) b.sfx('sword2', 0.25, 1.5);
+      });
+  },
+  summonWolves: (b, h) => summon(b, h, 'wolf', 3, h.st.def.skill.power * 0.34),
+  summonDead: (b, h) => summon(b, h, 'skeleton', 5, h.st.def.skill.power * 0.28),
+  summonGolem: (b, h) => summon(b, h, 'golem', 1, h.st.def.skill.power * 0.34),
+  summonSpirits: (b, h, d) => {
+    b.sfx('summon');
+    for (let i = 0; i < 14; i++)
+      b.after(i * 0.07, () => {
+        const t = randomFoe(b);
+        if (!t) return;
+        arrow(b, 'orb_spirit', h.x + rnd(-10, 40), h.y - 90, t, {
+          arc: rnd(120, 420),
+          speed: 620,
+          scale: 0.55,
+          fx: true,
+          tint: i % 2 ? 0xffc49a : undefined,
+          hit: (x, y, e) => {
+            b.fx.play('hit_ice', x, y, { scale: 0.6 });
+            if (e) b.hit(e, d / 4.5, h.st);
+          },
+        });
+      });
+  },
+  heal: (b, h) => {
+    const k = h.st.def.skill.power * (1 + h.st.skillDmg / (h.st.dmg * 30));
+    b.healCastle(Math.min(0.8, k));
+    b.fx.play('heal', CASTLE_X, GROUND_Y, { oy: 0.86, sx: 2.2, sy: 2.3, depth: 26 });
+    b.fx.play('holy', CASTLE_X, GROUND_Y + 10, { oy: 0.965, sx: 1.7, sy: 1.1, alpha: 0.6, depth: 26 });
+    b.heroes.forEach((q) => {
+      if (q.melee && !q.dead) {
+        q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.5);
+        b.fx.play('heal', q.x, q.y + 8, { oy: 0.86, scale: 0.8 });
+      }
+    });
+    b.sfx('heal');
+  },
+  regen: (b, h) => {
+    b.regenT = 10;
+    b.regenK = (h.st.def.skill.power / 10) * (1 + h.st.skillDmg / (h.st.dmg * 30));
+    b.sfx('heal');
+    for (let i = 0; i < 5; i++)
+      b.after(i * 2, () =>
+        b.fx.play('heal', CASTLE_X + rnd(-90, 90), GROUND_Y - rnd(0, 120), { oy: 0.86, scale: 1.5, depth: 26 }),
+      );
+  },
+  haste: (b, h) => {
+    b.hasteT = 9;
+    b.hasteK = h.st.def.skill.power;
+    b.sfx('lute');
+    b.heroes.forEach((q) => {
+      if (q.dead) return;
+      q.buffRate = 9;
+      q.buffK = h.st.def.skill.power;
+      b.fx.play('buff', q.x, q.y + 8, { oy: 0.86, scale: 0.75, depth: q.melee ? undefined : 24 });
+    });
+    b.fx.burst('arcane', CASTLE_X, 320, 24);
+  },
+  hammer: (b, h, d) => {
+    const p = spot(b);
+    const s = b.scene.add.image(p.x, -260, 'icons', 'p_hammer').setDepth(DEPTH.fx);
+    s.setScale(330 / s.width);
+    b.scene.tweens.add({
+      targets: s,
+      y: GY - 150,
+      duration: 380 / b.speed,
+      ease: 'Cubic.easeIn',
+      onComplete: () => {
+        b.fx.play('holy', p.x, GY + 20, { oy: 0.965, sx: 1.6, sy: 1.1 });
+        b.fx.play('shock', p.x, GY, { scale: 1.2, depth: DEPTH.units - 1 });
+        b.fx.burst('holy', p.x, GY - 40, 30);
+        b.fx.shake(0.013, 380);
+        b.blast(p.x, GY - 60, 270, d, 'sacre', { st: h.st, stun: 1.4 });
+        b.healCastle(0.08);
+        b.scene.tweens.add({ targets: s, alpha: 0, duration: 350, onComplete: () => s.destroy() });
+      },
+    });
+  },
+  judgement: (b, h, d) => {
+    b.fx.flash(0xfff0b8, 420, 0.4);
+    b.visible()
+      .slice(0, 14)
+      .forEach((e, i) =>
+        b.after(0.08 * i, () => {
+          if (e.gone) return;
+          b.fx.play('holy', e.x, e.y + 14, { oy: 0.965, scale: 0.9 + e.w / 500 });
+          b.fx.burst('feather', e.x, e.cy, 4);
+          b.sfx('holy', 0.5);
+          b.hit(e, d / 2, h.st);
+        }),
+      );
+  },
+  drain: (b, h, d) => {
+    b.sfx('dark');
+    let n = 0;
+    for (const e of b.visible()) {
+      b.hit(e, d / 2.4, h.st);
+      if (n++ < 16) {
+        const p = arrow(
+          b,
+          'orb_soul',
+          e.x,
+          e.cy,
+          { x: CASTLE_X, y: GROUND_Y - 300 },
+          {
+            arc: rnd(60, 220),
+            speed: 620,
+            scale: 0.5,
+            fx: true,
+            hit: () => {
+              b.hp = Math.min(b.army.castleHp, b.hp + b.army.castleHp * 0.022 * b.army.heal);
+              b.fx.burst('shadow', CASTLE_X, GROUND_Y - 300, 4);
+            },
+          },
+        );
+        p.spin = 0;
+      }
+    }
+  },
+  kingStrike: (b, h, d) => {
+    b.sfx('hammer');
+    b.sfx('horn', 0.6);
+    b.fx.flash(0xffe08a, 260, 0.35);
+    for (let i = 0; i < 7; i++)
+      b.after(i * 0.08, () => {
+        const x = h.x + 90 + i * 130;
+        b.fx.play('holy', x, GY + 16, { oy: 0.965, sx: 0.9, sy: 0.7, tint: i % 2 ? 0xffb0ff : undefined });
+        b.fx.play('cracks', x, GY, { scale: 0.6, life: 1, depth: DEPTH.units - 2 });
+        b.fx.burst('stone', x, GY, 7);
+        b.fx.shake(0.006, 120);
+        b.enemies.forEach((e) => {
+          if (!e.dead && Math.abs(e.x - x) < 100 + e.w * 0.3) b.hit(e, d / 1.7, h.st);
+        });
+      });
+    b.hasteT = 6;
+    b.hasteK = 0.4;
+    b.heroes.forEach((q) => {
+      q.buffRate = 6;
+      q.buffK = 0.4;
+    });
+  },
+  dragonBreath: (b, h, d) => {
+    const s = b.fx.play('breath', h.x + 40, h.y - 76, { ox: 0.02, scale: 1.25, life: 1.5 });
+    b.sfx('fire');
+    b.sfx('roar', 0.8);
+    for (let i = 0; i < 9; i++)
+      b.after(i * 0.17, () => {
+        s.setPosition(h.x + 40, h.y - 76);
+        b.fx.shake(0.003, 120);
+        b.enemies.forEach((e) => {
+          if (!e.dead && e.x > h.x - 20 && e.x < h.x + 1130) {
+            b.hurt(e, d / 5, { elem: 'feu', crit: h.st.crit, critDmg: h.st.critDmg, boss: h.st.boss, big: true });
+            e.burn = 4;
+            e.burnDps = Math.max(e.burnDps, d / 20);
+          }
+        });
+      });
+  },
+  starfall: (b, h) => {
+    b.fx.flash(0x6a7aff, 500, 0.3);
+    rain(b, h, 26, 2.2, 'p_star', 'arcane', 110, {
+      scale: 0.5,
+      trail: 'holy',
+      spin: 9,
+      fx: 'arcane',
+      fxScale: 0.62,
+      sfx: 'star',
+      speed: 1250,
+      shake: 0.003,
+    });
+  },
+  thunder: (b, h, d) => {
+    b.fx.flash(0xbfd8ff, 340, 0.55);
+    b.sfx('thunder');
+    for (let w = 0; w < 3; w++)
+      b.visible()
+        .slice(0, 14)
+        .forEach((e, i) =>
+          b.after(w * 0.42 + i * 0.045, () => {
+            if (e.gone) return;
+            b.fx.play('lightning', e.x, e.y + 20, { oy: 0.945, sx: 1.1, sy: 1.18 });
+            b.fx.burst('elec', e.x, e.cy, 7);
+            if (i % 3 === 0) b.sfx('thunder', 0.5);
+            b.fx.shake(0.005, 90);
+            b.hit(e, d / 4.2, h.st);
+          }),
+        );
+  },
+  spear: (b, h, d) => {
+    b.sfx('thunder');
+    b.sfx('wind');
+    straight(b, 'p_spear', h.x + 40, h.y - 90, 1700, {
+      dmg: d,
+      scale: 1.5,
+      st: h.st,
+      band: 220,
+      aimY: GY - 90,
+      trail: 'elec',
+      fx: 'hit_ice',
+      fxScale: 0.9,
+    });
+    b.fx.flash(0xa8d8ff, 200, 0.35);
+    b.fx.shake(0.007, 200);
+  },
+};
+/** Arc électrique tendu entre deux points, brisé en tronçons pour ne jamais étirer le dessin. */
+export function zap(b: Battle, x0: number, y0: number, x1: number, y1: number) {
+  const L = Math.hypot(x1 - x0, y1 - y0);
+  const n = Math.max(1, Math.round(L / 290));
+  const nx = -(y1 - y0) / (L || 1);
+  const ny = (x1 - x0) / (L || 1);
+  let px = x0;
+  let py = y0;
+  for (let i = 1; i <= n; i++) {
+    const k = i < n ? (Math.random() - 0.5) * 84 : 0;
+    const qx = x0 + ((x1 - x0) * i) / n + nx * k;
+    const qy = y0 + ((y1 - y0) * i) / n + ny * k;
+    const l = Math.hypot(qx - px, qy - py);
+    b.fx.play('chain', px, py, {
+      ox: 0,
+      sx: (l + 10) / 320,
+      sy: 0.95,
+      angle: Math.atan2(qy - py, qx - px) * 57.2958,
+      life: 0.2,
+      rate: 1.3,
+    });
+    px = qx;
+    py = qy;
+  }
+}
+export function castSkill(b: Battle, h: Hero) {
+  CASTS[h.st.def.skill.kind](b, h, h.st.skillDmg);
+}
+export const allSkills = Object.keys(CASTS) as SkillKind[];
+export type { Enemy };

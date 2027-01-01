@@ -1,0 +1,61 @@
+// Contrôles sans navigateur : présence de chaque fichier référencé par les données, cohérence des atlas, règles du jeu.
+import { build } from 'esbuild';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { pathToFileURL } from 'url';
+const A = 'public/assets/', bad = [], ok = [];
+const check = (c, m) => (c ? ok : bad).push(m);
+const out = path.join(os.tmpdir(), `dr-test-${process.pid}.mjs`);
+await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh} from './src/systems/save';export * as eco from './src/systems/economy';export {num} from './src/utils/format';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
+globalThis.localStorage = (() => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; })();
+const D = await import(pathToFileURL(out).href);
+const has = (f) => check(fs.existsSync(A + f) && fs.statSync(A + f).size > 200, 'fichier ' + f);
+const json = (f) => { try { return JSON.parse(fs.readFileSync(A + f, 'utf8')); } catch { bad.push('json illisible ' + f); return { frames: {}, meta: {} }; } };
+const src = (f) => fs.readFileSync(f, 'utf8');
+
+// créatures volantes : leur flottement au repos est voulu, la tolérance au sol est plus large
+const flying = new Set([...src('src/data/enemies.ts').matchAll(/id: '(\w+)'(?:(?!id: ').)*?traits: \[([^\]]*)\]/gs)].filter((m) => m[2].includes("'fly'")).map((m) => m[1]));
+
+// personnages : image, métadonnées, animations complètes, pieds alignés sur l'ancrage
+const unit = (id, need) => {
+  has(`units/${id}.webp`); has(`units/${id}.json`);
+  const j = json(`units/${id}.json`), m = j.meta;
+  for (const a of need) { const d = m.anims?.[a]; check(d, `${id} : animation ${a}`); for (let i = 0; i < (d?.frames ?? 0); i++) { const f = j.frames[`${a}_${i}`]; check(f, `${id} : image ${a}_${i}`); if (f) check(f.frame.x + f.frame.w <= m.size.w && f.frame.y + f.frame.h <= m.size.h, `${id} : ${a}_${i} dans la planche`); } }
+  const s = Object.values(j.frames)[0]?.sourceSize; check(s && Object.values(j.frames).every((f) => f.sourceSize.w === s.w && f.sourceSize.h === s.h), `${id} : cadre identique pour toutes les images`);
+  const foot = [...Array(m.anims?.idle?.frames ?? 0).keys()].map((i) => j.frames[`idle_${i}`]).filter(Boolean).map((f) => f.spriteSourceSize.y + f.frame.h); check(Math.max(...foot) - Math.min(...foot) <= (flying.has(id) ? 40 : 12), `${id} : sol stable en attente`);
+};
+const ALL = ['idle', 'attack', 'special', 'hit', 'death', 'victory'];
+for (const h of D.HEROES) { unit(h.id, h.role === 'melee' ? [...ALL, 'walk'] : ALL); has(`portraits/${h.id}.webp`); has(`cards/${h.cls}.webp`); }
+for (const e of [...D.ENEMIES, ...D.BOSSES]) unit(e.id, ['idle', 'walk', 'attack', 'hit', 'death']);
+for (const b of D.BOSSES) unit(b.id, ['special']);
+for (const g of ['guard1', 'guard2', 'guard3']) unit(g, ['idle', 'attack']);
+
+// atlas d'interface : chaque icône citée par les données existe
+const icons = json('ui/icons.json').frames, faces = json('ui/faces.json').frames, skills = json('ui/skills.json').frames, ui = json('ui/ui.json').frames;
+for (const t of [D.UPGRADES, D.TALENTS, D.EQUIPMENT, D.ACHIEVEMENTS]) for (const q of t) check(icons[q.icon], `icône ${q.icon}`);
+for (const c of Object.values(D.CLASS_INFO)) check(icons[c.icon], `icône ${c.icon}`);
+for (const h of D.HEROES) { check(faces[h.id], `visage ${h.id}`); check(skills[h.id], `icône de compétence ${h.id}`); }
+for (const e of [...D.ENEMIES, ...D.BOSSES]) check(faces[e.id], `visage ${e.id}`);
+const code = ['src/scenes', 'src/ui', 'src/effects', 'src/entities', 'src/combat'].flatMap((d) => fs.readdirSync(d, { recursive: true }).filter((f) => f.endsWith('.ts')).map((f) => src(path.join(d, f)))).join('\n');
+for (const m of code.matchAll(/slice\([^'\n]*?'(\w+)'\)/g)) check(ui[m[1]], `élément d’interface ${m[1]}`);
+for (const e of D.ENVS) for (const f of [`bg/${e.id}.webp`, `bg/ground_${e.id}.webp`, `bg/props_${e.id}.webp`, `bg/props_${e.id}.json`, `bg/th_${e.id}.webp`]) has(f);
+for (let t = 0; t < 6; t++) for (const s of ['', 'f', 'd', 'df']) has(`castle/castle${t}${s}.webp`);
+for (const c of D.COLONIES) has(`build/${c.image}.webp`);
+for (const f of ['bg/map.webp', 'bg/title.webp', 'ui/logo.webp', 'ui/num.png', 'ui/num.fnt']) has(f);
+const list = (n, f) => [...src(f).match(new RegExp(`export const ${n} = \\[([^\\]]*)`))[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+for (const k of list('SFX', 'src/audio/audio.ts')) has(`audio/sfx/${k}.mp3`);
+for (const k of list('MUSIC', 'src/audio/audio.ts')) has(`audio/music/${k}.mp3`);
+for (const k of list('FX', 'src/core/assets.ts')) { has(`fx/${k}.webp`); has(`fx/${k}.json`); }
+
+// règles du jeu
+check(D.HEROES.length >= 30, '30 héros au moins'); check(new Set(D.HEROES.map((h) => h.cls)).size === 10, '10 catégories de héros'); check(new Set(D.HEROES.map((h) => h.skill.kind)).size >= 30, 'compétences distinctes');
+for (let w = 1; w <= 300; w++) { const q = D.buildWave(w); if (!q.length || !q.every((s) => Number.isFinite(s.at) && s.def)) bad.push('vague ' + w); if ((w % 10 === 0) !== q.some((s) => s.def.skills)) bad.push('boss de la vague ' + w); }
+for (const f of [D.enemyHp, D.enemyDmg, D.enemyGold]) { let p = 0; for (let w = 1; w <= 500; w++) { const v = f(10, w); if (!(v > p)) bad.push('progression ' + f.name + ' ' + w); p = v; } }
+for (const u of D.UPGRADES) { let p = 0; for (let l = 0; l < Math.min(u.max, 60); l++) { const c = u.cost(l).gold; if (!(c > p)) bad.push(`coût ${u.id} ${l}`); p = c; } }
+D.save.data = D.fresh(); D.save.data.res.gold = 1e6; D.save.data.best = 60; const before = D.save.data.res.gold; check(D.eco.buyUpgrade('castle') && D.save.data.upgrades.castle === 2 && D.save.data.res.gold < before, 'achat débité'); D.save.data.res.gold = 0; check(!D.eco.buyUpgrade('castle'), 'achat refusé sans or');
+D.save.data.res = { gold: 5, gems: 999, crystals: 1, stardust: 2 }; const loot = D.eco.openChest(2); check(loot?.length === 4 && loot.every((i) => ['epique', 'legendaire', 'mythique'].includes(i.rarity)), 'coffre astral : 4 objets épiques ou mieux');
+D.save.write(); const code64 = D.save.export(); D.save.data = D.fresh(); D.save.import(code64); check(D.save.data.res.stardust === 2 && D.save.data.items.length === 4, 'sauvegarde exportée puis importée'); let threw = false; try { D.save.import('abc'); } catch { threw = true; } check(threw && D.save.data.items.length === 4, 'code invalide refusé sans perte');
+check(D.num(1234) === '1,23K' && D.num(950) === '950', 'format des nombres');
+fs.rmSync(out, { force: true });
+const miss = [...new Set(bad)]; console.log(`${ok.length} contrôles réussis, ${miss.length} en échec`); if (miss.length) console.log(miss.slice(0, +(process.env.LIGNES ?? 30)).join('\n') + (miss.length > 30 ? `\n… et ${miss.length - 30} autres` : '')); process.exit(miss.length ? 1 : 0);
