@@ -2,15 +2,18 @@ import Phaser from 'phaser';
 import { SAFE } from '../config/layout';
 import { isBossWave } from '../config/balance';
 import { loadAllPortraits, loadMap, loadPortrait, loadCard, need } from '../core/assets';
+import { audio } from '../audio/audio';
 import { bus } from '../core/events';
 import { HERO } from '../data/heroes';
+import { TIER_NAMES } from '../data/upgrades';
 import type { BossDef, Cost, Resource } from '../data/types';
 import type { Enemy } from '../entities/enemy';
-import { RES, offline, place } from '../systems/economy';
+import { OfflineGain, RES, gain, offline, place } from '../systems/economy';
 import { ItemState, S, save } from '../systems/save';
 import { loseWave, winWave } from '../systems/progress';
 import { slotCount } from '../systems/stats';
 import { num } from '../utils/format';
+import { loop } from '../utils/tween';
 import { Box, Button, icon, slice, txt, veil, title } from '../ui/components/kit';
 import { BattleHud } from '../ui/hud/battle';
 import { CampHud } from '../ui/hud/camp';
@@ -24,18 +27,9 @@ import { SettingsMenu } from '../ui/menus/settings';
 import { ShopMenu } from '../ui/menus/shop';
 import { SkillsMenu } from '../ui/menus/skills';
 import { UpgradesMenu } from '../ui/menus/upgrades';
-import { OfflinePopup, RecruitPopup, ResultPopup, RevealPopup, SlotPicker, announce } from '../ui/popups';
+import { ConfirmPopup, OfflinePopup, Question, RecruitPopup, ResultPopup, RevealPopup, SlotPicker, announce } from '../ui/popups';
 import { Tutorial } from '../ui/tutorial';
 import type { Game } from './game';
-
-const TIERS = [
-  'Fortin de bois',
-  'Donjon de pierre',
-  'Château fort',
-  'Citadelle royale',
-  'Forteresse des arcanes',
-  'Bastion céleste',
-];
 
 /** Interface : aiguille les évènements du jeu vers l'ATH, les menus et les fenêtres. */
 export class Ui extends Phaser.Scene {
@@ -54,6 +48,13 @@ export class Ui extends Phaser.Scene {
   private replacing?: string;
   private danger!: Phaser.GameObjects.Image[];
   private acc = 0;
+  /** menu demandé en dernier : rouvert si l'écran change de forme */
+  private asked?: [string, any];
+  /** numéro de la dernière ouverture : un chargement dépassé n'affiche plus son menu */
+  private turn = 0;
+  private back?: OfflineGain;
+  private dirty = false;
+  private wait?: Phaser.GameObjects.GameObject[];
   constructor() {
     super('Ui');
   }
@@ -65,7 +66,8 @@ export class Ui extends Phaser.Scene {
     this.menu = this.popup = undefined;
     this.result = undefined;
     this.toasts = [];
-    this.paused = undefined;
+    this.paused = this.wait = undefined;
+    this.dirty = false;
     this.danger = [0, 1].map((i) =>
       this.add
         .image(i ? W : 0, 540, 'pt', 'glow')
@@ -96,6 +98,12 @@ export class Ui extends Phaser.Scene {
     on('replace', (id: string) => {
       this.replacing = id;
     });
+    on('launching', () => this.hold());
+    on('stranded', () => {
+      this.release();
+      this.toast('Chargement impossible : vérifiez votre connexion', 'hourglass');
+      this.mode(false);
+    });
     on('wave', (w: number) => this.begin(w));
     on('boss', (e: Enemy) => {
       const d = e.def as BossDef;
@@ -103,8 +111,11 @@ export class Ui extends Phaser.Scene {
       this.hud.boss(e);
     });
     on('bosscast', (n: string) => this.caption(n));
-    on('won', (w: number, gold: number) => this.time.delayedCall(950 / S().speed, () => this.finish(w, gold, true)));
-    on('lost', (w: number, gold: number) => this.time.delayedCall(1700, () => this.finish(w, gold, false)));
+    on('won', (w: number, gold: number) => this.settle(w, gold, true, 950 / S().speed));
+    on('lost', (w: number, gold: number) => this.settle(w, gold, false, 1700));
+    on('hidden', () => !S().auto && this.pause());
+    on('away', () => this.greet());
+    on('confirm', (q: Question) => this.pop(new ConfirmPopup(this, q)));
     on('danger', () => {
       this.toast('Le rempart va céder !', 'heart');
       this.tweens.add({ targets: this.danger, alpha: 0.5, duration: 260, yoyo: true, repeat: 3 });
@@ -124,12 +135,12 @@ export class Ui extends Phaser.Scene {
     on('res', () => this.camp.box.visible && this.camp.badges());
     for (const e of ['upgrade', 'slots', 'hero', 'items', 'ach', 'talent', 'colony'])
       on(e, () => {
-        if (this.camp.box.visible) this.time.delayedCall(1, () => this.camp.box.visible && this.camp.refresh());
+        this.dirty = true;
       });
     on('evolved', (t: number) => {
       announce(
         this,
-        TIERS[t],
+        TIER_NAMES[t],
         t <= 2 ? 'De nouveaux postes de garde sont disponibles' : 'Vos murs n’ont jamais été aussi hauts',
         'gold',
       );
@@ -146,6 +157,7 @@ export class Ui extends Phaser.Scene {
           loadCard(this, HERO[id].cls);
         },
         () => this.pop(new RecruitPopup(this, id)),
+        () => this.pop(new RecruitPopup(this, id)),
       );
     });
     on('reveal', (l: ItemState[]) => this.pop(new RevealPopup(this, l)));
@@ -161,16 +173,54 @@ export class Ui extends Phaser.Scene {
       if (b.boss) this.hud.boss(b.boss);
     }
     this.g.goldTarget = this.res.gold;
-    const o = offline();
-    if (o) this.time.delayedCall(500, () => this.pop(new OfflinePopup(this, o)));
-    else this.time.delayedCall(600, () => this.hints());
+    this.resume0();
+  }
+  /** Retrouve l'état en cours : à l'ouverture comme après un changement de forme de l'écran. */
+  private resume0() {
+    if (this.g.scene.isPaused()) this.pausePanel();
+    if (this.g.outcome) this.report();
+    else if (this.g.busy) this.hold();
+    else if (this.asked) this.open(...this.asked);
+    this.greet();
+    if (!this.popup) this.time.delayedCall(600, () => this.hints());
   }
   private relayout() {
-    if (this.scene.isActive() || this.scene.isPaused()) {
-      const ph = this.g.battle.phase;
-      if (ph === 'won' || ph === 'lost') this.g.camp(false);
-      this.scene.restart();
+    if (this.scene.isActive() || this.scene.isPaused()) this.scene.restart();
+  }
+  /** Gains d'absence : crédités et enregistrés tout de suite, puis annoncés ; les compteurs montent à la fermeture. */
+  private greet() {
+    if (this.g.battle.phase !== 'camp' || this.g.busy) return;
+    const o = this.back ?? offline();
+    if (!o) return;
+    if (!this.back) {
+      gain(o.cost);
+      save.write();
     }
+    this.back = o;
+    this.res.held = o.cost;
+    this.pop(new OfflinePopup(this, o), () => {
+      this.back = undefined;
+      this.res.held = {};
+    });
+  }
+  /** Chargement d'une bataille : plus rien n'est cliquable, et un sablier apparaît si l'attente se prolonge. */
+  private hold() {
+    this.release();
+    this.closeAll();
+    const v = veil(this, 0.001).setDepth(140);
+    this.wait = [v];
+    this.time.delayedCall(250, () => {
+      if (this.wait?.[0] === v && v.active) this.wait.push(this.glass(141));
+    });
+  }
+  private release() {
+    this.wait?.forEach((o) => o.destroy());
+    this.wait = undefined;
+  }
+  private glass(depth: number) {
+    const i = icon(this, this.scale.width / 2, 540, 'hourglass', 120).setDepth(depth);
+    loop(this, i, { angle: 180, duration: 700, repeatDelay: 250, ease: 'Cubic.easeInOut' });
+    return i;
   }
 
   // ---------------------------------------------------------------- modes
@@ -183,6 +233,7 @@ export class Ui extends Phaser.Scene {
     this.g.goldTarget = this.res.gold;
   }
   private begin(w: number) {
+    this.release();
     this.closeAll();
     this.mode(true);
     this.hud.begin(w);
@@ -201,35 +252,37 @@ export class Ui extends Phaser.Scene {
           ),
       );
   }
-  private finish(w: number, gold: number, win: boolean) {
-    const b = this.g.battle;
-    if (b.phase !== 'won' && b.phase !== 'lost') return;
+  /** Fin de bataille : récompenses et progression sont acquises à l'instant, le bilan s'affiche ensuite. */
+  private settle(w: number, gold: number, win: boolean, delay: number) {
     this.tuto.done(1);
-    b.enemies.forEach((e) => {
-      if (!S().seen.includes(e.id)) S().seen.push(e.id);
-    });
-    let r = null,
-      g = gold;
-    if (win) r = winWave(w, gold);
-    else g += loseWave(w);
+    this.meet();
+    this.g.outcome = { wave: w, reward: win ? winWave(w, gold) : null, gold: win ? gold : gold + loseWave(w) };
     save.write();
-    this.result?.close(false);
+    this.time.delayedCall(delay, () => this.report());
+  }
+  private report() {
+    const o = this.g.outcome;
+    if (!o || this.result) return;
     this.result = new ResultPopup(
       this,
-      r,
-      w,
-      g,
+      o.reward,
+      o.wave,
+      o.gold,
       (next) => {
         this.result = undefined;
         this.g.camp(next);
-        if (next) this.g.launch();
-        else {
-          this.mode(false);
-          this.hints();
-        }
+        if (next && this.g.launch()) return;
+        this.mode(false);
+        this.greet();
+        this.hints();
       },
-      S().auto,
+      () => S().auto,
     );
+  }
+  /** Inscrit au bestiaire les ennemis présents. */
+  private meet() {
+    const s = S().seen;
+    for (const e of this.g.battle.enemies) if (!s.includes(e.id)) s.push(e.id);
   }
   private hints() {
     if (this.menu || this.popup || this.g.battle.phase !== 'camp') return;
@@ -278,53 +331,64 @@ export class Ui extends Phaser.Scene {
 
   // ---------------------------------------------------------------- menus
   private closeAll() {
+    this.turn++;
+    this.asked = this.replacing = undefined;
     this.menu?.destroy();
     this.menu = undefined;
     this.popup?.destroy();
     this.popup = undefined;
     this.tuto.hide();
   }
-  private pop(m: Menu) {
+  private pop(m: Menu, closed?: () => void) {
     this.popup?.destroy();
     this.popup = m;
-    m.win.setDepth(151);
-    (m as any).shade.setDepth(150);
+    this.tuto.hide();
+    m.above(150);
     m.onClose = () => {
       if (this.popup === m) this.popup = undefined;
+      closed?.();
       this.hints();
     };
   }
   open(id: string, o?: any) {
-    if (this.g.battle.phase !== 'camp') return;
+    if (this.g.battle.phase !== 'camp' || this.g.busy) return;
     this.menu?.destroy();
     this.menu = undefined;
+    this.replacing = undefined;
     this.tuto.hide();
+    this.asked = [id, o];
+    const turn = ++this.turn;
     const show = (m: Menu) => {
       this.menu = m;
       m.onClose = () => {
-        if (this.menu === m) this.menu = undefined;
+        if (this.menu === m) this.menu = this.asked = undefined;
         this.camp.refresh();
         this.hints();
       };
     };
-    const wait = (add: () => void, mk: () => Menu) => {
+    const wait = (add: () => void, mk: () => Menu, partial: boolean) => {
       let sp: Phaser.GameObjects.GameObject[] | undefined;
       const t = this.time.delayedCall(120, () => {
-        const i = icon(this, this.scale.width / 2, 540, 'hourglass', 120).setDepth(99);
-        this.tweens.add({ targets: i, angle: 180, duration: 700, repeat: -1, repeatDelay: 250, ease: 'Cubic.easeInOut' });
-        sp = [veil(this, 0.4).setDepth(98), i];
+        sp = [veil(this, 0.4).setDepth(98), this.glass(99)];
       });
-      need(this, add, () => {
+      const end = (f: () => void) => () => {
         t.remove();
         sp?.forEach((q) => q.destroy());
-        show(mk());
+        if (turn === this.turn) f();
+      };
+      const ok = end(() => show(mk()));
+      const ko = end(() => {
+        this.asked = undefined;
+        this.toast('Chargement impossible : vérifiez votre connexion', 'hourglass');
       });
+      need(this, add, ok, partial ? ok : ko);
     };
     switch (id) {
       case 'heros':
         wait(
           () => loadAllPortraits(this),
           () => new HeroesMenu(this, o),
+          true, // un portrait manquant laisse la carte vide, sans gêner le reste
         );
         break;
       case 'competences':
@@ -340,6 +404,7 @@ export class Ui extends Phaser.Scene {
         wait(
           () => loadMap(this),
           () => new ColoniesMenu(this),
+          false,
         );
         break;
       case 'ressources':
@@ -354,6 +419,8 @@ export class Ui extends Phaser.Scene {
       case 'parametres':
         show(
           new SettingsMenu(this, () => {
+            this.closeAll();
+            this.back = this.g.outcome = undefined;
             this.scene.stop();
             this.scene.stop('Game');
             this.scene.start('Title');
@@ -363,7 +430,7 @@ export class Ui extends Phaser.Scene {
     }
   }
   private slot(i: number) {
-    if (this.g.battle.phase !== 'camp' || this.menu || this.popup) return;
+    if (this.g.battle.phase !== 'camp' || this.g.busy || this.menu || this.popup) return;
     if (this.replacing) {
       const id = this.replacing;
       this.replacing = undefined;
@@ -377,10 +444,14 @@ export class Ui extends Phaser.Scene {
   // ---------------------------------------------------------------- pause, messages
   private pause() {
     if (this.paused || this.g.battle.phase !== 'fight') return;
+    this.g.scene.pause();
+    save.write();
+    this.pausePanel();
+  }
+  private pausePanel() {
     const W = this.scale.width,
       c = this.add.container(W / 2, 540).setDepth(161),
       v = veil(this, 0.6).setDepth(160);
-    this.g.scene.pause();
     c.add([
       slice(this, 0, 0, 620, 430, 'plate'),
       slice(this, 0, -190, 600, 110, 'ribbon_blue'),
@@ -407,24 +478,27 @@ export class Ui extends Phaser.Scene {
         },
       }),
     );
-    const st = S().settings;
-    const mk = (x: number, k: 'music' | 'sfx', a: string, z: string, d: number) => {
+    const mk = (x: number, k: 'music' | 'sfx', a: string, z: string) => {
       const q = new Button(this, x, 150, 84, 84, {
         round: true,
-        color: st[k] > 0 ? 'blue' : 'grey',
-        icon: st[k] > 0 ? a : z,
+        color: 'blue',
+        icon: a,
         iconSize: 42,
         cb: () => {
-          st[k] = st[k] > 0 ? 0 : d;
-          q.setColor(st[k] > 0 ? 'blue' : 'grey');
-          q.ic?.setTexture('icons', st[k] > 0 ? a : z);
-          bus.emit('settings');
+          audio.toggle(k);
+          show();
         },
       });
+      const show = () => {
+        const on = S().settings[k] > 0;
+        q.setColor(on ? 'blue' : 'grey');
+        q.ic?.setTexture('icons', on ? a : z).setAlpha(on ? 1 : 0.45);
+      };
+      show();
       c.add(q);
     };
-    mk(-60, 'music', 'g_music', 'g_music', 0.6);
-    mk(60, 'sfx', 'g_sound', 'g_mute', 0.8);
+    mk(-60, 'music', 'g_music', 'g_music');
+    mk(60, 'sfx', 'g_sound', 'g_mute');
     this.paused = [v, c];
   }
   private resume() {
@@ -472,7 +546,10 @@ export class Ui extends Phaser.Scene {
       if (e.repeat) return;
       if (c === 'escape') {
         if (top) top.close();
-        else if (this.paused) this.resume();
+        else if (this.replacing) {
+          this.replacing = undefined;
+          this.toast('Remplacement annulé');
+        } else if (this.paused) this.resume();
         else this.pause();
         return;
       }
@@ -506,14 +583,18 @@ export class Ui extends Phaser.Scene {
     this.events.once('shutdown', () => k.removeAllListeners());
   }
   update(_t: number, ms: number) {
+    // un menu ouvert couvre le camp : il sera rafraîchi à la fermeture
+    if (this.dirty && this.camp.box.visible && !this.menu) {
+      this.dirty = false;
+      this.camp.refresh();
+    }
     this.hud.update();
     this.res.refresh(1 - Math.pow(0.002, ms / 1000));
     this.acc += ms;
     if (this.acc > 1500) {
       this.acc = 0;
       if (this.camp.box.visible && !this.menu) this.camp.badges();
-      const s = S().seen;
-      for (const e of this.g.battle.enemies) if (!s.includes(e.id)) s.push(e.id);
+      this.meet();
     }
   }
 }

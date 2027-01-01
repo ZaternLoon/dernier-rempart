@@ -22,6 +22,8 @@ export class HeroesMenu extends Menu {
   private chips!: Box;
   private sel: string;
   private readonly dw = 500;
+  private owned = new Set<string>();
+  private at: Record<string, { x: number; y: number; w: number; c?: Box }> = {};
 
   constructor(s: Phaser.Scene, sel?: string) {
     super(s, 'Héros', 'helmet');
@@ -35,16 +37,12 @@ export class HeroesMenu extends Menu {
     this.drawChips();
     this.drawGrid();
     this.drawDetail();
-    this.on('hero', () => {
-      this.drawGrid();
-      this.drawDetail();
-    });
-    this.on('slots', () => {
-      this.drawGrid();
-      this.drawDetail();
-    });
-    this.on('items', () => this.drawDetail());
-    this.on('res', () => this.drawDetail());
+    // un niveau gagné ne redessine qu'une carte ; une recrue ou un changement de place, toute la grille
+    this.on('hero', (id: string) =>
+      this.owned.has(id) ? this.soon('card:' + id, () => this.card(id)) : this.soon('grid', () => this.drawGrid()),
+    );
+    this.on('slots', () => this.soon('grid', () => this.drawGrid()));
+    for (const e of ['hero', 'slots', 'items', 'res']) this.on(e, () => this.soon('detail', () => this.drawDetail()));
   }
 
   private drawChips() {
@@ -72,6 +70,8 @@ export class HeroesMenu extends Menu {
   private drawGrid() {
     const g = this.grid;
     g.clear();
+    this.owned = new Set(Object.keys(S().heroes));
+    this.at = {};
     const order = (id: string) => (S().heroes[id] ? 0 : heroAvailable(HERO[id]) ? 1000 : 2000) + HERO[id].unlockWave;
     const list = HEROES.filter((h) => !this.filter || h.cls === this.filter).sort((a, b) => order(a.id) - order(b.id));
     const cols = Math.max(3, Math.floor(g.w / 204));
@@ -81,24 +81,35 @@ export class HeroesMenu extends Menu {
     list.forEach((d, i) => {
       const x = (w + gap) * (i % cols) + w / 2 + gap / 2,
         y = Math.floor(i / cols) * (h + 14) + h / 2 + 8;
-      g.content.add(
-        heroCard(
-          this.s,
-          x,
-          y,
-          w,
-          d.id,
-          () => {
-            this.sel = d.id;
-            bus.emit('sfx', 'click', 0.6);
-            this.drawGrid();
-            this.drawDetail();
-          },
-          d.id === this.sel,
-        ),
-      );
+      this.at[d.id] = { x, y, w };
+      this.card(d.id);
     });
     g.setHeight(Math.ceil(list.length / cols) * (h + 14) + 16);
+  }
+  /** (Re)dessine une carte de la grille, à sa place. */
+  private card(id: string) {
+    const a = this.at[id],
+      g = this.grid;
+    if (!a) return;
+    a.c?.destroy();
+    a.c = heroCard(
+      this.s,
+      a.x,
+      a.y,
+      a.w,
+      id,
+      () => {
+        const old = this.sel;
+        this.sel = id;
+        bus.emit('sfx', 'click', 0.6);
+        this.card(old);
+        this.card(id);
+        this.drawDetail();
+      },
+      id === this.sel,
+    );
+    g.content.add(a.c);
+    g.fence(a.c);
   }
 
   private drawDetail() {
@@ -168,7 +179,6 @@ export class HeroesMenu extends Menu {
         o.add(icon(s, 20, 20, 'g_plus', 28));
       }
       (o.list[0] as Phaser.GameObjects.Image).setInteractive({ useHandCursor: true }).on('pointerup', () => {
-        this.onClose = undefined;
         this.close();
         bus.emit('open', 'equipements', { hero: d.id, slot: sl });
       });
@@ -181,7 +191,7 @@ export class HeroesMenu extends Menu {
       label: `Niveau ${st.lvl + 1}`,
       size: 24,
       cost: heroCost(st.lvl, d.rarity),
-      hold: true,
+      hold: 'heros:' + d.id,
       sfx: 'levelup',
       cb: () => levelHero(d.id),
     });
@@ -223,7 +233,6 @@ export class HeroesMenu extends Menu {
         bus.emit('toast', 'Synergie activée : ' + CLASS_INFO[HERO[id].cls].synergy, CLASS_INFO[HERO[id].cls].icon);
       return;
     }
-    this.onClose = undefined;
     this.close();
     bus.emit('toast', 'Choisissez la place à remplacer');
     bus.emit('replace', id);

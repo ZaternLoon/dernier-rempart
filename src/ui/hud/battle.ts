@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
 import { SAFE } from '../../config/layout';
-import { isBossWave } from '../../config/balance';
 import type { Battle } from '../../combat/battle';
 import type { Hero } from '../../entities/allies';
 import type { Enemy } from '../../entities/enemy';
@@ -98,7 +97,6 @@ export class BattleHud {
     this.bossBox?.c.destroy();
     this.bossBox = undefined;
     this.skills();
-    void isBossWave;
   }
   private skills() {
     const s = this.s,

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { SAFE } from '../../config/layout';
 import { isBossWave } from '../../config/balance';
-import { BOSSES, ENEMY } from '../../data/enemies';
+import { BOSSES } from '../../data/enemies';
 import { envForWave } from '../../data/environments';
 import { UPGRADE } from '../../data/upgrades';
 import { CLASS_INFO } from '../../data/heroes';
@@ -12,6 +12,7 @@ import { S } from '../../systems/save';
 import { armyPower, synergies, up } from '../../systems/stats';
 import { bossForWave, waveEnemies } from '../../systems/waves';
 import { num } from '../../utils/format';
+import { loop } from '../../utils/tween';
 import { Box, Button, fit, icon, img, slice, title, txt } from '../components/kit';
 import type { CastleView } from '../../entities/castle';
 
@@ -71,7 +72,7 @@ export class CampHud {
           bus.emit('sfx', 'click');
           bus.emit('open', id);
         });
-      s.tweens.add({ targets: d, scale: 1.18, duration: 480, yoyo: true, repeat: -1 });
+      loop(s, d, { scale: 1.18, duration: 480, yoyo: true });
       c.add([i2, t, d, z]);
       this.dots[id] = d;
       this.navX[id] = x;
@@ -110,7 +111,7 @@ export class CampHud {
         color: w > 1 ? 'gold' : 'grey',
         icon: 'g_right',
         iconSize: 30,
-        hold: true,
+        hold: 'vague-',
         cb: () => go(-1),
       }),
       R = new Button(s, 186, -266, 64, 64, {
@@ -118,7 +119,7 @@ export class CampHud {
         color: w <= S().best ? 'gold' : 'grey',
         icon: 'g_right',
         iconSize: 30,
-        hold: true,
+        hold: 'vague+',
         cb: () => go(1),
       });
     L.ic?.setFlipX(true);
@@ -172,7 +173,7 @@ export class CampHud {
       cb: () => bus.emit('fight'),
     });
     c.add(this.fight);
-    s.tweens.add({ targets: this.fight, scale: 1.03, duration: 760, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    loop(s, this.fight, { scale: 1.03, duration: 760, yoyo: true, ease: 'Sine.easeInOut' });
   }
   private foe(id: string, x: number, y: number, z: number) {
     const s = this.s,
@@ -181,7 +182,6 @@ export class CampHud {
     if (!seen) f.setTint(0x1a1226);
     this.wave.add([img(s, x, y, 'slot_commun').setDisplaySize(z, z), f]);
     if (!seen) this.wave.add(txt(s, x, y, '?', z * 0.5));
-    void ENEMY;
   }
 
   private drawQuick() {
@@ -212,7 +212,7 @@ export class CampHud {
         size: 1,
         cost: UPGRADE[id].cost(l),
         costSize: 25,
-        hold: true,
+        hold: 'rapide:' + id,
         sfx: 'levelup',
         cb: () => buyUpgrade(id),
       });
@@ -231,7 +231,7 @@ export class CampHud {
         z = s.add.zone(p.x, p.y - 62, 104, 136).setInteractive({ useHandCursor: true });
       if (!id) {
         const g = img(s, p.x, p.y - 62, 'pin');
-        s.tweens.add({ targets: g, y: p.y - 72, duration: 620, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        loop(s, g, { y: p.y - 72, duration: 620, yoyo: true, ease: 'Sine.easeInOut' });
         this.slots.add(g);
       }
       z.on('pointerup', () => {

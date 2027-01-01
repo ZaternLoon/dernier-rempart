@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { S, save } from '../../systems/save';
 import { bus } from '../../core/events';
 import { Bar, Box, Button, icon, img, slice, title, txt } from '../components/kit';
-import { Confirm, Menu, row } from './menu';
+import { Menu, row } from './menu';
 
 /** Curseur peint, glissable à la souris et au doigt. */
 class Slider {
@@ -21,7 +21,8 @@ class Slider {
     };
     z.on('pointerdown', at)
       .on('drag', at)
-      .on('pointerup', () => bus.emit('sfx', 'click'));
+      .on('pointerup', () => bus.emit('sfx', 'click'))
+      .on('dragend', () => save.write());
     c.add([b, k, z]);
   }
 }
@@ -168,22 +169,14 @@ export class SettingsMenu extends Menu {
     });
   }
   private reset() {
-    const c = new Confirm(
-      this.s,
-      'Tout recommencer ?',
-      'Votre château, vos héros et vos colonies seront perdus. Cette action est définitive.',
-    );
-    c.win.put(
-      new Button(this.s, -170, 110, 300, 84, { color: 'grey', label: 'Annuler', size: 25, cb: () => c.close() }),
-      new Button(this.s, 170, 110, 300, 84, {
-        color: 'red',
-        label: 'Tout effacer',
-        size: 25,
-        cb: () => {
-          save.reset();
-          this.restart();
-        },
-      }),
-    );
+    bus.emit('confirm', {
+      name: 'Tout recommencer ?',
+      text: 'Votre château, vos héros et vos colonies seront perdus. Cette action est définitive.',
+      action: 'Tout effacer',
+      cb: () => {
+        save.reset();
+        this.restart();
+      },
+    });
   }
 }

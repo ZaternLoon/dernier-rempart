@@ -47,10 +47,21 @@ export const FX = [
   'flag5',
 ];
 
+let asked: string[] | undefined;
+/** Exécute `add` et renvoie les clés de toutes les images qu'il demande, déjà présentes ou non. */
+export function ask(add: () => void): string[] {
+  const keys = (asked = [] as string[]);
+  add();
+  asked = undefined;
+  return keys;
+}
+export const absent = (s: Phaser.Scene, keys: string[]) => keys.filter((k) => !s.textures.exists(k));
 const atlas = (s: Phaser.Scene, key: string, path: string) => {
+  asked?.push(key);
   if (!s.textures.exists(key)) s.load.atlas(key, `${A}${path}.webp`, `${A}${path}.json`);
 };
 const image = (s: Phaser.Scene, key: string, path: string) => {
+  asked?.push(key);
   if (!s.textures.exists(key)) s.load.image(key, `${A}${path}.webp`);
 };
 
@@ -75,21 +86,21 @@ export function loadCore(s: Phaser.Scene) {
   atlas(s, 'pt', 'fx/particles');
   atlas(s, 'clouds', 'bg/clouds');
   for (const t of ['velvet', 'wood']) image(s, 'tex_' + t, 'ui/tex_' + t);
-  s.load.json('castle', A + 'castle/castle.json');
-  s.load.bitmapFont('num', A + 'ui/num.png', A + 'ui/num.fnt');
+  if (!s.cache.json.exists('castle')) s.load.json('castle', A + 'castle/castle.json');
+  if (!s.cache.bitmapFont.exists('num')) s.load.bitmapFont('num', A + 'ui/num.png', A + 'ui/num.fnt');
   for (const f of FX) atlas(s, 'fx:' + f, 'fx/' + f);
 }
 
 /**
  * Rend à la carte graphique ce qui n'est plus affiché : anciens territoires, anciens paliers du château, personnages absents
- * du prochain combat. À n'appeler qu'au camp, une fois les ennemis retirés ; tout se recharge à la demande.
+ * du prochain combat. À n'appeler qu'une fois les anciens ennemis retirés ; tout se recharge à la demande.
  */
-export function release(s: Phaser.Scene, envs: string[], tier: number, units: Set<string>, maxUnits = 16) {
+export function release(s: Phaser.Scene, envs: string[], tiers: number[], units: Set<string>, maxUnits = 16) {
   const T = s.textures;
   for (const k of T.getTextureKeys()) {
     const [kind, id] = k.split(':');
     const oldEnv = (kind === 'bg' || kind === 'ground' || kind === 'props') && !envs.includes(id);
-    const oldCastle = /^castle\d/.test(k) && !k.startsWith('castle' + tier);
+    const oldCastle = /^castle\d/.test(k) && !tiers.some((t) => k.startsWith('castle' + t));
     if (oldEnv || oldCastle) T.remove(k);
   }
   const idle = T.getTextureKeys().filter((k) => k.startsWith('u:') && !units.has(k.slice(2)));
@@ -100,14 +111,18 @@ export function release(s: Phaser.Scene, envs: string[], tier: number, units: Se
   }
 }
 
-/** Charge des ressources pendant le jeu puis appelle `cb` ; sans attente si tout est déjà là. */
-export function need(s: Phaser.Scene, add: () => void, cb: () => void) {
-  add();
+/**
+ * Charge des ressources pendant le jeu puis appelle `cb` ; sans attente si tout est déjà là.
+ * Si un fichier manque malgré les nouvelles tentatives de Phaser (réseau coupé), `fail` est appelé à la place de `cb`.
+ */
+export function need(s: Phaser.Scene, add: () => void, cb: () => void, fail: () => void) {
+  const keys = ask(add);
+  const end = () => (absent(s, keys).length ? fail() : cb());
   if (s.load.list.size === 0 && !s.load.isLoading()) {
-    cb();
+    end();
     return;
   }
-  s.load.once(Phaser.Loader.Events.COMPLETE, cb);
+  s.load.once(Phaser.Loader.Events.COMPLETE, end);
   if (!s.load.isLoading()) s.load.start();
 }
 

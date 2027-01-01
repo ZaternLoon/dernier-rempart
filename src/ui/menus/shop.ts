@@ -3,6 +3,7 @@ import { CHESTS, RES, TRADES, claimDaily, dailyReady, openChest, pay, gain } fro
 import { S } from '../../systems/save';
 import { bus } from '../../core/events';
 import { num, time } from '../../utils/format';
+import { loop } from '../../utils/tween';
 import type { Resource } from '../../data/types';
 import { Box, Button, CostView, icon, slice, title, txt } from '../components/kit';
 import { Menu, row } from './menu';
@@ -22,7 +23,7 @@ export class ShopMenu extends Menu {
     this.body = s.add.container(0, 0);
     this.put(this.body);
     this.draw();
-    this.on('res', () => this.draw());
+    this.on('res', () => this.soon('draw', () => this.draw()));
   }
   private draw() {
     const s = this.s,
@@ -142,7 +143,7 @@ export class ShopMenu extends Menu {
       .setBlendMode('ADD')
       .setAlpha(0.6);
     const i = icon(s, w / 2, 160, ic, 196);
-    s.tweens.add({ targets: i, y: 153, duration: 1500 + w, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    loop(s, i, { y: 153, duration: 1500 + w, yoyo: true, ease: 'Sine.easeInOut' });
     c.add([
       g,
       i,

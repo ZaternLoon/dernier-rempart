@@ -26,6 +26,10 @@ export class Title extends Phaser.Scene {
   }
   create() {
     const W = this.scale.width;
+    let leaving = false;
+    const relayout = () => !leaving && this.scene.restart();
+    this.scale.on('resize', relayout);
+    this.events.once('shutdown', () => this.scale.off('resize', relayout));
     this.bg = this.add.image(W / 2, 540, 'title');
     this.bg.setScale(Math.max((W + 80) / this.bg.width, 1120 / this.bg.height));
     this.add.particles(0, 0, 'pt', {
@@ -55,6 +59,8 @@ export class Title extends Phaser.Scene {
     for (let i = 0; i < 6; i++) this.time.delayedCall(600 + i * 900, () => this.glint(W));
     this.time.addEvent({ delay: 1600, loop: true, callback: () => this.glint(W) });
     const go = () => {
+      if (leaving) return;
+      leaving = true;
       bus.emit('sfx', 'horn', 0.8);
       this.cameras.main.fadeOut(350, 10, 5, 18);
       this.cameras.main.once('camerafadeoutcomplete', () => {
@@ -67,6 +73,7 @@ export class Title extends Phaser.Scene {
       size: 38,
       cb: go,
     });
+    this.input.keyboard?.on('keydown-SPACE', go).on('keydown-ENTER', go);
     this.tweens.add({ targets: b, scale: 1.035, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     txt(this, W / 2, 930, S().best ? `Meilleure vague : ${S().best}` : 'La horde approche. Il ne reste que vous.', 28, {
       color: '#ffe6b0',

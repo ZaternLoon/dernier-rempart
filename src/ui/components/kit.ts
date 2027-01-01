@@ -96,7 +96,8 @@ export interface BtnOpt {
   sub?: string;
   cb?: () => void;
   sfx?: string;
-  hold?: boolean;
+  /** achat en série tant que le doigt reste posé ; la clé reconnaît le bouton quand l'écran se redessine après chaque achat */
+  hold?: string;
   cost?: Cost;
   /** ressources rendues par l'action, affichées avec un « + » */
   gain?: Cost;
@@ -104,6 +105,46 @@ export interface BtnOpt {
   atlas?: string;
   costSize?: number;
 }
+
+/**
+ * Appui prolongé. Chaque achat redessine l'écran, donc détruit le bouton pressé : c'est ici, et non dans le bouton,
+ * que vit la répétition, et le bouton recréé sous la même clé prend le relais.
+ */
+const held = {
+  key: '',
+  n: 0,
+  b: undefined as Button | undefined,
+  p: undefined as Phaser.Input.Pointer | undefined,
+  t: undefined as Phaser.Time.TimerEvent | undefined,
+  start(b: Button, p: Phaser.Input.Pointer) {
+    this.stop();
+    this.key = b.o.hold!;
+    this.b = b;
+    this.p = p;
+    this.n = 0;
+    this.next(380);
+  },
+  next(ms: number) {
+    // le bouton peut disparaître avec l'achat : niveau maximal atteint, menu refermé
+    if (!this.b?.active) return this.stop();
+    this.t = this.b.scene.time.delayedCall(ms, () => this.beat());
+  },
+  beat() {
+    const b = this.b,
+      p = this.p;
+    if (!b?.active || !p?.isDown || !b.enabled || !b.under(p) || kitDrag.moved || !(b.costBox?.refresh() ?? true))
+      return this.stop();
+    this.n++;
+    bus.emit('sfx', b.o.sfx ?? 'click', 0.5);
+    b.o.cb?.();
+    this.next(85);
+  },
+  stop() {
+    this.t?.remove();
+    this.t = this.b = undefined;
+    this.key = '';
+  },
+};
 
 export class Button extends Phaser.GameObjects.Container {
   bg: Phaser.GameObjects.NineSlice | Phaser.GameObjects.Image;
@@ -113,7 +154,6 @@ export class Button extends Phaser.GameObjects.Container {
   enabled = true;
   color: BtnColor;
   costBox?: CostView;
-  private timer?: Phaser.Time.TimerEvent;
   private down = false;
   constructor(
     s: Phaser.Scene,
@@ -157,36 +197,22 @@ export class Button extends Phaser.GameObjects.Container {
     }
     this.setSize(w, h);
     this.setInteractive({ useHandCursor: true });
-    this.on('pointerdown', () => {
+    this.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.enabled) {
         bus.emit('sfx', 'deny');
         return;
       }
       this.down = true;
       s.tweens.add({ targets: this.body2, scale: 0.92, y: 3, duration: 60 });
-      if (o.hold)
-        this.timer = s.time.addEvent({
-          delay: 380,
-          callback: () => {
-            this.timer?.remove();
-            this.timer = s.time.addEvent({
-              delay: 75,
-              loop: true,
-              callback: () => {
-                if (this.active && this.enabled) o.cb?.();
-              },
-            });
-          },
-        });
+      if (o.hold) held.start(this, p);
     });
     const release = (fire: boolean) => {
       if (!this.down) return;
-      const held = this.timer?.loop;
+      const series = !!o.hold && held.key === o.hold && held.n > 0;
       this.down = false;
-      this.timer?.remove();
-      this.timer = undefined;
+      if (o.hold) held.stop();
       s.tweens.add({ targets: this.body2, scale: 1, y: 0, duration: 130, ease: 'Back.easeOut' });
-      if (fire && !held && !kitDrag.moved) {
+      if (fire && !series && !kitDrag.moved) {
         bus.emit('sfx', o.sfx ?? 'click');
         o.cb?.();
       }
@@ -199,7 +225,20 @@ export class Button extends Phaser.GameObjects.Container {
     this.on('pointerover', () => {
       if (this.enabled && !s.sys.game.device.input.touch) s.tweens.add({ targets: this.body2, scale: 1.04, duration: 90 });
     });
-    this.once('destroy', () => this.timer?.remove());
+    // recréé sous le doigt pendant un appui prolongé : il reprend l'état enfoncé de son prédécesseur
+    if (o.hold && held.key === o.hold && held.p?.isDown) {
+      held.b = this;
+      this.down = true;
+      this.body2.setScale(0.92).y = 3;
+    }
+  }
+  /** Le pointeur est-il encore au-dessus du bouton ? */
+  under(p: Phaser.Input.Pointer) {
+    const m = this.getWorldTransformMatrix();
+    return (
+      Math.abs(p.worldX - m.tx) < (this.w / 2) * Math.abs(m.scaleX) + 12 &&
+      Math.abs(p.worldY - m.ty) < (this.h / 2) * Math.abs(m.scaleY) + 12
+    );
   }
   setColor(c: BtnColor) {
     if (c === this.color) return this;
@@ -444,9 +483,23 @@ export class Scroll extends Phaser.GameObjects.Container {
     this.content.y = keep ? Phaser.Math.Clamp(this.content.y, -this.max, 0) : 0;
     this.bar();
     this.place();
+    this.content.list.forEach((o) => this.fence(o));
     return this;
   }
-  /** vrai si l'élément local y est visible : limite les clics hors du masque */
+  /** Le masque cache les éléments qui dépassent mais ne bloque pas les clics : chaque zone sensible vérifie donc qu'elle est visible. */
+  fence(o: GO) {
+    (o as Box).list?.forEach((q) => this.fence(q));
+    const i = o.input as (Phaser.Types.Input.InteractiveObject & { fenced?: boolean }) | null;
+    if (!i || i.fenced) return;
+    i.fenced = true;
+    const test = i.hitAreaCallback;
+    i.hitAreaCallback = (area: any, x: number, y: number, g: any) => {
+      const m = g.getWorldTransformMatrix(),
+        wy = m.transformPoint(x - g.displayOriginX, y - g.displayOriginY).y,
+        z = this.getWorldTransformMatrix();
+      return wy >= z.ty && wy <= z.ty + this.h * z.scaleY && test(area, x, y, g);
+    };
+  }
   clear() {
     this.content.removeAll(true);
     return this;
@@ -509,8 +562,6 @@ export class Window extends Phaser.GameObjects.Container {
   }
 }
 export function veil(s: Phaser.Scene, a = 0.62, cb?: () => void) {
-  const r = s.add.image(s.scale.width / 2, s.scale.height / 2, 'pt', 'shadow').setDisplaySize(10, 10);
-  r.destroy();
   const g = s.add.rectangle(0, 0, s.scale.width, s.scale.height, 0x07040f, a).setOrigin(0).setInteractive();
   if (cb) g.on('pointerup', cb);
   return g;

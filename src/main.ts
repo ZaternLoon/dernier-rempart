@@ -4,40 +4,71 @@ import { Boot, Load, Sys } from './scenes/boot';
 import { Title } from './scenes/title';
 import { Game } from './scenes/game';
 import { Ui } from './scenes/ui';
+import { notice } from './ui/components/notice';
 import './style.css';
 
-/** Hauteur logique fixe ; la largeur suit l'écran, sans bandes noires entre 4:3 et 21:9. */
+const box = document.getElementById('jeu')!;
+/** Hauteur logique fixe ; la largeur suit l'écran (encoches déduites), sans bandes noires entre 4:3 et 21:9. */
 const width = () => {
-  const r = window.innerWidth / Math.max(1, window.innerHeight);
+  const r = box.clientWidth / Math.max(1, box.clientHeight);
   return Math.round(Phaser.Math.Clamp(VIEW_H * r, MIN_W, MAX_W) / 2) * 2;
 };
-
-const game = new Phaser.Game({
-  type: Phaser.WEBGL,
-  parent: 'jeu',
-  width: width(),
-  height: VIEW_H,
-  backgroundColor: '#0d0716',
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  render: { antialias: true, powerPreference: 'high-performance', roundPixels: false, maxTextures: 16 },
-  input: { activePointers: 3 },
-  fps: { target: 60, smoothStep: true },
-  disableContextMenu: true,
-  banner: false,
-  scene: [Boot, Load, Title, Game, Ui, Sys],
-});
-
-let t = 0;
-const fit = () => {
-  clearTimeout(t);
-  t = window.setTimeout(() => {
-    const w = width();
-    if (w !== game.scale.width) game.scale.setGameSize(w, VIEW_H);
-    game.scale.refresh();
-  }, 120);
+const webgl = () => {
+  try {
+    return !!document.createElement('canvas').getContext('webgl');
+  } catch {
+    return false;
+  }
 };
-window.addEventListener('resize', fit);
-window.addEventListener('orientationchange', fit);
-document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+function start() {
+  const game = new Phaser.Game({
+    type: Phaser.WEBGL,
+    parent: box,
+    width: width(),
+    height: VIEW_H,
+    backgroundColor: '#0d0716',
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    render: { antialias: true, powerPreference: 'high-performance', roundPixels: false, maxTextures: 16 },
+    input: { activePointers: 3 },
+    // panicMax : après un changement d'onglet, Phaser bride le temps pendant ce nombre d'images
+    fps: { target: 60, smoothStep: true, panicMax: 10 },
+    disableContextMenu: true,
+    banner: false,
+    scene: [Boot, Load, Title, Game, Ui, Sys],
+  });
+
+  // Une fenêtre visible mais inactive (jeu intégré à une page, second écran) garde son rythme : sans cela,
+  // Phaser y compte au plus 1/60 s par image, et un appareil lent jouerait au ralenti.
+  game.loop.blur = () => {};
+
+  let t = 0;
+  const fit = () => {
+    clearTimeout(t);
+    t = window.setTimeout(() => {
+      // le clavier du téléphone réduit la fenêtre pendant la saisie d'un code : on attend qu'il se referme
+      if (document.getElementById('code')) return fit();
+      const w = width();
+      if (w !== game.scale.width) game.scale.setGameSize(w, VIEW_H);
+      game.scale.refresh();
+    }, 120);
+  };
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  (window as any).jeu = game;
+}
+
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (!(e.target as Element).closest?.('#code')) e.preventDefault();
+  },
+  { passive: false },
+);
 document.addEventListener('gesturestart', (e) => e.preventDefault());
-(window as any).jeu = game;
+
+if (webgl()) start();
+else
+  notice(
+    'Ce navigateur n’affiche pas le WebGL, indispensable au jeu. Activez l’accélération graphique ou essayez un autre navigateur.',
+  );

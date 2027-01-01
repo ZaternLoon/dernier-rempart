@@ -58,6 +58,7 @@ class AudioMan {
   private curKey = '';
   private last = new Map<string, number>();
   private live = 0;
+  private before = { music: 0.6, sfx: 0.8 };
   private scene!: Phaser.Scene;
   preload(s: Phaser.Scene) {
     SFX.forEach((k) => s.load.audio('s:' + k, `${A}audio/sfx/${k}.mp3`));
@@ -69,8 +70,21 @@ class AudioMan {
     this.s.pauseOnBlur = true;
     bus.on('sfx', (k: string, v?: number, r?: number) => this.play(k, v, r));
     bus.on('settings', () => {
-      if (this.cur) this.cur.volume = this.vol();
+      if (!this.cur) return;
+      this.scene.tweens.killTweensOf(this.cur); // un fondu en cours écraserait le réglage
+      this.cur.volume = this.vol();
     });
+    // morceau non reçu : il sera redemandé à la prochaine occasion
+    s.load.on('loaderror', (f: Phaser.Loader.File) => {
+      if (f.key === 'm:' + this.curKey) this.curKey = '';
+    });
+  }
+  /** Coupe ou rétablit la musique ou les effets, au volume que le joueur avait choisi. */
+  toggle(k: 'music' | 'sfx') {
+    const st = S().settings;
+    if (st[k] > 0) this.before[k] = st[k];
+    st[k] = st[k] > 0 ? 0 : this.before[k];
+    bus.emit('settings');
   }
   private vol() {
     return S().settings.music * 0.55;

@@ -6,7 +6,6 @@ import { S, save } from '../../systems/save';
 import { heroStats, ownedHeroes, tal, talentPointsSpent, talentPointsTotal } from '../../systems/stats';
 import { levelSkill } from '../../systems/economy';
 import { bus } from '../../core/events';
-import { num } from '../../utils/format';
 import { Box, Button, fit, icon, img, slice, title, txt } from '../components/kit';
 import { Menu, Tabs, row } from './menu';
 
@@ -20,7 +19,7 @@ const BRANCH = [
 export class SkillsMenu extends Menu {
   private body: Box;
   private tab: number;
-  private y0 = 0;
+  private list?: ReturnType<Menu['scroll']>;
   constructor(s: Phaser.Scene, tab = 0) {
     super(s, 'Compétences', 'book');
     this.tab = tab;
@@ -33,7 +32,6 @@ export class SkillsMenu extends Menu {
         tab,
         (i) => {
           this.tab = i;
-          this.y0 = 0;
           this.draw();
         },
         260,
@@ -42,13 +40,13 @@ export class SkillsMenu extends Menu {
     this.body = s.add.container(0, 0);
     this.put(this.body);
     this.draw();
-    this.on('hero', () => this.draw());
-    this.on('talent', () => this.draw());
+    for (const e of ['hero', 'talent', 'res']) this.on(e, () => this.soon('draw', () => this.draw()));
   }
   private draw() {
+    if (this.tab === 1) return this.spells();
     this.body.removeAll(true);
-    if (this.tab === 0) this.talents();
-    else this.spells();
+    this.list = undefined;
+    this.talents();
   }
 
   private talents() {
@@ -77,21 +75,20 @@ export class SkillsMenu extends Menu {
         this.talent(t, x + 16, top + 92 + i * rh, cw - 32, rh - 10, spent, left),
       );
     });
-    const r = new Button(s, this.R - 620, this.T + 30, 240, 60, {
-      color: 'grey',
-      label: 'Redistribuer',
-      size: 21,
-      sub: undefined,
-      cb: () => {
-        S().talents = {};
-        save.write();
-        bus.emit('talent');
-        bus.emit('upgrade', '');
-        bus.emit('toast', 'Points de talent récupérés', 'xp');
-      },
-    });
-    if (this.w > 1500 && talentPointsSpent()) this.body.add(r);
-    else r.destroy();
+    if (talentPointsSpent())
+      this.body.add(
+        new Button(s, this.R - 480, this.T + 30, 220, 60, {
+          color: 'grey',
+          label: 'Redistribuer',
+          size: 21,
+          cb: () => {
+            S().talents = {};
+            save.write();
+            bus.emit('talent');
+            bus.emit('toast', 'Points de talent récupérés', 'xp');
+          },
+        }),
+      );
   }
   private talent(t: TalentDef, x: number, y: number, w: number, h: number, spent: number, left: number) {
     const s = this.s,
@@ -129,7 +126,6 @@ export class SkillsMenu extends Menu {
             }
             S().talents[t.id] = l + 1;
             bus.emit('talent');
-            bus.emit('upgrade', '');
           },
         }),
       );
@@ -140,9 +136,13 @@ export class SkillsMenu extends Menu {
 
   private spells() {
     const s = this.s,
-      top = this.T + 76,
-      sc = this.scroll(this.L, top, this.R - this.L, this.B - top);
-    this.body.add(sc);
+      top = this.T + 76;
+    if (!this.list) {
+      this.body.removeAll(true);
+      this.body.add((this.list = this.scroll(this.L, top, this.R - this.L, this.B - top)));
+    }
+    const sc = this.list;
+    sc.clear();
     const list = ownedHeroes(),
       cols = this.w > 1500 ? 2 : 1,
       cw = (sc.w - 30 - (cols - 1) * 16) / cols,
@@ -172,20 +172,15 @@ export class SkillsMenu extends Menu {
           label: `Niveau ${st.skill + 1}`,
           size: 22,
           cost: skillCost(st.skill, d.rarity),
-          hold: true,
+          hold: 'sort:' + d.id,
           sfx: 'arcane',
-          cb: () => {
-            this.y0 = sc.content.y;
-            levelSkill(d.id);
-          },
+          cb: () => levelSkill(d.id),
         });
         b.refreshCost();
         c.add(b);
       }
-      c.add(txt(s, cw - 112, rh - 14, `${num(hs.skillDmg)} dégâts`, 1, {}).setVisible(false));
       sc.content.add(c);
     });
-    sc.content.y = this.y0;
     sc.setHeight(Math.ceil(list.length / cols) * (rh + 12));
   }
 }

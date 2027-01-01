@@ -1,19 +1,18 @@
 import type Phaser from 'phaser';
 import { EQUIP } from '../data/equipment';
-import { ENVS } from '../data/environments';
 import { CLASS_INFO, HERO, RARITY } from '../data/heroes';
 import type { Cost, Resource } from '../data/types';
-import { RES, OfflineGain, gain, place } from '../systems/economy';
+import { RES, OfflineGain, place } from '../systems/economy';
 import { ItemState, S } from '../systems/save';
 import { ownedHeroes } from '../systems/stats';
 import type { WaveReward } from '../systems/progress';
 import { bus } from '../core/events';
 import { num, time } from '../utils/format';
+import { loop } from '../utils/tween';
 import { Box, Button, face, fit, icon, itemSlot, slice, title, txt, veil } from './components/kit';
 import { heroArt } from './components/hero';
 import { Menu } from './menus/menu';
 
-/** Rayons dorés tournants derrière une récompense. */
 /** Gloire tournante : douze faisceaux peints autour d'un halo. */
 export function rays(s: Phaser.Scene, x: number, y: number, size: number, tint = 0xffd98a) {
   const c = s.add.container(x, y);
@@ -36,7 +35,7 @@ export function rays(s: Phaser.Scene, x: number, y: number, size: number, tint =
         .setDisplaySize(size * (i % 2 ? 0.14 : 0.22), size * (i % 2 ? 0.46 : 0.55))
         .setAngle(i * 30),
     );
-  s.tweens.add({ targets: c, angle: 360, duration: 26000, repeat: -1 });
+  loop(s, c, { angle: 360, duration: 26000 });
   return c;
 }
 function gainRow(s: Phaser.Scene, c: Cost, size = 78): Box {
@@ -127,6 +126,33 @@ export class SlotPicker extends Menu {
   }
 }
 
+/** Demande un accord avant une action qu'on ne peut pas annuler. */
+export interface Question {
+  name: string;
+  text: string;
+  action: string;
+  cb: () => void;
+}
+export class ConfirmPopup extends Menu {
+  constructor(s: Phaser.Scene, q: Question) {
+    super(s, q.name, 'horn', 780, 430);
+    this.put(
+      txt(s, 0, -36, q.text, 27, { wrap: 640 }),
+      new Button(s, -170, 122, 300, 84, { color: 'grey', label: 'Annuler', size: 25, cb: () => this.close() }),
+      new Button(s, 170, 122, 300, 84, {
+        color: 'red',
+        label: q.action,
+        size: 25,
+        cb: () => {
+          this.close();
+          q.cb();
+        },
+      }),
+    );
+  }
+}
+
+/** Annonce les gains de l'absence ; ils sont déjà acquis, fermer la fenêtre suffit. */
 export class OfflinePopup extends Menu {
   constructor(s: Phaser.Scene, g: OfflineGain) {
     super(s, 'Bon retour, commandant', 'hourglass', 980, 560);
@@ -137,10 +163,7 @@ export class OfflinePopup extends Menu {
         label: 'Récupérer',
         size: 32,
         sfx: 'coin',
-        cb: () => {
-          gain(g.cost);
-          this.close();
-        },
+        cb: () => this.close(),
       }),
     );
   }
@@ -206,15 +229,23 @@ export class ResultPopup {
     wave: number,
     gold: number,
     private done: (next: boolean) => void,
-    auto: boolean,
+    /** enchaînement automatique, relu au dernier moment : le joueur a pu le couper entre-temps */
+    auto: () => boolean,
   ) {
     const W = s.scale.width,
       v = veil(s, r ? 0.34 : 0.6),
       c = s.add.container(W / 2, 470).setDepth(102);
     v.setDepth(101);
     this.o = [v, c];
-    const extra = r ? r.items.length + r.unlocked.length : 0,
-      h = extra || r?.territory ? 560 : 430;
+    const extra = r ? r.items.length + Math.min(5, r.unlocked.length) : 0,
+      news = r
+        ? [
+            r.unlocked.length > 5 ? `Et ${r.unlocked.length - 5} autres héros à recruter` : '',
+            r.territory ? `Nouveau territoire : ${r.territory}` : '',
+            ...r.colonies.map((c) => `Nouvelle colonie à fonder : ${c}`),
+          ].filter(Boolean)
+        : [],
+      h = 430 + (extra ? 130 : 0) + news.length * 40;
     c.add([
       rays(s, 0, -h / 2 + 20, 900, r ? 0xffd98a : 0xff6a5a),
       slice(s, 0, 20, 860, h, 'plate'),
@@ -253,7 +284,9 @@ export class ResultPopup {
         c.add(f);
         x += 120;
       });
-    } else if (r?.territory) c.add(txt(s, 0, y, `Nouveau territoire : ${r.territory}`, 27, { color: '#b6f08a' }));
+      y += r.unlocked.length ? 104 : 84;
+    } else y -= 32;
+    news.forEach((t, i) => c.add(txt(s, 0, y + i * 40, t, 25, { color: '#b6f08a' })));
     const by = h / 2 - 46;
     if (r)
       c.add([
@@ -267,7 +300,7 @@ export class ResultPopup {
       ]);
     c.setScale(0.7).setAlpha(0);
     s.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 320, ease: 'Back.easeOut' });
-    if (auto && r) s.time.delayedCall(1700, () => this.close(true));
+    if (r) s.time.delayedCall(1700, () => auto() && this.close(true));
   }
   close(next: boolean) {
     if (this.closed) return;
@@ -299,4 +332,3 @@ export function announce(s: Phaser.Scene, big: string, small: string, col: 'red'
     ],
   });
 }
-export const envName = (id: string) => ENVS.find((e) => e.id === id)?.name ?? '';

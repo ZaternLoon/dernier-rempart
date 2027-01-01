@@ -55,8 +55,8 @@ export class GearMenu extends Menu {
     this.det = s.add.container(this.R - this.dw, this.T);
     this.put(this.strip, slice(s, this.R - this.dw / 2, (this.T + this.B) / 2, this.dw, this.B - this.T, 'plate'), this.det);
     this.all();
-    this.on('items', () => this.all());
-    this.on('res', () => this.detail());
+    this.on('items', () => this.soon('all', () => this.all()));
+    this.on('res', () => this.soon('detail', () => this.detail()));
   }
   private list() {
     const r = (i: ItemState) => RARITIES.indexOf(i.rarity) * 100 + i.lvl;
@@ -206,7 +206,7 @@ export class GearMenu extends Menu {
         label: `Forger au niveau ${it.lvl + 1}`,
         size: 25,
         cost: equipCost(it.rarity, it.lvl),
-        hold: true,
+        hold: 'forge:' + it.uid,
         sfx: 'hammer',
         cb: () => levelItem(it.uid),
       });
@@ -228,12 +228,20 @@ export class GearMenu extends Menu {
             : `${Math.min(3, n + 1)} / 3 ${RARITY[it.rarity].name.toLowerCase()}s`,
       sfx: 'merge',
       cb: () => {
-        const x = merge(it.uid);
-        if (x) {
+        const go = () => {
+          const x = merge(it.uid);
+          if (!x) return bus.emit('toast', o ? 'Cet objet est porté par un héros' : 'Il faut trois objets libres de même rareté');
           this.sel = x.uid;
-          this.all();
           bus.emit('reveal', [x]);
-        } else bus.emit('toast', o ? 'Cet objet est porté par un héros' : 'Il faut trois objets libres de même rareté');
+        };
+        const spent = [it, ...mergeCandidates(it).slice(0, 2)];
+        if (o || r >= 4 || spent.length < 3 || spent.every((q) => q.lvl === 1)) return go();
+        bus.emit('confirm', {
+          name: 'Fusionner ?',
+          text: `Ces trois objets disparaîtront, avec les niveaux de forge déjà payés : ${spent.map((q) => `${EQUIP[q.base].name} (niv. ${q.lvl})`).join(', ')}.`,
+          action: 'Fusionner',
+          cb: go,
+        });
       },
     });
     c.add(m);
@@ -245,7 +253,14 @@ export class GearMenu extends Menu {
         size: 24,
         gain: sal,
         cb: () => {
-          if (!salvage(it.uid)) bus.emit('toast', 'Cet objet est porté par un héros');
+          const go = () => salvage(it.uid) || bus.emit('toast', 'Cet objet est porté par un héros');
+          if (o || (r < 2 && it.lvl === 1)) return go();
+          bus.emit('confirm', {
+            name: 'Recycler ?',
+            text: `${b.name}, ${RARITY[it.rarity].name.toLowerCase()} de niveau ${it.lvl}, sera détruit contre quelques ressources.`,
+            action: 'Recycler',
+            cb: go,
+          });
         },
       }),
     );

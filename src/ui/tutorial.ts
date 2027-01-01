@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { S, save } from '../systems/save';
+import { loop } from '../utils/tween';
 import { Box, icon, slice, txt } from './components/kit';
 
 /** Aides de premiers pas : une bulle à la fois, jamais deux fois la même. */
@@ -32,13 +33,11 @@ export class Tutorial {
       ar.setPosition(x - c.x, h / 2 + 32).setAngle(90);
     }
     c.add([slice(s, 0, 0, w, h, 'parch'), t, ar]);
-    s.tweens.add({
-      targets: ar,
+    loop(s, ar, {
       x: ar.x + (side === 'left' ? 14 : side === 'right' ? -14 : 0),
       y: ar.y + (side === 'top' ? 14 : 0),
       duration: 420,
       yoyo: true,
-      repeat: -1,
       ease: 'Sine.easeInOut',
     });
     c.setAlpha(0);

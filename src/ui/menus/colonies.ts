@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { COLONIES, ColonyDef } from '../../data/colonies';
+import { COLONIES, COLONY_MAX, ColonyDef } from '../../data/colonies';
 import { ENVS } from '../../data/environments';
 import { S } from '../../systems/save';
 import { RES, buyColony, collect, colonyCap, colonyRate } from '../../systems/economy';
@@ -17,7 +17,6 @@ export class ColoniesMenu extends Menu {
   private readonly dw = 470;
   private stock?: Bar;
   private bubbles: { c: ColonyDef; t: Phaser.GameObjects.Text; b: Box }[] = [];
-  private tick: Phaser.Time.TimerEvent;
   constructor(s: Phaser.Scene) {
     super(s, 'Colonies', 'house');
     this.sel = COLONIES.find((c) => !S().colonies[c.id])?.id ?? 'ferme';
@@ -26,16 +25,10 @@ export class ColoniesMenu extends Menu {
     this.put(this.map, slice(s, this.R - this.dw / 2, (this.T + this.B) / 2, this.dw, this.B - this.T, 'plate'), this.det);
     this.drawMap();
     this.detail();
-    this.on('colony', () => {
-      this.drawMap();
-      this.detail();
-    });
-    this.on('res', () => this.detail());
-    this.tick = s.time.addEvent({ delay: 1000, loop: true, callback: () => this.refresh() });
-  }
-  override close() {
-    this.tick.remove();
-    super.close();
+    this.on('colony', () => this.soon('map', () => this.drawMap()));
+    for (const e of ['colony', 'res']) this.on(e, () => this.soon('detail', () => this.detail()));
+    const tick = s.time.addEvent({ delay: 1000, loop: true, callback: () => this.refresh() });
+    this.win.once('destroy', () => tick.remove());
   }
 
   private drawMap() {
@@ -198,13 +191,13 @@ export class ColoniesMenu extends Menu {
       ]);
       return;
     }
-    if (l < 50) {
+    if (l < COLONY_MAX) {
       const u = new Button(s, W / 2, H - 60, W - 50, 92, {
         color: 'green',
         label: l ? `Développer au niveau ${l + 1}` : 'Fonder la colonie',
         size: 25,
         cost: q.cost(l),
-        hold: !!l,
+        hold: l ? 'colonie:' + q.id : undefined,
         sfx: 'levelup',
         cb: () => buyColony(q.id),
       });

@@ -28,6 +28,12 @@ export abstract class Menu {
     this.shade.setDepth(100);
     this.win.setDepth(101);
   }
+  /** Place la fenêtre au-dessus des menus. */
+  above(depth: number) {
+    this.shade.setDepth(depth);
+    this.win.setDepth(depth + 1);
+    return this;
+  }
   /** Bords intérieurs utiles, en coordonnées de la fenêtre. */
   get L() {
     return -this.w / 2 + 52;
@@ -44,6 +50,16 @@ export abstract class Menu {
 
   protected on(e: string, f: (...a: any[]) => void) {
     this.off.push(bus.on(e, f));
+  }
+  private later = new Set<string>();
+  /** Redessine une seule fois par image, même si un achat annonce plusieurs évènements. */
+  protected soon(key: string, f: () => void) {
+    if (this.later.has(key)) return;
+    this.later.add(key);
+    this.s.events.once('update', () => {
+      this.later.delete(key);
+      if (!this.closed) f();
+    });
   }
   protected put(...o: GO[]) {
     this.win.put(...o);
@@ -114,13 +130,4 @@ export function row(s: Phaser.Scene, x: number, y: number, w: number, h: number,
 /** Libellé + valeur alignés aux deux bords. */
 export function kv(s: Phaser.Scene, x: number, y: number, w: number, k: string, v: string, size = 23, color = '#ffe9b8') {
   return [txt(s, x, y, k, size, { ox: 0, color: '#c9bcd8' }), txt(s, x + w, y, v, size, { ox: 1, color })];
-}
-/** Petite fenêtre de confirmation. */
-export class Confirm extends Menu {
-  constructor(s: Phaser.Scene, name: string, text: string) {
-    super(s, name, 'horn', 780, 400);
-    this.shade.setDepth(200);
-    this.win.setDepth(201);
-    this.put(txt(s, 0, -30, text, 28, { wrap: 620 }));
-  }
 }

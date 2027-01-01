@@ -1,10 +1,10 @@
 import type Phaser from 'phaser';
-import { UPGRADES, UpgradeDef } from '../../data/upgrades';
+import { TIER_NAMES, UPGRADES, UpgradeDef } from '../../data/upgrades';
 import { TIER_ARCHERS, TIER_LEVELS } from '../../config/balance';
 import { S } from '../../systems/save';
 import { buyUpgrade, upgradeMax } from '../../systems/economy';
 import { tier, up } from '../../systems/stats';
-import { Box, Button, fit, icon, img, slice, title, txt } from '../components/kit';
+import { Box, Button, fit, icon, img, title, txt } from '../components/kit';
 import { Menu, Tabs, row } from './menu';
 
 const GROUPS = [
@@ -13,14 +13,6 @@ const GROUPS = [
   ['defenses', 'Défenses'],
   ['armee', 'Armée'],
 ] as const;
-const TIER_NAMES = [
-  'Fortin de bois',
-  'Donjon de pierre',
-  'Château fort',
-  'Citadelle royale',
-  'Forteresse des arcanes',
-  'Bastion céleste',
-];
 
 /** Améliorations permanentes achetées avec l'or. */
 export class UpgradesMenu extends Menu {
@@ -46,7 +38,7 @@ export class UpgradesMenu extends Menu {
     this.body = s.add.container(0, 0);
     this.put(this.body);
     this.draw();
-    this.on('upgrade', () => this.draw());
+    this.on('upgrade', () => this.soon('draw', () => this.draw()));
     this.on('res', () => this.costs());
   }
   private btns: Button[] = [];
@@ -143,7 +135,7 @@ export class UpgradesMenu extends Menu {
         label: l ? 'Améliorer' : 'Construire',
         size: 25,
         cost: u.cost(l),
-        hold: true,
+        hold: 'up:' + u.id,
         sfx: 'levelup',
         cb: () => {
           buyUpgrade(u.id);
@@ -153,7 +145,6 @@ export class UpgradesMenu extends Menu {
       this.btns.push(b);
       c.add(b);
     } else c.add(icon(s, w - 134, h / 2, 'g_check', 60));
-    void slice;
     return c;
   }
 }

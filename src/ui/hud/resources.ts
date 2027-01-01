@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { Resource } from '../../data/types';
+import type { Cost, Resource } from '../../data/types';
 import { SAFE } from '../../config/layout';
 import { RES } from '../../systems/economy';
 import { S } from '../../systems/save';
@@ -12,8 +12,10 @@ export class ResourceBar {
   private t = {} as Record<Resource, Phaser.GameObjects.Text>;
   private v = {} as Record<Resource, number>;
   private cells = {} as Record<Resource, Box>;
+  /** gains acquis mais pas encore montrés : ils s'ajoutent à l'affichage quand le joueur les accepte */
+  held: Cost = {};
   constructor(
-    private s: Phaser.Scene,
+    s: Phaser.Scene,
     private right: number,
   ) {
     this.box = s.add.container(0, 0);
@@ -42,7 +44,7 @@ export class ResourceBar {
   }
   refresh(k = 0.2) {
     for (const r of Object.keys(RES) as Resource[]) {
-      const g = S().res[r],
+      const g = Math.max(0, S().res[r] - (this.held[r] ?? 0)),
         o = this.v[r];
       if (Math.abs(g - o) < 0.5) this.v[r] = g;
       else this.v[r] = o + (g - o) * k;
@@ -52,11 +54,5 @@ export class ResourceBar {
         this.t[r].setScale(Math.min(1, 104 / this.t[r].width));
       }
     }
-  }
-  pulse(k: Resource) {
-    const c = this.cells[k];
-    this.s.tweens.killTweensOf(c);
-    c.setScale(1.12);
-    this.s.tweens.add({ targets: c, scale: 1, duration: 180 });
   }
 }
