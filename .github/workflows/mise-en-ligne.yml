@@ -27,7 +27,6 @@ jobs:
             public
             tests
             tools
-            licences
       - uses: actions/setup-node@v7
         with:
           node-version: 22
