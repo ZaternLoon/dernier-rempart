@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://claude.ai/artifact/Air3XB5ZsLxbcRb7JFLd9M"><img src="docs/captures/titre.jpg" alt="Écran-titre de Dernier Rempart" width="100%"></a>
+  <a href="https://zaternloon.github.io/dernier-rempart/"><img src="docs/captures/titre.jpg" alt="Écran-titre de Dernier Rempart" width="100%"></a>
 </p>
 
 <h1 align="center">Dernier Rempart</h1>
@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://claude.ai/artifact/Air3XB5ZsLxbcRb7JFLd9M"><img src="docs/captures/jouer.png" alt="Jouer dans le navigateur" width="380"></a><br>
-  <sub>Page privée : connectez-vous à claude.ai avec le compte du propriétaire. Sur téléphone, tenez l'écran à l'horizontale.</sub>
+  <a href="https://zaternloon.github.io/dernier-rempart/"><img src="docs/captures/jouer.png" alt="Jouer dans le navigateur" width="380"></a><br>
+  <sub>Gratuit, sans compte ni installation. Sur téléphone, tenez l'écran à l'horizontale.</sub>
 </p>
 
 <p align="center">
