@@ -9,6 +9,8 @@ const combattre = async (J) => { await J.cliquer('Combattre'); await phase(J, 'f
 const gagner = (J) => J.ev(jeu('b.queue = []; while (b.enemies.some((e) => !e.dead)) [...b.enemies].forEach((e) => e.dead || b.hurt(e, 1e12));'));
 const perdre = (J) => J.ev(jeu('b.hp = 0.001; b.hurtCastle(1e9, 500, 700, true);'));
 const ferme = async (J) => { egal(J.erreurs.join('\n'), '', 'erreurs de console'); await J.fermer(); };
+/** textes de l'infobulle ouverte, séparés par « | » ; null si aucune */
+const bulle = (J) => J.ev(jeu("const c = u.bubble?.box; return c ? c.list.filter((o) => o.type === 'Text').map((o) => o.text.replace(/\\u00a0/g, ' ')).join('|') : null;"));
 const or = async (J) => (await J.ev(jeu('return u.res.v.gold;')));
 
 /** Téléphone simulé : quand la page verrouille l'orientation, l'écran tourne ; quand le verrou tombe, il revient debout. */
@@ -293,12 +295,37 @@ const S = {
   /** journal : ouvert du titre et des paramètres, défilé au doigt, gardé au redimensionnement, sans lancer la partie par mégarde */
   async journal(b) {
     const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: avancee() }); await J.pause(600); const doigt = async (t) => { const q = await J.attendreTexte(t); await J.p.touchscreen.tap(q.x, q.y); await J.pause(450); };
-    await doigt('Journal'); await J.attendreTexte('Journal des mises à jour'); await J.attendreTexte('Chaque chiffre tient parole'); await doigt('Version 1.0.0'); const y = async () => (await J.textes()).find((q) => q.t === 'La bataille commence !')?.y ?? -1e3 /* hors de la page */, y0 = await y(); vrai(y0 > 0, 'ancienne version relue');
+    await doigt('Journal'); await J.attendreTexte('Journal des mises à jour'); await J.attendreTexte('Chaque nombre se lit en entier'); await doigt('Version 1.0.1'); await J.attendreTexte('Chaque chiffre tient parole'); await doigt('Version 1.0.0'); const y = async () => (await J.textes()).find((q) => q.t === 'La bataille commence !')?.y ?? -1e3 /* hors de la page */, y0 = await y(); vrai(y0 > 0, 'ancienne version relue');
     await J.p.keyboard.press('Space'); await J.p.keyboard.press('Enter'); await J.pause(600); vrai(await J.ev(() => window.jeu.scene.isActive('Title')), 'la partie attend la fin de la lecture');
     const c = await J.contexte.newCDPSession(J.p), touche = (type, yy) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 500, y: yy }] }); await touche('touchStart', 300); for (let i = 1; i <= 8; i++) { await touche('touchMove', 300 - i * 22); await J.pause(30); } await touche('touchEnd'); await J.pause(400); vrai((await y()) < y0 - 60, 'page défilée au doigt');
     await J.taille(915, 412); await J.attendreTexte('Journal des mises à jour'); await J.p.keyboard.press('Escape'); await J.pause(400); vrai(!(await J.voit('Journal des mises à jour')), 'fermé par Échap'); await J.taille(844, 390); vrai(!(await J.voit('Journal des mises à jour')), 'non rouvert');
     await doigt('Journal'); let q = await J.bouton('g_close'); await J.p.touchscreen.tap(...q); await J.pause(400); await doigt('Reprendre la garde'); await J.scene('Ui'); await J.pause(900);
     await J.cliquer('Paramètres'); await J.pause(500); await doigt('Journal des mises à jour'); await J.attendreTexte('Sortie officielle'); await J.taille(915, 412); await J.attendreTexte('Sortie officielle'); q = await J.bouton('g_close'); await J.p.touchscreen.tap(...q); await J.pause(400); await J.attendreTexte('Combattre'); vrai(!(await J.etat()).menu, 'retour au camp'); await ferme(J);
+  },
+  /** infobulles à la souris : au survol seulement, nombres exacts, suivies pendant les achats, jamais par-dessus une fenêtre ouverte ensuite */
+  async infobulles_souris(b) {
+    const J = await ouvrir(b, { save: avancee({ res: { gold: 35412.6, gems: 2000, crystals: 400, stardust: 60 }, upgrades: { castle: 5, arrow: 5 }, items: [{ uid: 1, base: 'r_potion', rarity: 'epique', lvl: 1 }], uid: 1 }) }); await J.entrer();
+    const sur = async (t, n = -1) => { await J.attendreTexte(t); const q = (await J.textes('Ui')).filter((z) => (t instanceof RegExp ? t.test(z.t) : z.t === t)).at(n); await J.p.mouse.move(q.x - 2, q.y); await J.p.mouse.move(q.x, q.y); await J.pause(450); return q; }, loin = async () => { await J.p.mouse.move(640, 250); await J.pause(300); };
+    egal(await bulle(J), null, 'aucune bulle sans survol'); const o = await sur('35,4K'); egal(await bulle(J), 'Or|35 412', 'or exact'); await loin(); egal(await bulle(J), null, 'bulle refermée');
+    await J.p.mouse.move(o.x, o.y); await J.pause(30); await J.p.mouse.move(640, 250); await J.pause(400); egal(await bulle(J), null, 'simple passage');
+    await sur('Puissance'); vrai(/^Puissance de l’armée\|[\d ]+\|/.test(await bulle(J)), 'puissance exacte');
+    // achat sous la bulle : elle reste et donne les nouveaux chiffres
+    const q = (await J.textes('Ui')).filter((t) => t.y > 300 && t.x < 700 && /^\d+(,\d+)?K?$/.test(t.t))[0]; await J.p.mouse.move(q.x, q.y); await J.pause(450); vrai(/^Château\|Niveau 5\|/.test(await bulle(J)), 'prix rapide : ' + (await bulle(J))); await J.clic(q.x, q.y); await J.pause(450); vrai(/^Château\|Niveau 6\|/.test(await bulle(J)), 'après un achat : ' + (await bulle(J))); await loin();
+    await J.cliquer('Équipements'); await J.attendreTexte('+21,0 % cadence'); await J.pause(500); await sur('+21,0 % cadence'); const f = await bulle(J); for (const t of ['Élixir de rage', '+21 % de cadence', 'Le héros attaque plus souvent.', 'Calcul : 10 % de base, ×2,1 (épique)', 'Attaques par seconde', 'Forge au niveau 2', 'Forge au maximum, niveau 30', 'Recyclage']) vrai(f.includes(t), `fiche sans « ${t} » : ${f}`);
+    await J.p.keyboard.press('Escape'); await J.pause(600); egal(await bulle(J), null, 'fiche fermée avec le menu'); await J.ev(jeu("u.open('ressources');")); await J.attendreTexte('Coffre astral'); await J.pause(800); egal(await bulle(J), null, 'fenêtre ouverte sous une souris immobile'); await sur('Cristaux'); egal(await bulle(J), 'Cristaux|400', 'cristaux exacts'); await J.p.keyboard.press('Escape'); await J.pause(500); await loin();
+    await J.cliquer('Statistiques'); await J.attendreTexte('Or gagné'); await J.pause(500); await sur('Or gagné'); egal(await bulle(J), 'Or gagné|900 000', 'statistique exacte');
+    await J.p.keyboard.press('Escape'); await J.pause(500); await loin(); await combattre(J); await J.pause(300); await sur(/^[\d,]+K? \/ [\d,]+K?$/, 0); vrai(/^Vie du château\|[\d ]+ \/ [\d ]+/.test(await bulle(J)), 'vie exacte : ' + (await bulle(J))); await ferme(J);
+  },
+  /** infobulles au doigt : un appui ouvre, le suivant ferme ; un bouton garde son rôle et n'explique son prix que s'il est trop cher */
+  async infobulles_doigt(b) {
+    const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: avancee({ res: { gold: 35412.6, gems: 40, crystals: 400, stardust: 60 }, upgrades: { castle: 5, arrow: 5 }, items: [{ uid: 1, base: 'r_potion', rarity: 'epique', lvl: 1 }, { uid: 2, base: 'w_arc', rarity: 'commun', lvl: 1 }], uid: 2 }) }); await J.entrer();
+    const doigt = async (t, n = -1) => { const l = t.x ? [t] : (await J.attendreTexte(t), (await J.textes('Ui')).filter((z) => (t instanceof RegExp ? t.test(z.t) : z.t === t))), q = l.at(n); await J.p.touchscreen.tap(q.x, q.y); await J.pause(450); return q; };
+    const o = await doigt('35,4K'); egal(await bulle(J), 'Or|35 412', 'or exact'); await J.pause(900); egal(await bulle(J), 'Or|35 412', 'reste ouverte'); await doigt(o); egal(await bulle(J), null, 'second appui'); await doigt(o); await doigt({ x: 420, y: 130 }); egal(await bulle(J), null, 'appui ailleurs');
+    const q = (await J.textes('Ui')).filter((t) => t.y > 150 && t.x < 400 && /^\d+(,\d+)?K?$/.test(t.t))[0];
+    const avant = await or(J); await doigt(q); await J.pause(700); vrai((await or(J)) < avant, 'un appui achète'); egal(await bulle(J), null, 'acheter n’ouvre rien'); await doigt('Château'); vrai(/^Château\|Niveau 6\|/.test(await bulle(J)), 'carte : ' + (await bulle(J)));
+    await J.cliquer('Ressources'); await J.attendreTexte('Coffre astral'); await J.pause(600); await doigt('420'); vrai(/Il vous manque\|380/.test(await bulle(J)), 'trop cher : ' + (await bulle(J))); await J.p.keyboard.press('Escape'); await J.pause(500); egal(await bulle(J), null, 'fermée avec le menu');
+    await J.cliquer('Équipements'); await J.attendreTexte('+21,0 % cadence'); await J.pause(600); await doigt('Épique, niveau 1'); vrai(/^Élixir de rage\|/.test(await bulle(J)) && /Calcul/.test(await bulle(J)), 'fiche de l’objet'); await doigt('Épique, niveau 1'); egal(await bulle(J), null, 'fiche refermée');
+    await J.p.keyboard.press('Escape'); await J.pause(500); await doigt('Combattre'); await phase(J, 'fight'); egal(await bulle(J), null, 'rien en lançant la vague'); await ferme(J);
   },
   /** les sorts font ce que leur texte annonce : niveau, armure, ralentissement, foule, effets croisés, murs renforcés */
   async effets_des_sorts(b) {

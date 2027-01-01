@@ -5,6 +5,7 @@ import { S } from '../../systems/save';
 import { buyUpgrade, upgradeMax } from '../../systems/economy';
 import { bonuses, tier, up } from '../../systems/stats';
 import { Box, Button, fit, fitBox, icon, img, phone, stack, title, txt } from '../components/kit';
+import { tipZone, upgradeTip } from '../tips';
 import { Menu, Tabs, row } from './menu';
 
 const GROUPS = [
@@ -116,6 +117,8 @@ export class UpgradesMenu extends Menu {
       ]);
       return c;
     }
+    const z = tipZone(s, w / 2, h / 2, w, h, upgradeTip(u.id));
+    c.add(z);
     const capped = l >= max,
       now = fit(txt(s, sz + 44, 0, u.text(l, b), 23, { ox: 0, color: '#ffe9b8' }), w - sz - 310),
       next = fit(
@@ -146,6 +149,7 @@ export class UpgradesMenu extends Menu {
         size: 25,
         cost: u.cost(l),
         hold: 'up:' + u.id,
+        tip: { f: upgradeTip(u.id), at: z },
         sfx: 'levelup',
         cb: () => {
           buyUpgrade(u.id);

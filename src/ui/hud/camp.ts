@@ -12,9 +12,10 @@ import { alerts } from '../../systems/progress';
 import { S } from '../../systems/save';
 import { armyPower, synergies, up } from '../../systems/stats';
 import { bossForWave, waveEnemies } from '../../systems/waves';
-import { num } from '../../utils/format';
+import { full, num } from '../../utils/format';
 import { loop } from '../../utils/tween';
 import { Box, Button, fit, icon, img, phone, slice, stack, title, txt } from '../components/kit';
+import { tipZone, upgradeTip } from '../tips';
 import type { CastleView } from '../../entities/castle';
 
 /** Bord gauche du panneau de la vague, pointes du ruban comprises. */
@@ -158,6 +159,12 @@ export class CampHud {
         icon(s, -158, 3, 'up_hero', 46),
         txt(s, -126, 3, 'Puissance', 21, { ox: 0, color: '#c9bcd8' }),
         txt(s, 178, 3, num(armyPower()), 25, { ox: 1, color: '#ffe9b8' }),
+        tipZone(s, 0, 4, 390, 58, () => ({
+          name: 'Puissance de l’armée',
+          icon: 'up_hero',
+          big: full(() => num(armyPower())),
+          lines: ['Héros en poste, archers et murs réunis.'],
+        })),
       ]);
     }
     const tog = (x: number, y: number, n: string, v: boolean, cb: () => void) => {
@@ -216,8 +223,10 @@ export class CampHud {
       const y = top + i * 122,
         l = up(id);
       if (l >= upgradeMax(id)) return;
-      const name = txt(s, x - 73, y - 27, n, 23, { ox: 0 });
+      const name = txt(s, x - 73, y - 27, n, 23, { ox: 0 }),
+        z = tipZone(s, x, y, 320, 116, upgradeTip(id));
       c.add([
+        z,
         slice(s, x, y, 320, 116, 'plate'),
         icon(s, x - 110, y - 1, UPGRADE[id].icon, 70),
         name,
@@ -228,6 +237,7 @@ export class CampHud {
         cost: UPGRADE[id].cost(l),
         costSize: 25,
         hold: 'rapide:' + id,
+        tip: { f: upgradeTip(id), at: z },
         sfx: 'levelup',
         cb: () => buyUpgrade(id),
       });

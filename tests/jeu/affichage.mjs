@@ -94,7 +94,7 @@ etat('bestiaire_debut', debut(), `ouvre('statistiques'); await attend(); onglet(
 for (let i = 0; i < 5; i++) etat('bestiaire_fin_' + i, fin(), `M.save.S().seen = [...M.enemies.ENEMIES, ...M.enemies.BOSSES].map((e) => e.id); ouvre('statistiques'); await attend(); onglet(1); u.menu.body.list[0].by(${-i * 620});`);
 etat('parametres', avancee(), `ouvre('parametres');`);
 for (let i = 0; i < 4; i++) etat('journal_' + i, avancee(), `ouvre('journal', { at: 0 }); await attend(); u.menu.page.by(${-i * 480});`);
-for (let i = 0; i < 4; i++) etat('journal_ancien_' + i, avancee(), `ouvre('journal', { at: 1 }); await attend(); u.menu.page.by(${-i * 480});`);
+for (const at of [1, 2]) for (let i = 0; i < 4; i++) etat(`journal_ancien_${at}_${i}`, avancee(), `ouvre('journal', { at: ${at} }); await attend(); u.menu.page.by(${-i * 480});`);
 // journal bien rempli : versions inventées pour la mesure seulement
 etat('journal_long', avancee(), `const L = M.log.RELEASES, n = L.length; for (let i = 1; i < 12; i++) L.unshift({ version: '12.' + i + '.34', name: 'Équilibrage des vagues', date: '28 septembre 2031', headline: 'Une phrase d’accroche nettement plus longue que les autres, sur deux lignes', intro: ['Texte. '.repeat(60)], notes: [{ title: 'Un titre de rubrique assez long pour se serrer', icon: 'anvil', items: ['Point. '.repeat(30), 'Court.'] }] }); ouvre('journal', { at: 3 }); await attend(); u.menu.list.by(-300); L.splice(0, L.length - n);`);
 // fenêtres
@@ -136,7 +136,7 @@ etat('bataille_boss_attaque', avancee({ wave: 40, best: 99 }), bat + `const bd =
 // ------------------------------------------------------------------ exécution
 // après une modification à chaud, Vite sert un module sous une autre adresse : on reprend celle que le jeu a chargée
 const PRET = `(async () => { const urls = performance.getEntriesByType('resource').map((r) => r.name), q = (p) => import(urls.find((n) => n.includes('/src/' + p + '.ts')) ?? '/src/' + p + '.ts');
-  window.M = { save: await q('systems/save'), bus: await q('core/events'), assets: await q('core/assets'), heroes: await q('data/heroes'), equip: await q('data/equipment'), upgrades: await q('data/upgrades'), ach: await q('data/achievements'), enemies: await q('data/enemies'), env: await q('data/environments'), waves: await q('systems/waves'), popups: await q('ui/popups'), log: await q('data/changelog') }; })()`;
+  window.M = { save: await q('systems/save'), bus: await q('core/events'), assets: await q('core/assets'), heroes: await q('data/heroes'), equip: await q('data/equipment'), upgrades: await q('data/upgrades'), ach: await q('data/achievements'), enemies: await q('data/enemies'), env: await q('data/environments'), waves: await q('systems/waves'), popups: await q('ui/popups'), log: await q('data/changelog'), tips: await q('ui/tips') }; })()`;
 const AIDES = `const j = window.jeu, M = window.M, P = (k) => j.scene.getScene(k);
   const pas = async (s, dt = 33) => { j.loop.sleep(); window.__t ??= performance.now(); for (let i = 0; i < (s * 1000) / dt; i++) { window.__t += dt; j.scene.getScenes(true).forEach((q) => q.sys.step(window.__t, dt)); } j.loop.wake(); };
   const dort = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -153,7 +153,7 @@ const agir = (a) => `(async () => { ${AIDES} const u = P('Ui'), g = P('Game'), b
   const combat = async () => { g.launch(); await jusqua(() => b.phase === 'fight'); await pas(1.2, 16); };
   ${a}
   if (/ouvre\\(/.test(${JSON.stringify(a)})) await attend();
-  await pas(0.5); { const w = (u?.popup ?? u?.menu)?.win; if (w) await jusqua(() => w.alpha === 1 && Math.abs(w.scaleX - 1) < 0.001); } // fenêtre entièrement ouverte
+  await pas(0.5); { const w = (u?.popup ?? u?.menu)?.win ?? u?.result?.o[1]; if (w) await jusqua(() => w.alpha === 1 && Math.abs(w.scaleX - 1) < 0.001); } // fenêtre entièrement ouverte
   if (b?.phase === 'fight') { await dort(500); if (g.scene.isActive()) { g.scene.pause(); await jusqua(() => !g.scene.isActive()); } // les animations suivent l'horloge réelle
   u.tweens.pauseAll(); } })()`;
 
@@ -164,7 +164,7 @@ const liste = E.filter((e) => !filtre.length || filtre.some((f) => e.nom.startsW
 const PARTS = Number(process.env.VOIES ?? 3), LOT = Math.max(12, Math.min(60, Math.ceil((liste.length * TAILLES.length) / PARTS)));
 const travaux = TAILLES.flatMap((t) => { const n = Math.ceil(liste.length / LOT); return Array.from({ length: n }, (_, i) => ({ t, l: liste.slice(i * LOT, (i + 1) * LOT) })); });
 const code = (s) => Buffer.from(JSON.stringify(s)).toString('base64');
-let fini = 0;
+let fini = 0, bulles = 0;
 async function voie() {
   for (let w; (w = travaux.shift()); ) {
     const entre = async () => { const J = await ouvrir(b, { w: w.t.w, h: w.t.h, mobile: w.t.mobile, save: debut() }); await J.ev(PRET); if (!PHOTOS) await J.ev(() => { const r = window.jeu.renderer; r.preRender = r.render = r.postRender = () => {}; }); return J; }; // sans photo, inutile de peindre : les objets suffisent à la mesure
@@ -180,7 +180,7 @@ async function voie() {
         garde = simple ? cle : '';
         t1 = Date.now(); await J.ev(agir(e.action)); t2 = Date.now();
         const r = await J.ev(relever); t3 = Date.now();
-        for (const q of r.out) releve.push({ etat: e.nom, taille: w.t.nom, ...q });
+        bulles += r.bulles; for (const q of r.out) releve.push({ etat: e.nom, taille: w.t.nom, ...q });
         if (J.erreurs.length) releve.push({ etat: e.nom, taille: w.t.nom, type: 'console', a: J.erreurs.join(' | ').slice(0, 300), b: '', v: 0, r: [] });
         if (PHOTOS) { fs.mkdirSync(`${PHOTOS}/${w.t.nom}`, { recursive: true }); await J.pause(140); await J.p.screenshot({ path: `${PHOTOS}/${w.t.nom}/${e.nom}.jpg`, type: 'jpeg', quality: 88 }); }
       } catch (x) { // page perdue : l'état suivant repart d'un jeu neuf
@@ -201,5 +201,5 @@ for (const q of releve) { const k = `${q.type} | ${q.a.replace(/[\d,.]+/g, '#').
 if (process.env.RELEVE) fs.writeFileSync(process.env.RELEVE, JSON.stringify(releve));
 for (const [k, g] of [...groupes].sort((a, b) => a[0].localeCompare(b[0]))) console.log(`${k}  max ${g.v}  ×${g.n}  [${[...g.t].join(' ')}]  ${[...g.e].slice(0, 2).join(', ')}`);
 rates.forEach((r) => console.log('NON VU  ' + r));
-console.log(`${fini} vues (${liste.length} états × ${TAILLES.length} tailles), ${groupes.size} anomalies distinctes, ${rates.length} vues impossibles`);
+console.log(`${fini} vues (${liste.length} états × ${TAILLES.length} tailles), ${groupes.size} anomalies distinctes, ${rates.length} vues impossibles, ${bulles} infobulles mesurées`);
 process.exitCode = groupes.size || rates.length ? 1 : 0;

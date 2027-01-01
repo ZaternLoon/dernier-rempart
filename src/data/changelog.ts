@@ -31,6 +31,38 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.0.2',
+    name: 'Chiffres en clair',
+    headline: 'Chaque nombre se lit en entier',
+    intro: [
+      '35,4K, 1,20M… Les grands nombres sont abrégés pour tenir à l’écran. Désormais, une petite fenêtre vous donne leur valeur complète.',
+      'Sur téléphone, touchez un nombre, puis touchez ailleurs pour fermer la fenêtre. Sur ordinateur, passez simplement la souris dessus.',
+    ],
+    notes: [
+      {
+        title: 'Les nombres en entier',
+        icon: 'stats',
+        items: [
+          'Vos ressources : le montant exact d’or, de gemmes, de cristaux et de poussière d’étoile, au camp comme en bataille.',
+          'Les prix : touchez la carte d’une amélioration, d’un sort, d’un coffre ou d’une colonie pour lire le prix complet. Si une ressource manque, la fenêtre dit combien.',
+          'Les statistiques, les succès, les gains, les colonies et la fiche des héros.',
+          'En bataille : la vie du château, le mana, le bouclier et la vie des boss, suivis en direct.',
+        ],
+      },
+      {
+        title: 'Des objets expliqués',
+        icon: 'arms',
+        items: [
+          'Équipements : touchez la description d’un objet pour ouvrir sa fiche complète.',
+          'Elle explique chaque bonus et son calcul, puis ce que l’objet change pour le héros choisi, avant et après.',
+          'Elle compare aussi avec l’objet déjà porté, et annonce ce qu’apportera la forge, au prochain niveau et au maximum.',
+        ],
+      },
+    ],
+    outro: ['Votre partie reste intacte, et l’équilibre des combats ne change pas.'],
+    cry: 'Les comptes sont bons, et lisibles !',
+  },
+  {
     version: '1.0.1',
     name: 'Chiffres justes',
     headline: 'Chaque chiffre tient parole',

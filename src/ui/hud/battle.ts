@@ -6,8 +6,9 @@ import type { Enemy } from '../../entities/enemy';
 import type { BossDef } from '../../data/types';
 import { bus } from '../../core/events';
 import { S, save } from '../../systems/save';
-import { num } from '../../utils/format';
+import { dec, full, num } from '../../utils/format';
 import { Bar, Box, Button, fit, icon, img, inside, phone, slice, title, txt } from '../components/kit';
+import { spellTip, tip, tipZone } from '../tips';
 
 interface SkillBtn {
   h: Hero;
@@ -54,6 +55,20 @@ export class BattleHud {
     this.hp = new Bar(s, x0 + 46 + bw / 2, SAFE + 30, bw, 56, 'green');
     this.mana = new Bar(s, x0 + 46 + (bw - 40) / 2, SAFE + 92, bw - 40, 48, 'blue');
     this.box.add([this.hp, icon(s, x0 + 30, SAFE + 30, 'heart', 78), this.mana, icon(s, x0 + 30, SAFE + 94, 'mana', 66)]);
+    this.box.add([
+      tipZone(s, x0 + 24 + bw / 2, SAFE + 30, bw + 52, 58, () => ({
+        name: 'Vie du château',
+        icon: 'heart',
+        big: full(() => this.life(Math.max(0, b.hp), b.army.castleHp)),
+        lines: b.shield > 0 ? [['Bouclier', full(() => num(b.shield)), '#9fdcff']] : [],
+      })),
+      tipZone(s, x0 + 4 + bw / 2, SAFE + 93, bw + 12, 50, () => ({
+        name: 'Mana',
+        icon: 'mana',
+        big: `${Math.floor(b.mana)} / ${Math.floor(b.army.mana)}`,
+        lines: [['Par seconde', full(() => dec(b.army.manaRegen, 1))]],
+      })),
+    ]);
     this.wave = s.add.container(narrow ? W - 215 : (x0 + 60 + bw + W - 330) / 2, narrow ? 92 : 0);
     this.prog = new Bar(s, 0, 104, 330, 30, 'gold', false);
     this.waveT = title(s, 0, 46, '', 38);
@@ -141,6 +156,7 @@ export class BattleHud {
         if (this.b.cast(h)) s.tweens.add({ targets: q, scale: 0.88, duration: 70, yoyo: true });
         else bus.emit('sfx', 'deny', 0.5);
       });
+      tip(fr, () => spellTip(h.st), { tap: () => false }); // un appui lance le sort
       q.add([glow, fr, art, dark, cd, face, mana]);
       if (!s.sys.game.device.input.touch && i < 9)
         q.add(inside(txt(s, -z * 0.38, 0, String(i + 1), z * 0.19, { ox: 0, color: '#ffe9b8' }), z));
@@ -162,6 +178,10 @@ export class BattleHud {
       return { h, c: q, dark, cd, glow, mana, was: false, hp, art };
     });
   }
+  /** « vie / maximum » */
+  private life(h: number, mx: number) {
+    return `${num(Math.min(Math.round(h), Math.round(mx)))} / ${num(Math.round(mx))}`;
+  }
   castIndex(i: number) {
     const k = this.sk[i];
     if (k && !this.b.cast(k.h)) bus.emit('sfx', 'deny', 0.5);
@@ -177,6 +197,12 @@ export class BattleHud {
       fit(title(s, 30, -26, `${d.name}, ${d.title}`, 27, { color: '#ffb8a8' }), b.w),
       img(s, -b.w / 2 - 6, 4, 'slot_mythique').setDisplaySize(108, 108),
       s.add.image(-b.w / 2 - 6, 2, 'faces', d.id).setDisplaySize(90, 90),
+      tipZone(s, 0, 0, b.w + 120, 104, () => ({
+        name: d.name,
+        color: '#ffb8a8',
+        sub: d.title,
+        big: full(() => `${num(Math.max(0, e.hp))} / ${num(e.maxHp)}`),
+      })),
     ]);
     c.setAlpha(0);
     s.tweens.add({ targets: c, alpha: 1, duration: 400 });
@@ -188,10 +214,7 @@ export class BattleHud {
     if (!this.box.visible) return;
     const mx = b.army.castleHp,
       h = Math.max(0, b.hp);
-    this.hp.set(
-      h / mx,
-      `${num(Math.min(Math.round(h), Math.round(mx)))} / ${num(Math.round(mx))}${b.shield > 0 ? '  +' + num(b.shield) : ''}`,
-    );
+    this.hp.set(h / mx, this.life(h, mx) + (b.shield > 0 ? '  +' + num(b.shield) : ''));
     this.mana.set(b.mana / b.army.mana, `${Math.floor(b.mana)} / ${Math.floor(b.army.mana)}`);
     this.prog.set(b.total ? Math.min(1, b.killed / b.total) : 0);
     for (const k of this.sk) {
@@ -206,7 +229,7 @@ export class BattleHud {
         ? Math.ceil(Math.max(0, k.h.down)) + ''
         : r > 0.001
           ? k.h.skillCd < 3
-            ? k.h.skillCd.toFixed(1).replace('.', ',')
+            ? dec(k.h.skillCd, 1)
             : String(Math.ceil(k.h.skillCd))
           : '';
       if (k.cd.text !== t) k.cd.setText(t);

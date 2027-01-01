@@ -15,6 +15,7 @@ import { slotCount } from '../systems/stats';
 import { num } from '../utils/format';
 import { loop } from '../utils/tween';
 import { Box, Button, fit, icon, slice, txt, veil, title } from '../ui/components/kit';
+import { Bubble } from '../ui/components/bubble';
 import { BattleHud, bossY } from '../ui/hud/battle';
 import { CampHud, waveLeft } from '../ui/hud/camp';
 import { ResourceBar, resRight } from '../ui/hud/resources';
@@ -42,6 +43,7 @@ export class Ui extends Phaser.Scene {
   private popup?: Menu;
   private result?: ResultPopup;
   private tuto!: Tutorial;
+  bubble!: Bubble;
   private toasts: Box[] = [];
   private off: (() => void)[] = [];
   private corner!: Button;
@@ -91,6 +93,7 @@ export class Ui extends Phaser.Scene {
       cb: () => (b.phase === 'camp' ? this.open('parametres') : this.pause()),
     });
     this.tuto = new Tutorial(this);
+    this.bubble = new Bubble(this);
     const on = (e: string, f: (...a: any[]) => void) => this.off.push(bus.on(e, f));
     this.off = [];
     on('open', (id: string, o?: any) => this.open(id, o));

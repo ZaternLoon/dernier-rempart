@@ -1,14 +1,15 @@
 import type Phaser from 'phaser';
 import { CLASS_INFO, ELEMENT, HERO, HEROES, RARITY } from '../../data/heroes';
 import { EQUIP } from '../../data/equipment';
-import { heroCost, heroStarCost } from '../../config/balance';
+import { heroCost, heroStarCost, skillCost } from '../../config/balance';
 import type { HeroClass, HeroDef } from '../../data/types';
 import { S } from '../../systems/save';
 import { heroAvailable, heroStats, slotCount, synergies } from '../../systems/stats';
 import { levelHero, place, recruit, starHero } from '../../systems/economy';
-import { num, pct } from '../../utils/format';
+import { dec, full, num, pct } from '../../utils/format';
 import { Box, Button, fit, icon, img, itemSlot, phone, quote, slice, stack, stars, tallest, title, txt } from '../components/kit';
 import { heroArt, heroCard } from '../components/hero';
+import { Line, Tip, costTip, itemTip, price, spellTip, tip, tipZone } from '../tips';
 import { Menu, kv } from './menu';
 import { bus } from '../../core/events';
 
@@ -182,22 +183,42 @@ export class HeroesMenu extends Menu {
     const hs = heroStats(d.id);
     const nx = heroStats(d.id, undefined, 1);
     let y = foot + 96;
-    const line = (k1: string, v1: string, k2: string, v2: string) => {
-      c.add(kv(s, 26, y, W / 2 - 24, k1, v1, 20));
-      c.add(kv(s, W / 2 + 24, y, W / 2 - 50, k2, v2, 20));
+    /** intitulé, valeur, puis pour les nombres le détail de l'infobulle, et son grand chiffre s'il diffère de la valeur */
+    type Cell = [string, () => string, (() => Line[])?, (() => string)?];
+    const cell = (x: number, w: number, [k, v, more, big = v]: Cell) => {
+      c.add(kv(s, x, y, w, k, v(), 20));
+      if (more) c.add(tipZone(s, x + w / 2, y, w + 12, STAT(), () => ({ name: k, big: full(big), lines: more() })));
+    };
+    const line = (a: Cell, b: Cell) => {
+      cell(26, W / 2 - 24, a);
+      cell(W / 2 + 24, W / 2 - 50, b);
       y += STAT();
     };
+    /** ce que rapporte le niveau suivant, et son prix */
+    const next = (v: string) => (): Line[] =>
+      st
+        ? [
+            [`Au niveau ${st.lvl + 1}`, v, '#a8e88a'],
+            { head: `Prix du niveau ${st.lvl + 1}` },
+            ...price(heroCost(st.lvl, d.rarity)),
+          ]
+        : [];
     line(
-      'Dégâts',
-      num(hs.dmg) + (st ? ` (+${num(nx.dmg - hs.dmg)})` : ''),
-      'Cadence',
-      hs.rate.toFixed(2).replace('.', ',') + '/s',
+      ['Dégâts', () => num(hs.dmg) + (st ? ` (+${num(nx.dmg - hs.dmg)})` : ''), next(full(() => num(nx.dmg))), () => num(hs.dmg)],
+      ['Cadence', () => dec(hs.rate, 2) + '/s', () => ['Attaques par seconde.']],
     );
-    line(d.role === 'melee' ? 'Vie' : 'Portée', d.role === 'melee' ? num(hs.hp) : 'Totale', 'Critique', pct(hs.crit));
-    line('Élément', ELEMENT[d.element].name, 'Puissance', num(hs.power));
+    line(d.role === 'melee' ? ['Vie', () => num(hs.hp), next(full(() => num(nx.hp)))] : ['Portée', () => 'Totale'], [
+      'Critique',
+      () => pct(hs.crit),
+      () => ['Chances de porter un coup critique.', ['Dégâts d’un critique', full(() => pct(hs.critDmg))]],
+    ]);
+    line(['Élément', () => ELEMENT[d.element].name], ['Puissance', () => num(hs.power), next(full(() => num(nx.power)))]);
     y -= STAT() - 18; // bas de la dernière ligne de chiffres
     const mid = y + box / 2;
     c.add(slice(s, W / 2, mid, W - 32, box, 'inset'));
+    c.add(
+      tipZone(s, W / 2, mid, W - 32, box, () => spellTip(hs, st && st.skill < 50 ? skillCost(st.skill, d.rarity) : undefined)),
+    );
     c.add(img(s, 72, mid, 'slot_' + d.rarity).setDisplaySize(88, 88));
     c.add(s.add.image(72, mid, 'skills', d.id).setDisplaySize(70, 70));
     const sn = fit(txt(s, 128, 0, d.skill.name + (st ? `  niv. ${st.skill}` : ''), 22, { ox: 0, color: '#ffd98a' }), W - 160),
@@ -214,22 +235,17 @@ export class HeroesMenu extends Menu {
       this.recruitArea(c, d.id, avail, y, H);
       return;
     }
+    const up = heroStats(d.id, undefined, 0, 1),
+      gain = () => `+${pct(up.dmg / hs.dmg - 1)} de dégâts` + (d.role === 'melee' ? ` et +${pct(up.hp / hs.hp - 1)} de vie` : ''),
+      promo = (): Tip => ({
+        name: 'Promotion',
+        icon: 'xp',
+        sub: `${st.stars + 1} étoile${st.stars ? 's' : ''}, à partir du niveau ${(st.stars + 1) * 10}`,
+        lines: [full(gain), { head: 'Prix' }, ...price(heroStarCost(st.stars, d.rarity))],
+      });
     if (two) {
-      const up = heroStats(d.id, undefined, 0, 1);
-      c.add(
-        fit(
-          txt(
-            s,
-            W / 2,
-            y + passive * 0.1,
-            `Promotion : +${pct(up.dmg / hs.dmg - 1)} de dégâts` +
-              (d.role === 'melee' ? ` et +${pct(up.hp / hs.hp - 1)} de vie` : ''),
-            18,
-            { color: '#ffd98a', stroke: 3 },
-          ),
-          W - 48,
-        ),
-      );
+      c.add(tipZone(s, W / 2, y + passive * 0.1, W - 48, passive * 0.8, promo));
+      c.add(fit(txt(s, W / 2, y + passive * 0.1, 'Promotion : ' + gain(), 18, { color: '#ffd98a', stroke: 3 }), W - 48));
     }
     // équipement : trois cases en colonne sous la rareté ; illustration trop basse, elles encadrent le personnage
     const col = Math.min(76, (foot - 114) / 3), // entre la rareté et le ruban du nom
@@ -256,6 +272,7 @@ export class HeroesMenu extends Menu {
         this.close();
         bus.emit('open', 'equipements', { hero: d.id, slot: sl });
       });
+      if (it) tip(o.list[0] as Phaser.GameObjects.Image, () => itemTip(it, d.id), { tap: () => false }); // un appui ouvre les équipements
       c.add(o);
     });
     const bw = (W - 50) / 2;
@@ -278,6 +295,7 @@ export class HeroesMenu extends Menu {
         label: st.lvl >= need ? 'Promouvoir' : `Niv. ${need} requis`,
         size: 22,
         cost: heroStarCost(st.stars, d.rarity),
+        tip: { f: promo },
         sfx: 'star',
         cb: () => starHero(d.id),
       });
@@ -316,6 +334,10 @@ export class HeroesMenu extends Menu {
       d = HERO[id],
       W = this.dw;
     // la présentation se centre entre le passif et le bouton
+    if (avail)
+      c.add(
+        tipZone(s, W / 2, (y + H - LOW_RECRUIT) / 2, W - 50, H - LOW_RECRUIT - y, () => costTip('Recruter ' + d.name, d.cost)),
+      );
     c.add(txt(s, W / 2, (y + H - LOW_RECRUIT) / 2, quote(d.lore), 18, { color: '#d9cbe8', wrap: W - 60, stroke: 3 }));
     if (!avail) {
       c.add([

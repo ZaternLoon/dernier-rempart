@@ -13,7 +13,7 @@ import {
   wallRegen,
 } from '../config/balance';
 import type { Cost } from './types';
-import { num, pct } from '../utils/format';
+import { dec, num, pct } from '../utils/format';
 
 /** Ce que les héros en place, les talents et les colonies ajoutent à une amélioration (`bonuses()` dans systems/stats.ts). */
 export interface Bonus {
@@ -86,7 +86,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_regen',
     max: 60,
     cost: g(150, 0.5, 1.12),
-    text: (l, b = NONE) => `${(manaRegen(l) * b.manaRegen).toFixed(1).replace('.', ',')} mana par seconde`,
+    text: (l, b = NONE) => `${dec(manaRegen(l) * b.manaRegen, 1)} mana par seconde`,
     note: 'Le mana revient plus vite.',
   },
   {
@@ -108,7 +108,7 @@ export const UPGRADES: UpgradeDef[] = [
     cost: g(70, 0.5, 1.125),
     text: (l, b = NONE) => {
       const r = archerRate(l) * b.archerRate;
-      return `${r.toFixed(2).replace('.', ',')} tir${r >= 1.995 ? 's' : ''} par seconde et par archer`;
+      return `${dec(r, 2)} tir${r >= 1.995 ? 's' : ''} par seconde et par archer`;
     },
     note: 'Plus de flèches dans le ciel.',
   },

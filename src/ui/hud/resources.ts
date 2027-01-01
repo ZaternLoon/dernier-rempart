@@ -5,6 +5,7 @@ import { RES } from '../../systems/economy';
 import { S } from '../../systems/save';
 import { num } from '../../utils/format';
 import { Box, icon, slice, txt } from '../components/kit';
+import { resTip, tipZone } from '../tips';
 
 /** Pas entre deux compteurs, puis bord droit de leur rangée : le bouton d'angle occupe la suite. */
 const STEP = 212;
@@ -29,6 +30,16 @@ export class ResourceBar {
       const c = s.add.container(0, SAFE + 30);
       const t = txt(s, 78, -2, '0', 27, { ox: 1 });
       c.add([slice(s, 0, 0, 186, 58, 'pill'), icon(s, -76, -2, RES[k].icon, 66), t]);
+      c.add(
+        tipZone(
+          s,
+          -10,
+          0,
+          200,
+          66,
+          resTip(k, () => this.shown(k)),
+        ),
+      );
       this.t[k] = t;
       this.v[k] = S().res[k];
       this.cells[k] = c;
@@ -48,13 +59,17 @@ export class ResourceBar {
   get gold() {
     return { x: this.cells.gold.x - 76, y: this.cells.gold.y };
   }
+  /** Montant affiché : il rejoint en douceur ce que le joueur possède. */
+  private shown(k: Resource) {
+    return Math.floor(this.v[k] + 0.01);
+  }
   refresh(k = 0.2) {
     for (const r of Object.keys(RES) as Resource[]) {
       const g = Math.max(0, S().res[r] - (this.held[r] ?? 0)),
         o = this.v[r];
       if (Math.abs(g - o) < 0.5) this.v[r] = g;
       else this.v[r] = o + (g - o) * k;
-      const n = num(Math.floor(this.v[r] + 0.01));
+      const n = num(this.shown(r));
       if (this.t[r].text !== n) {
         this.t[r].setText(n);
         this.t[r].setScale(Math.min(1, 104 / this.t[r].width));

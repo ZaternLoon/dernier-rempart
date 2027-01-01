@@ -7,6 +7,7 @@ import { ownedHeroes } from '../../systems/stats';
 import { bus } from '../../core/events';
 import { pct } from '../../utils/format';
 import { Box, Button, face, fit, icon, img, itemSlot, phone, slice, stack, title, txt } from '../components/kit';
+import { itemTip, tip, tipZone } from '../tips';
 import { Menu, Tabs } from './menu';
 
 const SLOTS: [EquipSlot | null, string][] = [
@@ -99,12 +100,14 @@ export class GearMenu extends Menu {
       if (it.uid === this.sel)
         g.content.add(s.add.image(x, y, 'pt', 'glow').setDisplaySize(190, 190).setTint(0xffe08a).setBlendMode('ADD'));
       const c = itemSlot(s, x, y, 108, it.rarity, EQUIP[it.base].icon, it.lvl);
-      (c.list[0] as Phaser.GameObjects.Image).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      const cell = c.list[0] as Phaser.GameObjects.Image;
+      cell.setInteractive({ useHandCursor: true }).on('pointerup', () => {
         this.sel = it.uid;
         it.isNew = false;
         bus.emit('sfx', 'click', 0.6);
         this.all();
       });
+      tip(cell, () => itemTip(it, this.hero), { tap: () => false }); // un appui choisit l'objet
       if (o) c.add(s.add.image(-34, 32, 'faces', o).setDisplaySize(44, 44));
       if (it.isNew) c.add(img(s, 42, -42, 'dot'));
       c.setSize(108, 108);
@@ -159,6 +162,9 @@ export class GearMenu extends Menu {
       o = ownerOf(it.uid),
       v = (l: number) => equipValue(b.value, it.rarity, l, b.stat),
       sv = (l: number) => equipValue(b.subValue!, it.rarity, l, b.sub!);
+    // toute la description, de la vignette à la dernière phrase, ouvre la fiche complète de l'objet
+    const top = y3 - 41 - 8;
+    c.add(tipZone(s, W / 2, (18 + top) / 2, W - 30, top - 18, () => itemTip(it, this.hero)));
     c.add([
       s.add
         .image(W / 2, 134 - up / 2, 'pt', 'glow')

@@ -6,7 +6,9 @@ import { heroStats, ownedHeroes, tal, talentPointsSpent, talentPointsTotal } fro
 import { levelSkill } from '../../systems/economy';
 import { spellText } from '../../systems/spells';
 import { bus } from '../../core/events';
+import { dec, full } from '../../utils/format';
 import { Box, Button, fit, fitBox, icon, img, slice, stack, title, txt } from '../components/kit';
+import { spellTip, tipOf, tipZone } from '../tips';
 import { Menu, Tabs, row } from './menu';
 
 const BRANCH = [
@@ -95,6 +97,17 @@ export class SkillsMenu extends Menu {
       l = tal(t.id),
       open = spent >= t.need,
       c = row(s, x, y, w, h);
+    const z = tipZone(s, w / 2, h / 2, w, h, () => ({
+      name: t.name,
+      icon: t.icon,
+      sub: `Niveau ${l} / ${t.max}`,
+      lines: [
+        ...(open ? [] : [{ text: `${t.need} points dans la branche requis`, color: '#ff9a8a' }]),
+        full(() => t.text(Math.max(1, l))),
+        ...(l && l < t.max ? [{ head: `Au niveau ${l + 1}` }, { text: full(() => t.text(l + 1)), color: '#a8e88a' }] : []),
+      ],
+    }));
+    c.add(z);
     // à gauche l'icône et son niveau, au centre le nom et l'effet, à droite le bouton
     c.add(img(s, 58, h / 2 - 15, 'slot_' + (l >= t.max ? 'legendaire' : l ? 'epique' : 'commun')).setDisplaySize(86, 86));
     const ic = icon(s, 58, h / 2 - 15, t.icon, 60);
@@ -121,6 +134,7 @@ export class SkillsMenu extends Menu {
           round: true,
           color: left ? 'green' : 'grey',
           icon: 'g_plus',
+          tip: { f: tipOf(z)!.f, at: z },
           sfx: 'levelup',
           cb: () => {
             if (talentPointsTotal() <= talentPointsSpent()) {
@@ -152,7 +166,7 @@ export class SkillsMenu extends Menu {
       room = cw - 372;
     const texts = list.map((d) => {
       const hs = heroStats(d.id),
-        info = `${d.name}, niv. ${S().heroes[d.id].skill}   ${d.skill.mana} mana   ${hs.cd.toFixed(1).replace('.', ',')} s`;
+        info = `${d.name}, niv. ${S().heroes[d.id].skill}   ${d.skill.mana} mana   ${dec(hs.cd, 1)} s`;
       return [
         fit(txt(s, 150, 0, d.skill.name, 25, { ox: 0, color: '#ffd98a' }), room),
         fit(txt(s, 150, 0, info, 18, { ox: 0, color: '#c9bcd8' }), room),
@@ -166,7 +180,10 @@ export class SkillsMenu extends Menu {
     list.forEach((d, i) => {
       const st = S().heroes[d.id],
         c = row(s, (i % cols) * (cw + 16), Math.floor(i / cols) * (rh + 12), cw, rh),
-        t = texts[i];
+        t = texts[i],
+        say = () => spellTip(heroStats(d.id), st.skill < 50 ? skillCost(st.skill, d.rarity) : undefined),
+        z = tipZone(s, cw / 2, rh / 2, cw, rh, say);
+      c.add(z);
       c.add(img(s, 76, rh / 2, 'slot_' + d.rarity).setDisplaySize(118, 118));
       c.add(s.add.image(76, rh / 2, 'skills', d.id).setDisplaySize(94, 94));
       stack((rh - high(t)) / 2, -6, ...t);
@@ -178,6 +195,7 @@ export class SkillsMenu extends Menu {
           size: 22,
           cost: skillCost(st.skill, d.rarity),
           hold: 'sort:' + d.id,
+          tip: { f: say, at: z },
           sfx: 'arcane',
           cb: () => levelSkill(d.id),
         });

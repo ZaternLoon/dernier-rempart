@@ -14,7 +14,7 @@ src/
   effects/             effets, particules, décor à plusieurs plans
   audio/               musique en fondu, effets avec limite de voix
   scenes/              Boot, Load, Title, Game (combat), Ui (par-dessus), Sys (sauvegarde, son)
-  ui/                  composants, affichage de combat et de camp, 10 menus, fenêtres, tutoriel
+  ui/                  composants, affichage de combat et de camp, 10 menus, fenêtres, infobulles, tutoriel
   gallery/             galerie des assets (galerie.html)
 ```
 Les systèmes communiquent par `core/events.ts`. La simulation (`combat/battle.ts`) ne connaît pas les menus : elle annonce `won`, `lost`, `boss`, `wave`, et l'interface réagit.
@@ -22,6 +22,16 @@ Les systèmes communiquent par `core/events.ts`. La simulation (`combat/battle.t
 ## Repère et écrans
 Hauteur logique fixe de 1080. La largeur suit l'écran, de 1440 (4:3) à 2560 (21:9), sans bandes noires. Les encoches sont évitées par `env(safe-area-inset-*)`. Sous 520 px de haut, les petits textes grossissent.
 Sur un téléphone tenu debout, l'affiche `#tourner` (`index.html`, `style.css`, `app/invite.ts`) couvre le jeu. Un appui demande le plein écran, puis le verrou en paysage : les navigateurs exigent un geste du joueur et n'acceptent le verrou qu'en plein écran. Rien n'est demandé au chargement. Là où le verrou n'existe pas (iPhone, iPad, Firefox pour Android avant la version 144) ou reste sans effet, l'affiche invite à tourner le téléphone et propose de jouer sans le tourner. Le plein écran porte sur toute la page, et non sur le seul canvas, pour que l'affiche, les messages et la fenêtre du code de sauvegarde restent visibles.
+
+## Infobulles et nombres entiers
+À l'écran, `num()` abrège : « 35,4K ». `full(() => texte)` (`utils/format.ts`) évalue le même texte en écrivant ses nombres en entier : « 35 412 ». L'affichage et l'infobulle partagent donc une seule fonction et ne peuvent pas se contredire. Un nombre à décimales s'écrit avec `dec()` ou `pct()`, jamais avec `toFixed()`, pour en profiter.
+
+`ui/tips.ts` décrit le contenu, `ui/components/bubble.ts` l'affiche. Pour expliquer un nombre : `tipZone(scène, x, y, largeur, hauteur, () => ({ name, big, lines }))`, posée avant les boutons qu'elle entoure ; ou `tip(objet, …)` sur un objet déjà sensible. Le contenu est relu tant que la bulle est ouverte.
+- À la souris, la bulle s'ouvre au survol. Au doigt, un appui l'ouvre, le suivant la ferme.
+- Un bouton garde son rôle : au doigt, il n'explique son prix que s'il est éteint ou trop cher (`tap`). La carte qui l'entoure donne toujours ce prix.
+- La fiche d'un objet (`itemTip`) compare avant et après avec les calculs du jeu (`wearing`, `systems/stats.ts`), sans formule à part.
+
+`npm run test:affichage` ouvre et mesure toutes les infobulles de chaque écran.
 
 ## Application installée
 `public/manifest.webmanifest` donne le nom, les icônes (`public/icones`, fabriquées par `tools/ui/app.py`), le plein écran et le paysage. Ses adresses sont relatives : il fonctionne dans n'importe quel sous-dossier. Il n'a pas de champ `id` : l'identité de l'application est alors son adresse de départ. Changer `start_url` en ferait une autre application pour ceux qui l'ont installée.

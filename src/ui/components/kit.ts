@@ -3,6 +3,7 @@ import { bus } from '../../core/events';
 import type { Cost, Resource } from '../../data/types';
 import { RES, canPay } from '../../systems/economy';
 import { num } from '../../utils/format';
+import { TipRef, costTip, gains, tip } from '../tips';
 
 /** Briques d'interface : toutes reposent sur l'atlas `ui` (9-slice peints) et l'atlas `icons`. */
 type GO = Phaser.GameObjects.GameObject;
@@ -131,6 +132,8 @@ export interface BtnOpt {
   round?: boolean;
   atlas?: string;
   costSize?: number;
+  /** infobulle ; sans elle, un bouton à prix annonce son prix exact */
+  tip?: Omit<TipRef, 'tap'>;
 }
 
 /**
@@ -228,6 +231,13 @@ export class Button extends Phaser.GameObjects.Container {
     }
     this.setSize(w, h);
     this.setInteractive({ useHandCursor: true });
+    // au doigt, un bouton agit : il n'explique son prix que s'il ne peut pas servir
+    const mute = () => !this.enabled || (!!this.costBox && !this.costBox.gain && !canPay(this.costBox.cost));
+    if (o.tip) tip(this, o.tip.f, { at: o.tip.at, tap: mute });
+    else if (hasCost) {
+      const name = () => this.label?.text ?? 'Prix';
+      tip(this, () => (o.gain ? { name: name(), lines: gains(this.costBox!.cost) } : costTip(name(), this.costBox!.cost)), { tap: mute });
+    }
     this.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.enabled) {
         bus.emit('sfx', 'deny');

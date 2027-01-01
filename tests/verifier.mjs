@@ -7,7 +7,7 @@ import { pathToFileURL } from 'url';
 const A = 'public/assets/', bad = [], ok = [];
 const check = (c, m) => (c ? ok : bad).push(m);
 const out = path.join(os.tmpdir(), `dr-test-${process.pid}.mjs`);
-await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/data/changelog';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num} from './src/utils/format';export {Timed} from './src/utils/timed';export * from './src/systems/stats';export * from './src/systems/spells';export {colonyRate} from './src/systems/economy';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
+await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/data/changelog';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num,dec,pct,time,full} from './src/utils/format';export {itemTip,upgradeTip,spellTip,costTip,bonusText} from './src/ui/tips';export {Timed} from './src/utils/timed';export * from './src/systems/stats';export * from './src/systems/spells';export {colonyRate} from './src/systems/economy';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
 globalThis.localStorage = (() => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; })();
 const D = await import(pathToFileURL(out).href);
 const has = (f) => check(fs.existsSync(A + f) && fs.statSync(A + f).size > 200, 'fichier ' + f);
@@ -123,6 +123,38 @@ for (const q of [null, 12, [], {}, { res: {} }, 'x']) { let no = false; try { D.
   });
   // les nombres annoncés à la sortie sont ceux du jeu
   const dit = L.at(-1).notes.flatMap((n) => n.items).join(' '); if (L.length === 1) for (const t of [`${D.HEROES.length} héros de ${new Set(D.HEROES.map((h) => h.cls)).size} classes`, `${D.ENEMIES.length} créatures et ${D.BOSSES.length} boss`, `${D.ENVS.length} territoires`, `${D.COLONIES.length} colonies`]) check(dit.includes(t), 'journal : ' + t);
+}
+
+// nombres en entier (infobulles) : l'affichage court ne change pas, l'entier donne tous les chiffres
+{
+  const n = (t) => t.replace(/\u00a0/g, ' ');
+  for (const [v, court, entier] of [[0, '0', '0'], [7.5, '7,5', '7,5'], [95.97, '95', '95,9'], [999.99, '999', '999,9'], [1234, '1,23K', '1 234'], [35412.6, '35,4K', '35 412'], [999999, '1,00M', '999 999'], [1e9, '1,00Md', '1 000 000 000'], [123456789012, '123Md', '123 456 789 012'], [-35412, '-35,4K', '-35 412'], [1e40, '1,00e40', '1,00e40'], [Infinity, '∞', '∞'], [NaN, '0', '0']]) {
+    check(D.num(v) === court, `nombre court ${v} : ${D.num(v)}`); check(n(D.full(() => D.num(v))) === entier, `nombre entier ${v} : ${D.full(() => D.num(v))}`);
+  }
+  check(D.pct(0.21, 1) === '21,0 %' && D.full(() => D.pct(0.21, 1)) === '21 %' && D.full(() => D.pct(0.12345)) === '12,35 %', 'pourcentages'); check(D.time(7384) === '2 h 03' && D.full(() => D.time(7384)) === '2 h 03 min 04 s', 'durées');
+  try { D.full(() => { throw 0; }); } catch { /* voulu */ } check(D.num(35412) === '35,4K', 'affichage court rétabli après une erreur');
+  let e = 1; for (let i = 0; i < 400; i++) { e *= 1.19; const t = n(D.full(() => D.num(e))); if (e < 1e33) check(Math.abs(+t.replace(/ /g, '').replace(',', '.') - e) <= Math.max(1, e * 1e-12), `entier fidèle ${e}`); }
+}
+// fiche d'un objet : « avant → après » est ce que le héros obtient vraiment une fois l'objet porté, et la lire ne change rien à la partie
+{
+  const s = (D.save.data = D.fresh()); s.best = 99; let uid = 0; const types = { aldric: 'melee', elwyn: 'ranged' };
+  for (const h of Object.keys(types)) s.heroes[h] = { lvl: 34, stars: 2, skill: 9, gear: {} }; s.slots = ['elwyn', 'aldric', ...Array(7).fill(null)];
+  for (const base of Object.keys(D.EQUIP)) for (const [rarity, lvl] of [['commun', 1], ['epique', 12], ['mythique', 30]]) s.items.push({ uid: ++uid, base, rarity, lvl });
+  const nb = (t) => (t ? n2(t) : NaN), n2 = (t) => +t.replace(/[\u00a0+%s ]/g, '').replace(',', '.');
+  for (const it of s.items) for (const h of Object.keys(types)) for (const porte of [undefined, s.items.find((q) => D.EQUIP[q.base].slot === D.EQUIP[it.base].slot && q.uid !== it.uid).uid, it.uid]) {
+    const slot = D.EQUIP[it.base].slot, nom = `fiche ${it.base} ${it.rarity} ${h}`; s.heroes[h].gear = porte ? { [slot]: porte } : {}; const avant = JSON.stringify(s), f = D.itemTip(it, h); check(JSON.stringify(s) === avant, nom + ' : partie intacte');
+    const texte = JSON.stringify(f); check(!/undefined|NaN|null/.test(texte), nom + ' : texte ' + texte.slice(0, 80)); const b = D.EQUIP[it.base]; check(texte.includes(D.bonusText(b.stat, D.equipValue(b.value, it.rarity, it.lvl, b.stat))) && (!b.sub || texte.includes(D.bonusText(b.sub, D.equipValue(b.subValue, it.rarity, it.lvl, b.sub)))), nom + ' : tous les bonus');
+    const lit = (k) => f.lines.find((l) => Array.isArray(l) && l[0] === k)?.[1].split(' → '), vrai = (g) => { s.heroes[h].gear = g ? { [slot]: g } : {}; const a = D.army(); return { st: D.heroStats(h, a), or: a.gold }; }, x = vrai(porte === it.uid ? undefined : porte), y = vrai(it.uid);
+    for (const [k, g] of [['Dégâts', (q) => q.st.dmg], ['Attaques par seconde', (q) => q.st.rate], ['Vie', (q) => q.st.hp], ['Chances de critique', (q) => q.st.crit * 100], ['Dégâts critiques', (q) => q.st.critDmg * 100], ['Recharge du sort', (q) => q.st.cd], ['Bonus contre les boss', (q) => (q.st.boss - 1) * 100], ['Bonus d’or du château', (q) => (q.or - 1) * 100], ['Puissance', (q) => q.st.power]]) {
+      if (k === 'Vie' && types[h] === 'ranged') continue; const l = lit(k), change = Math.abs(g(x) - g(y)) > 1e-6 * Math.max(1, g(x)); check(!!l === change, `${nom} : ${k} ${change ? 'absent' : 'en trop'}`);
+      if (l) check([[l[0], g(x)], [l[1], g(y)]].every(([t, v]) => Math.abs(nb(t) - v) <= Math.max(0.11, 1.001 * (v >= 1000))), `${nom} : ${k} ${l} au lieu de ${g(x)} → ${g(y)}`);
+    }
+    s.heroes[h].gear = {};
+  }
+  // améliorations, sorts : aucun texte vide, et le prix annoncé est celui qui est demandé
+  for (const u of D.UPGRADES) for (const l of [0, 1, 37, u.max - 1, u.max]) { s.upgrades[u.id] = l; const t = D.upgradeTip(u.id)(), j = JSON.stringify(t); check(!/undefined|NaN/.test(j) && t.lines[0].length > 3, `infobulle ${u.id} ${l}`); }
+  s.upgrades = { castle: 51, arrow: 1 }; s.res.gold = 100; const t = D.upgradeTip('castle')(), prix = D.UPGRADES.find((u) => u.id === 'castle').cost(51).gold, ligne = (k) => nb(t.lines.find((l) => Array.isArray(l) && l[0] === k)?.[1]); check(ligne('Or') === Math.floor(prix), 'infobulle : prix du château'); check(Math.abs(ligne('Il vous manque') - (prix - 100)) <= 1, 'infobulle : somme manquante');
+  for (const h of D.HEROES) { s.heroes[h.id] ??= { lvl: 30, stars: 2, skill: 9, gear: {} }; const j = JSON.stringify(D.spellTip(D.heroStats(h.id), { crystals: 12 })); check(!/undefined|NaN/.test(j), 'infobulle du sort : ' + h.id); }
 }
 
 // application installée : manifeste, icônes à la bonne taille, adresses relatives (le jeu vit dans un sous-dossier)

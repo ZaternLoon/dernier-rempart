@@ -6,8 +6,9 @@ import { S } from '../../systems/save';
 import { achReady, achStep, achValue, claimAch } from '../../systems/progress';
 import { armyPower, army } from '../../systems/stats';
 import { bus } from '../../core/events';
-import { num, pct, time } from '../../utils/format';
+import { dec, full, num, pct, time } from '../../utils/format';
 import { Bar, Box, Button, CostView, fit, fitBox, icon, img, phone, stack, title, txt } from '../components/kit';
+import { gains, tipOf, tipZone } from '../tips';
 import { Menu, Tabs, kv, row } from './menu';
 
 /** Succès à paliers, avec récompenses à réclamer. */
@@ -36,8 +37,16 @@ export class AchievementsMenu extends Menu {
         n = a.steps[Math.min(st, a.steps.length - 1)],
         v = achValue(a),
         ready = achReady(a);
-      const c = row(s, (i % cols) * (cw + 16), 6 + Math.floor(i / cols) * (rh + 12), cw, rh, ready ? 'plate' : 'inset');
+      const c = row(s, (i % cols) * (cw + 16), 6 + Math.floor(i / cols) * (rh + 12), cw, rh, ready ? 'plate' : 'inset'),
+        z = tipZone(s, cw / 2, rh / 2, cw, rh, () => ({
+          name: a.name,
+          icon: a.icon,
+          sub: done ? 'Tous les paliers sont atteints' : a.desc(n),
+          big: done ? full(() => num(v)) : full(() => `${num(Math.min(v, n))} / ${num(n)}`),
+          lines: done ? [] : [{ head: 'Récompense' }, ...gains(a.reward(st))],
+        }));
       c.add([
+        z,
         img(s, 74, rh / 2, 'slot_' + ['commun', 'rare', 'epique', 'legendaire', 'mythique'][Math.min(4, st)]).setDisplaySize(
           116,
           116,
@@ -62,6 +71,7 @@ export class AchievementsMenu extends Menu {
             label: 'Réclamer',
             size: 25,
             cost: a.reward(st),
+            tip: { f: tipOf(z)!.f, at: z },
             sfx: 'levelup',
             cb: () => {
               const g = claimAch(a);
@@ -124,50 +134,50 @@ export class StatsMenu extends Menu {
       W = (this.R - this.L - 32) / 3,
       top = this.T + 80,
       H = this.B - top;
-    const pages: [string, string, [string, string][]][] = [
+    const pages: [string, string, [string, () => string, string?][]][] = [
       [
         'Campagne',
         'wave',
         [
-          ['Meilleure vague', String(S().best)],
-          ['Vagues repoussées', num(t.waves)],
-          ['Défaites', num(t.defeats)],
-          ['Ennemis vaincus', num(t.kills)],
-          ['Boss terrassés', num(t.bosses)],
-          ['Or gagné', num(t.gold)],
-          ['Coffres ouverts', num(t.chests)],
-          ['Fusions réussies', num(t.merges)],
-          ['Temps de jeu', time(t.time)],
+          ['Meilleure vague', () => String(S().best), 'La plus haute vague gagnée.'],
+          ['Vagues repoussées', () => num(t.waves), 'Toutes vos victoires, vagues rejouées comprises.'],
+          ['Défaites', () => num(t.defeats)],
+          ['Ennemis vaincus', () => num(t.kills)],
+          ['Boss terrassés', () => num(t.bosses)],
+          ['Or gagné', () => num(t.gold)],
+          ['Coffres ouverts', () => num(t.chests)],
+          ['Fusions réussies', () => num(t.merges)],
+          ['Temps de jeu', () => time(t.time)],
         ],
       ],
       [
         'Combat',
         'arms',
         [
-          ['Puissance de l’armée', num(armyPower())],
-          ['Dégâts infligés', num(t.damage)],
-          ['Plus gros coup', num(t.maxHit)],
-          ['Coups critiques', num(t.crits)],
-          ['Flèches tirées', num(t.arrows)],
-          ['Compétences lancées', num(t.skills)],
-          ['Chances de critique', pct(a.crit, 1)],
-          ['Dégâts critiques', pct(a.critDmg)],
-          ['Bonus contre les boss', '+' + pct(a.boss - 1)],
+          ['Puissance de l’armée', () => num(armyPower())],
+          ['Dégâts infligés', () => num(t.damage)],
+          ['Plus gros coup', () => num(t.maxHit)],
+          ['Coups critiques', () => num(t.crits)],
+          ['Flèches tirées', () => num(t.arrows)],
+          ['Compétences lancées', () => num(t.skills)],
+          ['Chances de critique', () => pct(a.crit, 1)],
+          ['Dégâts critiques', () => pct(a.critDmg)],
+          ['Bonus contre les boss', () => '+' + pct(a.boss - 1)],
         ],
       ],
       [
         'Royaume',
         'up_tower',
         [
-          ['Vie du château', num(a.castleHp)],
-          ['Réparation par seconde', pct(a.regen * a.heal, 2)],
-          ['Mana maximum', num(a.mana)],
-          ['Mana par seconde', a.manaRegen.toFixed(1).replace('.', ',')],
-          ['Archers en poste', String(a.archers)],
-          ['Dégâts par flèche', num(a.archerDmg)],
-          ['Tirs par seconde', (a.archers * a.archerRate).toFixed(1).replace('.', ',')],
-          ['Bonus d’or', '+' + pct(a.gold - 1)],
-          ['Début de la garde', new Date(t.started).toLocaleDateString('fr-FR')],
+          ['Vie du château', () => num(a.castleHp)],
+          ['Réparation par seconde', () => pct(a.regen * a.heal, 2)],
+          ['Mana maximum', () => num(a.mana)],
+          ['Mana par seconde', () => dec(a.manaRegen, 1)],
+          ['Archers en poste', () => String(a.archers)],
+          ['Dégâts par flèche', () => num(a.archerDmg)],
+          ['Tirs par seconde', () => dec(a.archers * a.archerRate, 1)],
+          ['Bonus d’or', () => '+' + pct(a.gold - 1)],
+          ['Début de la garde', () => new Date(t.started).toLocaleDateString('fr-FR')],
         ],
       ],
     ];
@@ -175,7 +185,7 @@ export class StatsMenu extends Menu {
       const c = row(s, this.L + i * (W + 16), top, W, H, 'plate');
       c.add([icon(s, 62, 54, ic, 68), title(s, 108, 52, n, 31, { ox: 0 })]);
       const st = (H - 120) / l.length;
-      l.forEach(([k, v], j) => {
+      l.forEach(([k, v, note], j) => {
         const y = 124 + j * st;
         if (j % 2 === 0)
           c.add(
@@ -185,7 +195,8 @@ export class StatsMenu extends Menu {
               .setTint(0x7a8cff)
               .setAlpha(0.1),
           );
-        c.add(kv(s, 28, y, W - 56, k, v, 23));
+        c.add(kv(s, 28, y, W - 56, k, v(), 23));
+        c.add(tipZone(s, W / 2, y, W - 30, st, () => ({ name: k, big: full(v), lines: note ? [note] : [] })));
       });
       this.body.add(c);
     });

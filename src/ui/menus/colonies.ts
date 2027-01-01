@@ -4,8 +4,9 @@ import { ENVS } from '../../data/environments';
 import { S } from '../../systems/save';
 import { RES, buyColony, collect, colonyCap, colonyRate } from '../../systems/economy';
 import { bus } from '../../core/events';
-import { num } from '../../utils/format';
+import { dec, full, num } from '../../utils/format';
 import { Bar, Box, Button, fit, icon, img, phone, slice, tallest, title, txt } from '../components/kit';
+import { Line, Tip, price, tip, tipZone } from '../tips';
 import { Menu } from './menu';
 import type { Resource } from '../../data/types';
 
@@ -13,6 +14,9 @@ import type { Resource } from '../../data/types';
 const LOW = 196;
 const STOCK = 54;
 const LINE = 66;
+
+/** Production par minute : deux décimales quand elle est faible. */
+const rate = (v: number) => (v < 10 ? dec(v, 2) : num(v));
 
 /** Carte du royaume : huit colonies à fonder, développer et récolter. */
 export class ColoniesMenu extends Menu {
@@ -36,6 +40,21 @@ export class ColoniesMenu extends Menu {
     this.win.once('destroy', () => tick.remove());
   }
 
+  /** Réserve d'une colonie : ce qui attend, ce qu'elle peut contenir, ce qu'elle produit. */
+  private reserve(q: ColonyDef): Tip {
+    const v = Math.floor(S().stock[q.id] ?? 0),
+      r = q.prod!.res;
+    return {
+      name: q.name,
+      icon: RES[r].icon,
+      sub: 'En réserve',
+      big: full(() => num(v)),
+      lines: [
+        ['Réserve pleine', full(() => num(Math.round(colonyCap(q.id))))],
+        ['Par minute', full(() => rate(colonyRate(q.id)))],
+      ],
+    };
+  }
   private drawMap() {
     const s = this.s,
       c = this.map,
@@ -72,14 +91,15 @@ export class ColoniesMenu extends Menu {
         );
       const b = s.add.image(x, y, 'b:' + q.image);
       const z = (2 * r) / Math.max(b.width, b.height);
+      const pick = () => {
+        this.sel = q.id;
+        bus.emit('sfx', 'click', 0.6);
+        this.drawMap();
+        this.detail();
+      };
       b.setScale(z * (on ? 1.12 : 1))
         .setInteractive({ useHandCursor: true })
-        .on('pointerup', () => {
-          this.sel = q.id;
-          bus.emit('sfx', 'click', 0.6);
-          this.drawMap();
-          this.detail();
-        });
+        .on('pointerup', pick);
       if (!l) b.setTint(open ? 0xb8a8c8 : 0x3a3050).setAlpha(open ? 0.85 : 0.9);
       c.add(b);
       if (!open) c.add(icon(s, x, y, 'lock', 62 * f));
@@ -100,7 +120,12 @@ export class ColoniesMenu extends Menu {
         const bb = s.add.container(x, Math.max(44, y - r - 13)), // jamais sous le cadre de la carte
           pw = phone() ? 158 : 140,
           t = txt(s, pw / 2 - 48, -2, '', 20).setData('w', pw - 54);
-        bb.add([slice(s, pw / 2 - 66, 0, pw, 46, 'pill'), icon(s, -40, -2, RES[q.prod.res].icon, 38), t]);
+        // l'étiquette recouvre le haut du bâtiment : elle le sélectionne aussi
+        const lab = tip(s.add.zone(pw / 2 - 66, 0, pw, 46).setInteractive({ useHandCursor: true }), () => this.reserve(q)).on(
+          'pointerup',
+          pick,
+        );
+        bb.add([lab, slice(s, pw / 2 - 66, 0, pw, 46, 'pill'), icon(s, -40, -2, RES[q.prod.res].icon, 38), t]);
         c.add(bb);
         this.bubbles.push({ c: q, t, b: bb });
       }
@@ -175,8 +200,9 @@ export class ColoniesMenu extends Menu {
     c.add(fit(txt(s, W / 2, foot + 65, place, 20, { color: '#ffd98a' }), W - 60));
     c.add(txt(s, W / 2, foot + 82 + dh / 2, q.desc, 20, { wrap: W - 60, color: '#e6dcf4', stroke: 3 }));
     let y = foot + 86 + dh + LINE / 2;
-    const line = (ic: string, a: string, n?: string) => {
+    const line = (ic: string, a: string, n: string | undefined, say: () => Tip) => {
       c.add([
+        tipZone(s, W / 2, y, W - 44, LINE - 6, say),
         slice(s, W / 2, y, W - 44, LINE - 6, 'inset'),
         icon(s, 56, y - 1, ic, 44),
         fit(txt(s, 88, y - 1, a, 21, { ox: 0 }), n ? W - 246 : W - 126),
@@ -184,16 +210,37 @@ export class ColoniesMenu extends Menu {
       if (n) c.add(fit(txt(s, W - 38, y - 1, n, 20, { ox: 1, color: '#a8e88a' }), 112));
       y += LINE;
     };
-    const f = (v: number) => (v < 10 ? v.toFixed(2).replace('.', ',') : num(v));
+    const more = l > 0 && l < COLONY_MAX;
+    const next = (): Line[] =>
+      open && l < COLONY_MAX ? [{ head: l ? `Prix du niveau ${l + 1}` : 'Prix de la fondation' }, ...price(q.cost(l))] : [];
     if (q.prod) {
       const r = q.prod.res,
         m = l ? colonyRate(q.id) / q.prod.perMin(l) : 1;
-      line(RES[r].icon, `${f(q.prod.perMin(Math.max(1, l)) * m)} par minute`, l ? '→ ' + f(q.prod.perMin(l + 1) * m) : undefined);
+      const now = q.prod.perMin(Math.max(1, l)) * m,
+        then = q.prod.perMin(l + 1) * m;
+      line(RES[r].icon, `${rate(now)} par minute`, l ? '→ ' + rate(then) : undefined, () => ({
+        name: 'Production',
+        icon: RES[r].icon,
+        sub: `${RES[r].name}, par minute`,
+        big: full(() => rate(now)),
+        lines: [...(more ? [[`Au niveau ${l + 1}`, full(() => rate(then)), '#a8e88a'] as Line] : []), ...next()],
+      }));
     }
-    if (q.buff) line('up_tome', q.buff.text(Math.max(1, l)));
+    if (q.buff) {
+      const b = q.buff;
+      line('up_tome', b.text(Math.max(1, l)), undefined, () => ({
+        name: 'Bonus de la colonie',
+        icon: 'up_tome',
+        lines: [
+          full(() => b.text(Math.max(1, l))),
+          ...(more ? ([{ head: `Au niveau ${l + 1}` }, { text: full(() => b.text(l + 1)), color: '#a8e88a' }] as Line[]) : []),
+          ...next(),
+        ],
+      }));
+    }
     if (l && q.prod) {
       this.stock = new Bar(s, W / 2, y - LINE / 2 + STOCK / 2, W - 52, 46, 'gold');
-      c.add(this.stock);
+      c.add([tipZone(s, W / 2, this.stock.y, W - 52, 46, () => this.reserve(q)), this.stock]);
       this.refresh();
       c.add(
         new Button(s, W / 2, H - 156, W - 44, 72, {

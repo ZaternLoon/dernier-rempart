@@ -2,7 +2,7 @@
 import { supportMult } from '../config/balance';
 import { SUMMONS } from '../data/enemies';
 import type { SkillKind } from '../data/types';
-import { num, pct } from '../utils/format';
+import { dec, num, pct } from '../utils/format';
 import { Army, HeroStats, army } from './stats';
 
 /** Sorts d'attaque : nombre de coups, et part des dégâts du sort portée par chacun. */
@@ -69,7 +69,7 @@ export const haste = (h: HeroStats) => support(h);
 export const callPower = (h: HeroStats, a: Army, k: number) => h.skillDmg * k * a.summon;
 
 const full = (v: number) => pct(Math.min(1, v));
-const x = (v: number) => v.toFixed(1).replace('.', ',');
+const x = (v: number) => dec(v, 1);
 /** Effet réel d'une compétence, en chiffres, pour le héros tel qu'il est. */
 export function spellText(h: HeroStats, a = army()): string {
   const k = h.def.skill.kind;

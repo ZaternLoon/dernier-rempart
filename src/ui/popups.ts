@@ -27,6 +27,7 @@ import {
   veil,
 } from './components/kit';
 import { heroArt } from './components/hero';
+import { resTip, tipZone } from './tips';
 import { Menu } from './menus/menu';
 
 /** Gloire tournante : douze faisceaux peints autour d'un halo. */
@@ -69,6 +70,14 @@ function gainRow(s: Phaser.Scene, c: Cost, size = 78): Box {
         RES[q].icon,
       ),
       txt(s, x, size * 0.9, '+' + num(c[q]!), size * 0.34),
+      tipZone(
+        s,
+        x,
+        size * 0.2,
+        size * 1.7,
+        size * 1.9,
+        resTip(q, () => c[q]!, '+'),
+      ),
     ]);
   });
   return b;

@@ -2,10 +2,11 @@ import type Phaser from 'phaser';
 import { CHESTS, RES, TRADES, claimDaily, dailyReady, openChest, pay, gain } from '../../systems/economy';
 import { S } from '../../systems/save';
 import { bus } from '../../core/events';
-import { num, time } from '../../utils/format';
+import { full, num, time } from '../../utils/format';
 import { loop } from '../../utils/tween';
-import type { Resource } from '../../data/types';
+import type { Cost, Resource } from '../../data/types';
 import { Box, Button, CostView, fit, fitBox, icon, phone, slice, stack, title, txt } from '../components/kit';
+import { Tip, costTip, gains, price, resTip, tipZone } from '../tips';
 import { Menu, row } from './menu';
 
 const SRC: Record<Resource, string> = {
@@ -14,6 +15,12 @@ const SRC: Record<Resource, string> = {
   crystals: 'Boss, colonies, recyclage',
   stardust: 'Boss, recyclage, observatoire',
 };
+
+/** Échange : ce que l'on donne, ce que l'on reçoit. */
+const swap = (give: Cost, get: Cost) => (): Tip => ({
+  name: 'Échange',
+  lines: [{ head: 'Vous donnez' }, ...price(give), { head: 'Vous recevez' }, ...gains(get)],
+});
 
 /** Ressources : trésor, présent quotidien, coffres et troc. Aucun achat réel. */
 export class ShopMenu extends Menu {
@@ -47,13 +54,30 @@ export class ShopMenu extends Menu {
         }),
       ].map((q) => fit(q, rw - 126));
       stack((TOP - t.reduce((a, q) => a + q.displayHeight - 10, 10)) / 2 - 1, -10, ...t);
-      c.add([icon(s, 62, TOP / 2 - 1, RES[k].icon, 84), ...t]);
+      c.add([
+        icon(s, 62, TOP / 2 - 1, RES[k].icon, 84),
+        ...t,
+        tipZone(
+          s,
+          rw / 2,
+          TOP / 2,
+          rw,
+          TOP,
+          resTip(k, () => Math.floor(S().res[k] + 0.01)),
+        ),
+      ]);
       b.add(c);
     });
     const y = this.T + 4 + TOP + 14,
       ch = this.B - y - 14 - LOW,
       cw = (W - 48) / 4;
-    const daily = dailyReady();
+    const daily = dailyReady(),
+      left = () => time((S().daily + 20 * 3600e3 - Date.now()) / 1000),
+      gift = (): Tip => ({
+        name: 'Présent du roi',
+        icon: 'up_sack',
+        ...(daily ? { lines: ['Votre présent vous attend.'] } : { sub: 'Prochain présent dans', big: full(left) }),
+      });
     this.card(
       this.L,
       y,
@@ -63,12 +87,14 @@ export class ShopMenu extends Menu {
       'up_sack',
       'rare',
       'Gemmes, cristaux et or,\nune fois par jour',
+      gift,
       (x, yy, w) => {
         const q = new Button(s, x, yy, w, 92, {
           color: daily ? 'green' : 'grey',
           label: daily ? 'Recevoir' : 'Revenez dans',
           size: 26,
-          sub: daily ? undefined : time((S().daily + 20 * 3600e3 - Date.now()) / 1000),
+          sub: daily ? undefined : left(),
+          tip: { f: gift },
           sfx: 'chest',
           cb: () => {
             const g = claimDaily();
@@ -89,12 +115,14 @@ export class ShopMenu extends Menu {
         ['chest', 'chest_royal', 'chest_astral'][i],
         ['commun', 'rare', 'epique'][i],
         c.desc,
+        () => costTip(c.name, c.cost),
         (x, yy, w) => {
           const q = new Button(s, x, yy, w, 92, {
             color: 'gold',
             label: 'Ouvrir',
             size: 27,
             cost: c.cost,
+            tip: { f: () => costTip(c.name, c.cost) },
             sfx: 'chest',
             cb: () => {
               const r = openChest(i);
@@ -112,13 +140,16 @@ export class ShopMenu extends Menu {
     const tw = (W - 40 - 48) / 4;
     TRADES.forEach((t, i) => {
       const x = this.L + 20 + i * (tw + 16) + tw / 2,
-        g = t.get();
+        g = t.get(),
+        deal = swap(t.give, g);
+      b.add(tipZone(s, x, ty + 86, tw - 20, 64, deal));
       b.add(new CostView(s, x, ty + 86, g, 38, false, tw - 20));
       const q = new Button(s, x, ty + th - 14 - TRADE / 2, tw - 20, TRADE, {
         color: 'blue',
         label: 'Échanger',
         size: 22,
         cost: t.give,
+        tip: { f: deal },
         sfx: 'buy',
         cb: () => {
           if (pay(t.give)) {
@@ -140,6 +171,7 @@ export class ShopMenu extends Menu {
     ic: string,
     rar: string,
     desc: string,
+    say: () => Tip,
     btn: (x: number, y: number, w: number) => Button,
   ) {
     const s = this.s,
@@ -157,6 +189,7 @@ export class ShopMenu extends Menu {
     c.add([
       g,
       i,
+      tipZone(s, w / 2, h / 2, w, h, say),
       fit(title(s, w / 2, 36, name, 26), w - 40),
       // entre l'illustration et le bouton
       fitBox(

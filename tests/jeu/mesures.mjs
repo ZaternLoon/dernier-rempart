@@ -9,6 +9,7 @@
 //   proportions    une image est étirée
 //   hors écran     un texte ou un bouton sort de l'écran
 //   illisible      un texte fait moins de 9 px (arrondis) à l'écran
+// Puis chaque infobulle accessible est ouverte et mesurée à son tour (une même bulle au même endroit ne l'est qu'une fois).
 export function relever() {
   const j = window.jeu, W = j.scale.width, H = j.scale.height, ecran = j.canvas.getBoundingClientRect().height / H;
   const cache = (window.__encre ??= new Map());
@@ -37,6 +38,7 @@ export function relever() {
   const visite = (o, al, clip, btn, anc) => {
     if (!o.visible || al * o.alpha < 0.05) return;
     const a = al * o.alpha, m = o.getWorldTransformMatrix(), t = o.type, k = ++ordre;
+    if (o.input?.enabled && window.M?.tips.tipOf(o)) L.push({ k, g: 'aide', o, r: coupe(rect(o, m), clip), btn, anc });
     if (o.thumb && o.content) { // zone défilante
       const z = [m.tx, m.ty, m.tx + o.w * m.scaleX, m.ty + o.h * m.scaleY];
       visite(o.content, a, z, btn, [...anc, k]); visite(o.thumb, a, clip, btn, [...anc, k]); return;
@@ -79,10 +81,12 @@ export function relever() {
   const sc = j.scene.getScenes(true).concat(j.scene.getScenes(false).filter((s) => s.sys.isVisible() && s.sys.isPaused())).filter((s) => ['Title', 'Ui', 'Load'].includes(s.scene.key));
   for (const s of sc) { s.children.depthSort(); for (const o of s.children.list) visite(o, 1, null, null, []); }
   // ce qui se trouve sous le dernier voile est volontairement masqué
-  const v = L.findLast((q) => q.g === 'voile')?.k ?? 0, T = L.filter((q) => q.k > v);
-  const out = [], dit = (type, a, b, v, r) => out.push({ type, a, b, v: Math.round(v * 10) / 10, r: r.map(Math.round) });
+  const v = L.findLast((q) => q.g === 'voile')?.k ?? 0;
+  let bulle = '';
+  const out = [], dit = (type, a, b, v, r) => out.push({ type: bulle + type, a, b, v: Math.round(v * 10) / 10, r: r.map(Math.round) });
   const croise = (a, b) => [Math.min(a[2], b[2]) - Math.max(a[0], b[0]), Math.min(a[3], b[3]) - Math.max(a[1], b[1])];
   const dans = (x, y, r) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
+  const juger = (T) => {
   // une vignette porte volontairement son niveau, un sort son coût : même conteneur, avec un cadre « slot »
   const porte = new Set(T.filter((q) => q.g === 'image' && /^slot_/.test(q.n)).map((q) => q.anc.at(-1)));
   const voisine = (a, q) => a.n !== '?' && (/^(icons|faces|skills)$/.test(q.key) || /^(round|check|pin|dot|knob)/.test(q.n)) && !(porte.has(a.anc.at(-1)) && a.anc.at(-1) === q.anc.at(-1) && L.nb[a.anc.at(-1)] <= 12);
@@ -118,5 +122,20 @@ export function relever() {
     const [x, y] = croise(a.r, q.r); if (x > 3 && y > 3) dit('image/image', a.n, q.n, Math.min(x, y), a.r);
   }
   for (const q of images) if (!q.tourne && !/^hp_(green|red|blue)$/.test(q.n) && Math.abs(q.sx / q.sy - 1) > 0.02) dit('proportions', q.key + '/' + q.n, '', (q.sx / q.sy - 1) * 100, q.r);
-  return { out, n: T.length, W };
+  };
+  const visibles = L.filter((q) => q.k > v && q.g !== 'aide'), aides = L.filter((q) => q.k > v && q.g === 'aide' && q.r[2] - q.r[0] > 8 && q.r[3] - q.r[1] > 8);
+  juger(visibles);
+  // infobulles : la bulle tient à l'écran, ses textes aussi, et l'élément touché reste visible
+  const u = j.scene.getScene('Ui'), vues = (window.__bulles ??= new Set()); let n = 0; bulle = 'bulle ';
+  for (const q of aides) {
+    const x = (q.r[0] + q.r[2]) / 2, y = (q.r[1] + q.r[3]) / 2; if (x < 0 || y < 0 || x > W || y > H) continue;
+    const cle = W + '|' + q.r.map((z) => Math.round(z / 8)) + JSON.stringify(window.M.tips.tipOf(q.o).f()); if (vues.has(cle)) continue; vues.add(cle); n++;
+    u.bubble.describe(q.o, x, y); const c = u.bubble.box.setAlpha(1), d = L.length, f = c.list[0].type === 'NineSlice' ? c.list[0] : c.list.find((z) => z.type === 'NineSlice'); visite(c, 1, null, null, []);
+    const r = rect(f, f.getWorldTransformMatrix()), nom = window.M.tips.tipOf(q.o).f().name;
+    if (r[0] < 0 || r[1] < 0 || r[2] > W || r[3] > H) dit('hors écran', nom, '', Math.max(-r[0], -r[1], r[2] - W, r[3] - H), r);
+    if (dans(x, y, r)) dit('cache son élément', nom, '', 0, r);
+    for (const z of L.slice(d)) if (z.g === 'texte' && /undefined|NaN|\[object/.test(z.n)) dit('texte faux', nom, z.n, 0, z.r);
+    juger(L.splice(d)); u.bubble.hide();
+  }
+  return { out, n: visibles.length, bulles: n, W };
 }

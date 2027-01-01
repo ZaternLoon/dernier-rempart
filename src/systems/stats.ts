@@ -1,7 +1,7 @@
 /** Statistiques dérivées : réunit niveaux, équipements, talents, colonies, passifs et synergies en un seul instantané. */
 import { HERO, HEROES } from '../data/heroes';
 import { COLONIES } from '../data/colonies';
-import { EQUIP, EquipStat, equipValue } from '../data/equipment';
+import { EQUIP, EquipSlot, EquipStat, equipValue } from '../data/equipment';
 import type { Bonus } from '../data/upgrades';
 import type { HeroDef, HeroClass } from '../data/types';
 import {
@@ -58,6 +58,22 @@ export function gear(id: string): Record<EquipStat, number> {
     if (b.sub) o[b.sub] += equipValue(b.subValue!, it.rarity, it.lvl, b.sub);
   }
   return o;
+}
+/**
+ * Évalue `f` comme si le héros portait l'objet `uid` (rien si absent) à cet emplacement, puis lui rend son équipement.
+ * La comparaison passe ainsi par les calculs du jeu, sans formule à part.
+ */
+export function wearing<T>(id: string, slot: EquipSlot, uid: number | undefined, f: () => T): T {
+  const h = S().heroes[id],
+    own = h.gear;
+  h.gear = { ...own };
+  if (uid === undefined) delete h.gear[slot];
+  else h.gear[slot] = uid;
+  try {
+    return f();
+  } finally {
+    h.gear = own;
+  }
 }
 
 const PASSIVE: Partial<Record<string, Record<string, number>>> = {
