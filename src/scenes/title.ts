@@ -82,6 +82,7 @@ export class Title extends Phaser.Scene {
       color: '#ffe6b0',
     });
     this.cameras.main.fadeIn(400, 10, 5, 18);
+    bus.emit('pret');
   }
   /** Personnage peint, posé au sol et animé d'une respiration (ou d'un vol plané). */
   private pose([id, , y, h0, fly]: Pose, x: number, i: number, size: number) {

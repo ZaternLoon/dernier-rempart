@@ -11,10 +11,30 @@
     <title>Dernier Rempart</title>
     <meta name="claude:search" content="Jeu de défense de château en temps réel et de progression continue, en français. Placez des héros dans les tours, renforcez archers et murailles, lancez des sorts et repoussez des vagues sans fin de gobelins, dragons et boss géants. Style dessin animé médiéval peint à la main. Aussi appelé tower defense, castle defense, idle RPG, jeu de château." />
     <link rel="icon" href="./favicon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icones/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Dernier Rempart" />
   </head>
   <body>
     <div id="jeu"></div>
-    <div id="tourner"><img src="./assets/ui/logo.webp" alt="Dernier Rempart" /><p>Tournez votre téléphone pour défendre le château.</p></div>
+    <!-- téléphone tenu debout : un appui met le jeu en plein écran et en paysage (src/app/invite.ts) ; sans cette possibilité, on invite à tourner -->
+    <div id="tourner" data-etat="tourner">
+      <img class="logo" src="./assets/ui/logo.webp" alt="Dernier Rempart" />
+      <div class="garde" aria-hidden="true">
+        <img src="./assets/portraits/sigrun.webp" alt="" /><img src="./assets/portraits/elwyn.webp" alt="" /><img src="./assets/portraits/aldric.webp" alt="" />
+      </div>
+      <div class="panneau appui">
+        <h1>Prêt à défendre le château ?</h1>
+        <p>Appuyez pour passer en mode paysage et lancer le jeu en plein écran.</p>
+        <button type="button" class="jouer"><i class="tel"></i>Appuyez pour jouer</button>
+      </div>
+      <div class="panneau tourne" role="status">
+        <i class="tel"></i>
+        <h1>Tournez votre téléphone</h1>
+        <p>Le château se défend à l’horizontale. Si rien ne bouge, activez la rotation automatique.</p>
+        <button type="button" class="debout">Jouer sans tourner</button>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

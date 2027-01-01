@@ -5,6 +5,9 @@ import { Title } from './scenes/title';
 import { Game } from './scenes/game';
 import { Ui } from './scenes/ui';
 import { notice } from './ui/components/notice';
+import { bus } from './core/events';
+import { invite } from './app/invite';
+import { worker } from './app/worker';
 import './style.css';
 
 const box = document.getElementById('jeu')!;
@@ -28,7 +31,8 @@ function start() {
     width: width(),
     height: VIEW_H,
     backgroundColor: '#0d0716',
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    // plein écran sur toute la page : sur le seul canvas, l'invitation, les messages et le code de sauvegarde resteraient cachés dessous
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: document.documentElement },
     render: { antialias: true, powerPreference: 'high-performance', roundPixels: false, maxTextures: 16 },
     input: { activePointers: 3 },
     // panicMax : après un changement d'onglet, Phaser bride le temps pendant ce nombre d'images
@@ -56,6 +60,12 @@ function start() {
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', fit);
   (window as any).jeu = game;
+  invite();
+  // le jeu est chargé : la copie hors ligne ne lui dispute plus le réseau
+  const off = bus.on('pret', () => {
+    off();
+    worker();
+  });
 }
 
 document.addEventListener(
