@@ -25,7 +25,8 @@ export class Actor {
   burnDps = 0;
   pois = 0;
   poisDps = 0;
-  shield = 0;
+  /** protégé par un cultiste : il encaisse mieux et vire au mauve */
+  warded = 0;
   flashT = 0;
   flashGap = 0;
   /** Les grandes créatures rougissent au lieu de blanchir : un boss criblé de flèches reste lisible. */
@@ -33,6 +34,8 @@ export class Actor {
   baseTint = 0xffffff;
   gone = false;
   vxKnock = 0;
+  /** secondes pendant lesquelles les ennemis proches s'en prennent à lui en priorité */
+  taunt = 0;
   private bar?: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
   private tintNow = -1;
   private fxBurn?: Phaser.GameObjects.Sprite;
@@ -112,7 +115,19 @@ export class Actor {
   }
   private tint() {
     const c =
-      this.flashT > 0 ? (this.softFlash ? 0xff9c8c : -2) : this.freeze > 0 ? 0x8fd8ff : this.pois > 0 ? 0xb8f08a : this.slow > 0 ? 0xc0e4ff : this.baseTint;
+      this.flashT > 0
+        ? this.softFlash
+          ? 0xff9c8c
+          : -2
+        : this.freeze > 0
+          ? 0x8fd8ff
+          : this.pois > 0
+            ? 0xb8f08a
+            : this.slow > 0
+              ? 0xc0e4ff
+              : this.warded > 0
+                ? 0xd9b8ff
+                : this.baseTint;
     if (c === this.tintNow) return;
     this.tintNow = c;
     if (c === -2) this.spr.setTintFill(0xffffff);
@@ -123,6 +138,8 @@ export class Actor {
     if (this.flashT > 0) this.flashT -= dt;
     if (this.flashGap > 0) this.flashGap -= dt;
     for (const k of ['slow', 'freeze', 'stun', 'burn', 'pois'] as const) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    if (!this.burn) this.burnDps = 0;
+    if (!this.pois) this.poisDps = 0;
     this.tint();
     const wantFire = this.burn > 0 && !this.dead;
     if (wantFire && !this.fxBurn)

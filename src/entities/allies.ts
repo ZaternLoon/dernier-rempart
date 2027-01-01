@@ -16,7 +16,6 @@ abstract class Fighter extends Actor {
   protected atkT = 0;
   protected acted = false;
   target?: Enemy;
-  taunt = false;
   reachX = 720;
   attackHit = 0.5;
   abstract strike(t: Enemy): void;
@@ -92,9 +91,7 @@ export class Hero extends Fighter {
   guard = 0;
   private casting = 0;
   private castDone = true;
-  gear = 1;
-  shotT = -1;
-  shotTarget?: Enemy;
+  private cheered = false;
   constructor(
     b: Battle,
     public st: HeroStats,
@@ -134,6 +131,7 @@ export class Hero extends Fighter {
       .setDepth(21.5 + this.slot * 0.01)
       .setScale(this.scale, this.scale);
     this.spr.setData('flip', false);
+    this.spr.anims.timeScale = 1;
   }
   leap(x: number, y: number) {
     const s = this.b.scene;
@@ -171,15 +169,20 @@ export class Hero extends Fighter {
     if (this.buffRate > 0) this.buffRate -= dt;
     if (this.frenzy > 0) this.frenzy -= dt;
     if (this.guard > 0) this.guard -= dt;
+    if (this.taunt > 0) this.taunt -= dt;
     if (this.dead) {
       this.down -= dt;
       if (this.down <= 0) this.revive();
       return;
     }
-    if (this.down > 0) {
+    if (this.down > 0) return;
+    this.status(dt);
+    if (this.b.phase === 'won') {
+      if (!this.cheered) this.play('victory', 1, true);
+      this.cheered = true;
+      if (this.melee) this.place();
       return;
     }
-    this.status(dt);
     if (this.casting > 0) {
       this.casting -= dt;
       if (!this.castDone && this.casting <= this.dur('special') * 0.42) {
@@ -191,8 +194,10 @@ export class Hero extends Fighter {
     }
     if (this.busy) {
       this.spr.anims.timeScale = 0;
+      if (this.melee) this.place();
       return;
     }
+    if (!this.spr.anims.timeScale) this.spr.anims.timeScale = this.b.speed * (this.atkT > 0 ? this.atkSpeed() : 1);
     if (this.melee) {
       this.fight(dt);
       this.place();
@@ -379,6 +384,7 @@ export class Guard {
     this.spr.play(this.id + ':idle', true);
   }
   update(dt: number) {
+    if (this.b.phase === 'won') return;
     const r = this.b.army.archerRate * (this.b.hasteT > 0 ? 1 + this.b.hasteK : 1);
     const k = Math.max(1, r * this.d * 1.2);
     this.spr.anims.timeScale = this.b.speed * (this.t > 0 ? k : 1);

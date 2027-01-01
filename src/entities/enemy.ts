@@ -29,7 +29,6 @@ export class Enemy extends Actor {
   private bi = 0;
   private auraT = 0;
   private hitT = 0;
-  warded = 0;
   reward = true;
   private phase = 0;
   private age = Math.random() * 9;
@@ -130,7 +129,7 @@ export class Enemy extends Actor {
     } else this.play(this.has('fly') ? 'walk' : 'idle');
     this.place();
   }
-  /** hold : immobilise le boss pendant qu'il incante. */
+  /** Immobilise l'ennemi pendant qu'il incante. */
   hold(t: number, a = 'special') {
     this.phase = t;
     this.play(a, 1, true);
@@ -141,7 +140,8 @@ export class Enemy extends Actor {
     for (const a of this.b.allies) {
       if (a.dead || a.x > this.x + 30) continue;
       const gap = this.x - a.x;
-      if (gap > (this.def.range || 130) + this.w) continue;
+      if (gap > Math.max(this.def.range || 130, a.taunt > 0 ? 320 : 0) + this.w) continue;
+      if (a.taunt > 0) return a;
       if (!best || a.x > best.x) best = a;
     }
     return best;
@@ -202,7 +202,7 @@ export class Enemy extends Actor {
           n++;
         }
       }
-    if (n) this.play('attack', 1, true);
+    if (n && this.atkT <= 0) this.hold(this.dur('attack') * 0.8, 'attack');
   }
   private dots(dt: number) {
     this.dotAcc += dt;

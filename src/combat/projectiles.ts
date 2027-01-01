@@ -195,7 +195,8 @@ export function updateProj(b: Battle, dt: number) {
       }
     }
     if (p.vx && p.seen) {
-      for (const e of b.enemies) {
+      for (let i = 0, n = b.enemies.length; i < n; i++) {
+        const e = b.enemies[i];
         if (e.dead || p.seen.has(e) || Math.abs(e.x - x) > e.w * 0.4 + 30 || Math.abs(e.cy - y) > p.band! + e.h * 0.4) continue;
         p.seen.add(e);
         p.onPass!(e);
@@ -363,7 +364,7 @@ export function foeShot(b: Battle, e: Enemy, t?: Actor) {
       } else if (p === 'soul') b.fx.play('shadowburst', x, yy, { scale: e.boss ? 0.6 : 0.36 });
       else b.fx.play('hit', x, yy, { scale: 0.3 });
       if (t && !t.dead) b.hurtAlly(t, e.dmg, e);
-      else b.hurtCastle(e.dmg, x + 10, yy, e.boss);
+      else if (!t || x < WALL_X + 60) b.hurtCastle(e.dmg, x + 10, yy, e.boss); // la cible est tombée entre-temps : le tir se perd
     },
   });
   q.target = t;

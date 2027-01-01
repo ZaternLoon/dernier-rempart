@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CASTLE_X, GROUND_Y, UNIT, WALL_X } from '../config/layout';
 import type { Fx } from '../effects/fx';
 import { rnd } from '../utils/format';
+import { loop } from '../utils/tween';
 
 interface CastleJson {
   k: number;
@@ -46,6 +47,7 @@ export class CastleView {
     this.o = [];
     this.tier = t;
     this.bub = undefined;
+    this.hurtK = 0;
     const s = this.s;
     const j = (s.cache.json.get('castle') as CastleJson[])[t];
     const tex = s.textures.get('castle' + t).getSourceImage() as HTMLImageElement;
@@ -104,7 +106,7 @@ export class CastleView {
         .setScale(2.6)
         .setAlpha(0.5)
         .setDepth(25.4);
-      s.tweens.add({ targets: g, alpha: 0.32, scale: 2.2, duration: rnd(260, 420), yoyo: true, repeat: -1 });
+      loop(s, g, { alpha: 0.32, scale: 2.2, duration: rnd(260, 420), yoyo: true });
       const f = s.add
         .sprite(tx, ty + 2, 'fx:flame')
         .setOrigin(0.5, 0.95)
@@ -140,13 +142,13 @@ export class CastleView {
     this.s.tweens.add({ targets: m, x: x0 - 16, duration: 60, yoyo: true, ease: 'Quad.easeOut' });
     return { x: x0 + 42, y: m.y - 32 };
   }
-  damage(hp: number) {
+  damage(hp: number, dt: number) {
     const d = P.Clamp((0.72 - hp) / 0.5, 0, 1);
-    const n = this.dmgA.alpha + (d - this.dmgA.alpha) * 0.06;
+    const n = this.dmgA.alpha + (d - this.dmgA.alpha) * (1 - Math.exp(-3.7 * dt));
     this.dmgA.setAlpha(n);
     this.dmgF.setAlpha(n);
     if (hp < 0.45 && hp > 0) {
-      this.smokeT -= 0.016;
+      this.smokeT -= dt;
       if (this.smokeT <= 0) {
         this.smokeT = 0.25 + hp;
         this.fxRef.play('smoke', CASTLE_X + rnd(-150, 190), rnd(this.top + 240, GROUND_Y - 120), {
@@ -160,10 +162,6 @@ export class CastleView {
   repair() {
     this.dmgA.setAlpha(0);
     this.dmgF.setAlpha(0);
-    [this.main, this.front, this.dmgA, this.dmgF].forEach((i) => {
-      i.setVisible(true);
-      i.y = this.main.y;
-    });
   }
   shock(big: boolean) {
     if (this.hurtK > 0) return;

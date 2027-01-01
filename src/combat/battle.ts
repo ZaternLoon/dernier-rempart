@@ -93,27 +93,34 @@ export class Battle {
   }
 
   // ---------------------------------------------------------------- mise en place
-  /** Recrée héros et archers d'après la sauvegarde (camp). */
-  garrison() {
+  /** Poste héros et archers d'après la sauvegarde. `keep` : au camp, ceux qui n'ont pas bougé restent en place. */
+  garrison(keep = false) {
     this.army = army();
-    this.heroes.forEach((h) => h.destroy());
-    this.guards.forEach((g) => g.destroy());
-    this.heroes = [];
-    this.guards = [];
     const S2 = S().slots;
     const c = this.castle;
+    const old = keep
+      ? this.heroes.filter((h) => h.id === S2[h.slot] && h.x === c.slots[h.slot]?.x && h.y === c.slots[h.slot].y)
+      : [];
+    this.heroes.forEach((h) => old.includes(h) || h.destroy());
+    this.heroes = [];
     c.slots.forEach((p, i) => {
       const id = S2[i];
-      if (!id || !this.scene.textures.exists('u:' + id)) return;
+      const same = old.find((h) => h.slot === i);
+      if (same) this.heroes.push(same);
+      if (same || !id || !this.scene.textures.exists('u:' + id)) return;
       const h = new Hero(this, heroStats(id, this.army), i, p.x, p.y);
       h.seat(p.x, p.y);
       this.heroes.push(h);
     });
     const n = this.army.archers,
       rank = c.tier < 2 ? 1 : c.tier < 4 ? 2 : 3;
-    for (let i = 0; i < n; i++) {
-      const t = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
-      this.guards.push(new Guard(this, rank, c.deck.x + t * c.deckHalf * 0.84 + 4, c.deck.y, i, 21 + 0.002 * i));
+    if (!keep || this.guards.length !== n) {
+      this.guards.forEach((g) => g.destroy());
+      this.guards = [];
+      for (let i = 0; i < n; i++) {
+        const t = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+        this.guards.push(new Guard(this, rank, c.deck.x + t * c.deckHalf * 0.84 + 4, c.deck.y, i, 21 + 0.002 * i));
+      }
     }
     if (this.phase === 'camp') {
       this.hp = this.army.castleHp;
@@ -132,7 +139,7 @@ export class Battle {
     this.hp = this.army.castleHp;
     this.mana = Math.min(this.army.mana, Math.max(this.mana, this.army.mana * 0.6));
     this.shield = 0;
-    this.hasteT = this.regenT = 0;
+    this.hasteT = this.regenT = this.lowWarn = 0;
     this.boss = undefined;
     this.castle.repair();
     // ligne de front en quinconce devant la porte
@@ -177,9 +184,14 @@ export class Battle {
   }
 
   // ---------------------------------------------------------------- boucle
+  /** Avance d'une image, en plusieurs petits pas si elle est longue : à x3 ou sur un appareil lent, les tirs ne sautent personne. */
   step(raw: number) {
-    const dt = Math.min(0.05, raw) * this.speed;
     if (this.phase === 'camp') return;
+    const n = Math.max(1, Math.ceil((raw * this.speed) / 0.034));
+    for (let i = 0; i < n; i++) this.tick((raw * this.speed) / n);
+    this.castle.damage(this.hp / this.army.castleHp, raw);
+  }
+  private tick(dt: number) {
     this.time += dt;
     const live = this.phase === 'fight';
     for (let i = this.timers.length - 1; i >= 0; i--) {
@@ -218,7 +230,6 @@ export class Battle {
     this.checkMines();
     this.enemies = this.enemies.filter((e) => !e.gone);
     this.allies = this.allies.filter((a) => !a.gone);
-    this.castle.damage(this.hp / this.army.castleHp);
     if (this.lowWarn > 0) this.lowWarn -= dt;
     if (live && S().autoSkill) this.auto();
     if (live && this.hp <= 0) this.lose();
@@ -241,7 +252,7 @@ export class Battle {
       if (z.acc >= z.tick) {
         z.acc -= z.tick;
         z.each?.();
-        for (const e of this.enemies) if (!e.dead && Math.abs(e.x - z.x) < z.w / 2 + e.w * 0.3) z.fn(e);
+        this.enemies.forEach((e) => !e.dead && Math.abs(e.x - z.x) < z.w / 2 + e.w * 0.3 && z.fn(e));
       }
       if (z.t <= 0 && z.spr) {
         const sp = z.spr;
@@ -472,11 +483,12 @@ export class Battle {
                       : 'hammer'),
         0.6,
       );
-    for (const e of this.enemies) {
-      if (e.dead) continue;
+    // forEach s'arrête aux ennemis présents au départ : les petits d'un gluant tué par l'explosion y survivent
+    this.enemies.forEach((e) => {
+      if (e.dead) return;
       const dx = Math.max(0, Math.abs(e.x - x) - e.w * 0.35);
-      if (dx > r) continue;
-      if (Math.abs(e.cy - y) > r + e.h * 0.6) continue;
+      if (dx > r) return;
+      if (Math.abs(e.cy - y) > r + e.h * 0.6) return;
       const k = 1 - 0.35 * (dx / r);
       if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun);
       if (o.slow) {
@@ -487,7 +499,7 @@ export class Battle {
       if (o.knock && !e.boss) e.vxKnock = o.knock;
       if (o.st) this.hit(e, dmg * k, o.st);
       else this.hurt(e, dmg * k, { elem, big: true });
-    }
+    });
   }
   guardArrow(g: Guard) {
     const t = g.target!;
@@ -625,7 +637,6 @@ export class Battle {
     S().stats.gold += bonus;
     this.goldWon += bonus;
     S().stats.waves++;
-    for (const h of this.heroes) if (!h.dead) h.play('victory', 1, true);
     for (const g of this.guards) g.cheer();
     this.sfx('victory', 0.7);
     bus.emit('won', this.wave, this.goldWon);

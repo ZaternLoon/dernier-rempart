@@ -1,7 +1,6 @@
 import { CASTLE_X, DEPTH, GROUND_Y, LANE_BOTTOM, LANE_TOP, WALL_X } from '../config/layout';
 import type { Element, SkillKind } from '../data/types';
 import { Hero, Summon } from '../entities/allies';
-import type { Enemy } from '../entities/enemy';
 import { pick, rnd } from '../utils/format';
 import type { Battle } from './battle';
 import { arrow, straight } from './projectiles';
@@ -231,7 +230,7 @@ const CASTS: Record<SkillKind, Cast> = {
     b.fx.flash(0xff6a5a, 160, 0.25);
   },
   taunt: (b, h, d) => {
-    h.guard = 8;
+    h.guard = h.taunt = 8;
     h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.4);
     b.fx.play('shock', h.x + 30, h.y + 4, { scale: 1, depth: DEPTH.units - 1 });
     b.sfx('hammer');
@@ -369,20 +368,20 @@ const CASTS: Record<SkillKind, Cast> = {
     const p = spot(b);
     const s = b.scene.add.image(p.x, -260, 'icons', 'p_hammer').setDepth(DEPTH.fx);
     s.setScale(330 / s.width);
-    b.scene.tweens.add({
+    b.scene.tweens.chain({
       targets: s,
-      y: GY - 150,
-      duration: 380 / b.speed,
-      ease: 'Cubic.easeIn',
-      onComplete: () => {
-        b.fx.play('holy', p.x, GY + 20, { oy: 0.965, sx: 1.6, sy: 1.1 });
-        b.fx.play('shock', p.x, GY, { scale: 1.2, depth: DEPTH.units - 1 });
-        b.fx.burst('holy', p.x, GY - 40, 30);
-        b.fx.shake(0.013, 380);
-        b.blast(p.x, GY - 60, 270, d, 'sacre', { st: h.st, stun: 1.4 });
-        b.healCastle(0.08);
-        b.scene.tweens.add({ targets: s, alpha: 0, duration: 350, onComplete: () => s.destroy() });
-      },
+      tweens: [
+        { y: GY - 150, duration: 380 / b.speed, ease: 'Cubic.easeIn' },
+        { alpha: 0, duration: 350, onComplete: () => s.destroy() },
+      ],
+    });
+    b.after(0.38, () => {
+      b.fx.play('holy', p.x, GY + 20, { oy: 0.965, sx: 1.6, sy: 1.1 });
+      b.fx.play('shock', p.x, GY, { scale: 1.2, depth: DEPTH.units - 1 });
+      b.fx.burst('holy', p.x, GY - 40, 30);
+      b.fx.shake(0.013, 380);
+      b.blast(p.x, GY - 60, 270, d, 'sacre', { st: h.st, stun: 1.4 });
+      b.healCastle(0.08);
     });
   },
   judgement: (b, h, d) => {
@@ -540,5 +539,3 @@ export function zap(b: Battle, x0: number, y0: number, x1: number, y1: number) {
 export function castSkill(b: Battle, h: Hero) {
   CASTS[h.st.def.skill.kind](b, h, h.st.skillDmg);
 }
-export const allSkills = Object.keys(CASTS) as SkillKind[];
-export type { Enemy };

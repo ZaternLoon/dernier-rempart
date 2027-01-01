@@ -36,7 +36,6 @@ export class Fx {
 
   play(k: string, x: number, y: number, o: FxOpt = {}): Phaser.GameObjects.Sprite {
     const a = 'fx:' + k;
-    const loop = this.s.anims.get(a).repeat === -1;
     const p = this.pool.pop() ?? this.s.add.sprite(0, 0, a);
     p.setActive(true)
       .setVisible(true)
@@ -54,8 +53,9 @@ export class Fx {
     p.play(a);
     p.anims.timeScale = this.speed * (o.rate ?? 1);
     this.live++;
-    if (!loop) p.once('animationcomplete', () => this.free(p));
-    else if (o.life)
+    // `life` : durée d'affichage d'une boucle ou d'une image fixe ; sinon l'effet s'efface à la fin de son animation
+    if (!o.life) p.once('animationcomplete', () => this.free(p));
+    else
       this.s.tweens.add({
         targets: p,
         alpha: 0,
@@ -435,8 +435,5 @@ export class Fx {
       .setDepth(DEPTH.fx - 5)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.s.tweens.add({ targets: r, alpha: 0, duration: d, onComplete: () => r.destroy() });
-  }
-  clear() {
-    this.em.forEach((e) => e.e.killAll());
   }
 }

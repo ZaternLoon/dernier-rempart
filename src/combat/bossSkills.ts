@@ -99,7 +99,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
           if (h.melee) b.hurtAlly(h, d * 0.5, e);
         });
         b.enemies.forEach((q) => {
-          if (!q.dead && q !== e) q.speed *= 1.12;
+          if (!q.dead && q !== e) q.speed = Math.min(q.speed * 1.12, q.def.speed * 1.5);
         });
       });
       break;
