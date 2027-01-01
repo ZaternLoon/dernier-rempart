@@ -12,7 +12,8 @@
 
 <p align="center">
   <a href="https://zaternloon.github.io/dernier-rempart/"><img src="docs/captures/jouer.png" alt="Jouer dans le navigateur" width="380"></a><br>
-  <sub>Gratuit, sans compte. Sur téléphone, un appui lance le jeu en plein écran ; il peut aussi s'installer comme une application.</sub>
+  <sub>Gratuit, sans compte. Sur téléphone, un appui lance le jeu en plein écran.</sub><br>
+  <a href="#installer-le-jeu-sur-android"><b>Installer le jeu sur Android</b></a>
 </p>
 
 <p align="center">
@@ -29,6 +30,48 @@ Votre château est la dernière défense du royaume. Les archers tirent seuls de
 - **Un château qui grandit.** Six apparences, du petit fort de pierre à la citadelle aux toits d'or, avec des dégâts visibles au combat.
 - **Une progression continue.** Équipements à forger et à fusionner, talents, succès, et 8 colonies qui produisent même quand vous ne jouez pas.
 - **Une bande-son originale.** 5 musiques et 44 effets sonores.
+
+## Installer le jeu sur Android
+
+Une fois installé, Dernier Rempart a son icône parmi vos applications. Il s'ouvre en plein écran, à l'horizontale, sans barre d'adresse. C'est gratuit, et il n'y a rien à chercher sur le Play Store.
+
+<p align="center">
+  <img src="public/icones/icone-192.png" alt="Icône de Dernier Rempart" width="88"><br>
+  <sub>L'icône que vous aurez sur votre téléphone</sub>
+</p>
+
+### Les étapes, avec Chrome
+
+1. **Ouvrez le jeu dans Chrome :** [zaternloon.github.io/dernier-rempart](https://zaternloon.github.io/dernier-rempart/). Si vous lisez cette page dans une autre application, copiez l'adresse et collez-la dans Chrome.
+2. **Attendez l'affiche du jeu, sans la toucher.** Un appui lancerait le plein écran, qui cache le menu de Chrome.
+3. **Ouvrez le menu ⋮** (les trois points). Il est en bas à droite de l'écran ou en haut à droite, selon le téléphone.
+4. **Touchez « Ajouter à l'écran d'accueil ».** Certaines versions de Chrome affichent « Installer l'application ».
+5. **Choisissez « Installer »**, puis confirmez. Ne prenez pas « Créer un raccourci » : le jeu s'ouvrirait dans Chrome, avec la barre d'adresse.
+6. **Patientez quelques secondes**, puis lancez Dernier Rempart depuis l'écran d'accueil ou la liste de vos applications.
+
+<p align="center">
+  <img src="docs/captures/affiche.webp" alt="Affiche du jeu sur un téléphone tenu debout" width="230"><br>
+  <sub>L'affiche de l'étape 2. Pour jouer sans installer, touchez-la.</sub>
+</p>
+
+Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de la barre d'adresse.
+
+### En cas de problème
+
+| Ce que vous voyez | Que faire |
+|---|---|
+| « Impossible d'installer cette appli » | Rechargez la page, attendez l'affiche et recommencez. Vérifiez que Chrome est à jour et que vous n'êtes pas en navigation privée. |
+| Aucune icône sur l'écran d'accueil | Cherchez le jeu dans la liste de vos applications. Sur Xiaomi, Redmi et Poco, autorisez Chrome à créer des raccourcis dans les réglages du téléphone, puis recommencez. |
+| Le jeu s'ouvre avec la barre d'adresse | C'est un simple raccourci. Supprimez-le, puis reprenez à l'étape 1. |
+| L'écran reste à la verticale | Tournez le téléphone. Si rien ne bouge, activez la rotation automatique. |
+
+### Bon à savoir
+
+- **Votre partie vous suit.** Le jeu installé depuis Chrome reprend la partie commencée dans Chrome.
+- **Gardez votre code de sauvegarde.** Effacer les données de Chrome efface aussi la partie. Copiez le code à l'avance, dans les Paramètres du jeu : il permet de la retrouver.
+- **Les mises à jour sont automatiques.** Il suffit d'ouvrir le jeu avec une connexion.
+- **Sans connexion,** le jeu s'ouvre avec ce qui a déjà été chargé. Jouez d'abord une fois en ligne.
+- **Pour le désinstaller,** passez par les réglages du téléphone, comme pour n'importe quelle application.
 
 ## Les héros
 
