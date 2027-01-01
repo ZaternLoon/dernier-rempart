@@ -109,7 +109,7 @@ export class BattleHud {
     c.removeAll(true);
     this.sk = hs.map((h, i) => {
       const x = SAFE + z / 2 + 6 + i * st,
-        y = 1080 - 62,
+        y = 1080 - 68,
         q = s.add.container(x, y),
         d = h.st.def;
       const glow = s.add
@@ -140,8 +140,8 @@ export class BattleHud {
       let hp: Phaser.GameObjects.Image | undefined;
       if (h.melee) {
         q.add([
-          img(s, 0, z * 0.56, 'hp_back').setDisplaySize(z * 0.86, 14),
-          (hp = img(s, -z * 0.39, z * 0.56, 'hp_green')
+          img(s, 0, z * 0.53, 'hp_back').setDisplaySize(z * 0.86, 14),
+          (hp = img(s, -z * 0.39, z * 0.53, 'hp_green')
             .setOrigin(0, 0.5)
             .setDisplaySize(z * 0.78, 7)),
         ]);
@@ -181,7 +181,7 @@ export class BattleHud {
       h / mx,
       `${num(Math.min(Math.round(h), Math.round(mx)))} / ${num(Math.round(mx))}${b.shield > 0 ? '  +' + num(b.shield) : ''}`,
     );
-    this.mana.set(b.mana / b.army.mana, `${Math.floor(b.mana)} / ${Math.round(b.army.mana)}`);
+    this.mana.set(b.mana / b.army.mana, `${Math.floor(b.mana)} / ${Math.floor(b.army.mana)}`);
     this.prog.set(b.total ? Math.min(1, b.killed / b.total) : 0);
     for (const k of this.sk) {
       const r = k.h.skillCd / k.h.st.cd,

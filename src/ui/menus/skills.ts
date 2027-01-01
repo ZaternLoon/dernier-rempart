@@ -146,7 +146,7 @@ export class SkillsMenu extends Menu {
     const list = ownedHeroes(),
       cols = this.w > 1500 ? 2 : 1,
       cw = (sc.w - 30 - (cols - 1) * 16) / cols,
-      rh = 148;
+      rh = 166;
     list.forEach((d, i) => {
       const st = S().heroes[d.id],
         hs = heroStats(d.id),
@@ -154,13 +154,13 @@ export class SkillsMenu extends Menu {
       c.add(img(s, 76, rh / 2, 'slot_' + d.rarity).setDisplaySize(118, 118));
       c.add(s.add.image(76, rh / 2, 'skills', d.id).setDisplaySize(94, 94));
       c.add(fit(txt(s, 150, 28, `${d.skill.name}`, 25, { ox: 0, color: '#ffd98a' }), cw - 370));
-      c.add(txt(s, 150, 56, `${d.name}, niveau ${st.skill}`, 18, { ox: 0, color: '#c9bcd8' }));
-      c.add(txt(s, 150, 88, d.skill.desc, 17, { ox: 0, align: 'left', wrap: cw - 372, stroke: 3 }));
+      c.add(txt(s, 150, 58, `${d.name}, niveau ${st.skill}`, 18, { ox: 0, color: '#c9bcd8' }));
+      c.add(txt(s, 150, 99, d.skill.desc, 17, { ox: 0, align: 'left', wrap: cw - 372, stroke: 3 }));
       c.add(
         txt(
           s,
           150,
-          126,
+          141,
           `${d.skill.mana} mana   ${hs.cd.toFixed(1).replace('.', ',')} s   puissance ×${(HERO[d.id].skill.power * skillMult(st.skill)).toFixed(1).replace('.', ',')}`,
           17,
           { ox: 0, color: '#9fdcff', stroke: 3 },

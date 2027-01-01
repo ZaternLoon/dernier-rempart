@@ -35,7 +35,7 @@ export const COLONIES: ColonyDef[] = [
     prod: { res: 'gold', perMin: gp(14) },
     desc: 'Nourrit la garnison et remplit les caisses.',
     x: 0.235,
-    y: 0.53,
+    y: 0.57,
   },
   {
     id: 'caserne',
@@ -83,7 +83,7 @@ export const COLONIES: ColonyDef[] = [
     cost: c(24000, 0.8, 1.16),
     prod: { res: 'crystals', perMin: (l) => l * 0.06 },
     desc: 'Les cristaux y chantent à la tombée du jour.',
-    x: 0.47,
+    x: 0.46,
     y: 0.2,
   },
   {
@@ -95,8 +95,8 @@ export const COLONIES: ColonyDef[] = [
     cost: c(90000, 0.8, 1.16),
     buff: { id: 'skill', value: (l) => l * 0.03, text: (l) => `+${pct(l * 0.03)} de dégâts des compétences` },
     desc: 'Les étudiants y disparaissent parfois. Rarement longtemps.',
-    x: 0.78,
-    y: 0.47,
+    x: 0.8,
+    y: 0.49,
   },
   {
     id: 'forge',
@@ -107,7 +107,7 @@ export const COLONIES: ColonyDef[] = [
     cost: c(260000, 0.8, 1.16),
     buff: { id: 'heroDmg', value: (l) => l * 0.03, text: (l) => `+${pct(l * 0.03)} de dégâts des héros` },
     desc: 'Alimentée par la lave. Inspectée par personne.',
-    x: 0.8,
+    x: 0.81,
     y: 0.24,
   },
   {
@@ -119,7 +119,7 @@ export const COLONIES: ColonyDef[] = [
     cost: c(1.4e6, 0.9, 1.18),
     prod: { res: 'stardust', perMin: (l) => l * 0.008 },
     desc: 'Récolte la poussière des étoiles filantes.',
-    x: 0.66,
-    y: 0.12,
+    x: 0.64,
+    y: 0.145,
   },
 ];

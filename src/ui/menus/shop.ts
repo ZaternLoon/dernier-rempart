@@ -137,18 +137,18 @@ export class ShopMenu extends Menu {
     const s = this.s,
       c = row(s, x, y, w, h, 'plate');
     const g = s.add
-      .image(w / 2, 160, 'pt', 'glow')
+      .image(w / 2, 150, 'pt', 'glow')
       .setDisplaySize(w * 1.05, 330)
       .setTint({ commun: 0xcfa070, rare: 0x6ab4ff, epique: 0xc77aff }[rar] ?? 0xffffff)
       .setBlendMode('ADD')
       .setAlpha(0.6);
-    const i = icon(s, w / 2, 160, ic, 196);
-    loop(s, i, { y: 153, duration: 1500 + w, yoyo: true, ease: 'Sine.easeInOut' });
+    const i = icon(s, w / 2, 150, ic, 184);
+    loop(s, i, { y: 143, duration: 1500 + w, yoyo: true, ease: 'Sine.easeInOut' });
     c.add([
       g,
       i,
       title(s, w / 2, 36, name, 26),
-      txt(s, w / 2, 282, desc, 19, { wrap: w - 30, color: '#d8ccf0', stroke: 3 }),
+      txt(s, w / 2, 272, desc, 19, { wrap: w - 30, color: '#d8ccf0', stroke: 3 }),
       btn(w / 2, h - 62, w - 44),
     ]);
     this.body.add(c);

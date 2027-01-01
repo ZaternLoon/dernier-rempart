@@ -48,6 +48,9 @@ export class ColoniesMenu extends Menu {
       .setCrop(cx, cy, cw, ch)
       .setPosition(-cx * k, -cy * k);
     c.add([m, slice(s, W / 2, H / 2, W + 20, H + 20, 'pic_frame')]);
+    // carte étroite (4:3) : bâtiments plus petits, pour que les étiquettes restent lisibles
+    const f = Math.min(1, W / 1000),
+      r = 75 * f;
     for (const q of COLONIES) {
       const x = Math.min(W - 90, Math.max(90, q.x * W)),
         y = Math.min(H - 96, Math.max(96, q.y * H)),
@@ -63,7 +66,7 @@ export class ColoniesMenu extends Menu {
             .setBlendMode('ADD'),
         );
       const b = s.add.image(x, y, 'b:' + q.image);
-      const z = 150 / Math.max(b.width, b.height);
+      const z = (2 * r) / Math.max(b.width, b.height);
       b.setScale(z * (on ? 1.12 : 1))
         .setInteractive({ useHandCursor: true })
         .on('pointerup', () => {
@@ -74,21 +77,18 @@ export class ColoniesMenu extends Menu {
         });
       if (!l) b.setTint(open ? 0xb8a8c8 : 0x3a3050).setAlpha(open ? 0.85 : 0.9);
       c.add(b);
-      if (!open) c.add(icon(s, x, y, 'lock', 62));
+      if (!open) c.add(icon(s, x, y, 'lock', 62 * f));
       else if (!l) c.add(img(s, x, y - 46, 'pin'));
-      const g = slice(s, x, y + 82, 210, 42, 'pill');
-      c.add([
-        g,
-        fit(
-          txt(s, x, y + 80, l ? `${q.name}  ${l}` : open ? q.name : `Vague ${q.unlock}`, 19, {
-            color: open ? '#fff3cf' : '#ff9a8a',
-            stroke: 3,
-          }),
-          176,
-        ),
-      ]);
+      const t = fit(
+        txt(s, x, y + r + 5, l ? `${q.name}  ${l}` : open ? q.name : `Vague ${q.unlock}`, 19, {
+          color: open ? '#fff3cf' : '#ff9a8a',
+          stroke: 3,
+        }),
+        176,
+      );
+      c.add([slice(s, x, y + r + 7, t.displayWidth + 34, 42, 'pill'), t]);
       if (l && q.prod) {
-        const bb = s.add.container(x, y - 88),
+        const bb = s.add.container(x, y - r - 13),
           t = txt(s, 14, -2, '', 20);
         bb.add([slice(s, 0, 0, 128, 46, 'pill'), icon(s, -38, -2, RES[q.prod.res].icon, 40), t]);
         c.add(bb);

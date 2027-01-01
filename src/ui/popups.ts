@@ -105,7 +105,6 @@ export class SlotPicker extends Menu {
           label: 'Fiche du héros',
           size: 23,
           cb: () => {
-            this.onClose = undefined;
             this.close();
             bus.emit('open', 'heros', cur);
           },
@@ -117,7 +116,6 @@ export class SlotPicker extends Menu {
         label: 'Recruter',
         size: 23,
         cb: () => {
-          this.onClose = undefined;
           this.close();
           bus.emit('open', 'heros');
         },

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { bus } from '../../core/events';
-import { Box, Scroll, Window, slice, txt, veil } from '../components/kit';
+import { fit, Box, Scroll, Window, slice, txt, veil } from '../components/kit';
 
 type GO = Phaser.GameObjects.GameObject;
 
@@ -129,5 +129,7 @@ export function row(s: Phaser.Scene, x: number, y: number, w: number, h: number,
 }
 /** Libellé + valeur alignés aux deux bords. */
 export function kv(s: Phaser.Scene, x: number, y: number, w: number, k: string, v: string, size = 23, color = '#ffe9b8') {
-  return [txt(s, x, y, k, size, { ox: 0, color: '#c9bcd8' }), txt(s, x + w, y, v, size, { ox: 1, color })];
+  const t = txt(s, x, y, k, size, { ox: 0, color: '#c9bcd8' });
+  // une grande valeur se resserre au lieu de recouvrir son intitulé
+  return [t, fit(txt(s, x + w, y, v, size, { ox: 1, color }), w - t.width)];
 }
