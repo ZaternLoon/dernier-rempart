@@ -6,7 +6,10 @@ const pw = (() => { try { return req('playwright'); } catch { return req('playwr
 export const URL_JEU = process.env.URL ?? 'http://localhost:5173/';
 export const CLE = 'dernier-rempart.sauvegarde';
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
-export const navigateur = () => pw.chromium.launch({ args: [...GL, ...(process.env.GC ? ['--js-flags=--expose-gc', '--enable-precise-memory-info'] : [])], ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
+const BINAIRE = process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {};
+export const navigateur = () => pw.chromium.launch({ args: [...GL, ...(process.env.GC ? ['--js-flags=--expose-gc', '--enable-precise-memory-info'] : [])], ...BINAIRE });
+/** Chromium complet, sur un profil enregistré : la version allégée ignore les règles d'installation, et la navigation privée la refuse. */
+export const persistant = (dossier) => pw.chromium.launchPersistentContext(dossier, { channel: 'chromium', args: GL, ...BINAIRE });
 
 /** Sauvegarde complète ; `o` remplace les champs de premier niveau. */
 export const partie = (o = {}) => ({
@@ -24,18 +27,18 @@ export const avancee = (o = {}) => partie({
   stats: { ...partie().stats, kills: 3000, bosses: 4, gold: 9e5, waves: 60 }, ...o,
 });
 
-/** Ouvre le jeu dans un contexte neuf. */
-export async function ouvrir(b, { w = 1280, h = 720, mobile = false, save, brut, attendre = true, route, init } = {}) {
-  const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: mobile, isMobile: mobile });
+/** Ouvre le jeu dans un contexte neuf. Sans `sw`, pas de service worker : les pannes de réseau simulées atteignent directement la page. */
+export async function ouvrir(b, { w = 1280, h = 720, mobile = false, save, brut, attendre = true, route, init, url = URL_JEU, sw = false } = {}) {
+  const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: mobile, isMobile: mobile, serviceWorkers: sw ? 'allow' : 'block' });
   const p = await c.newPage();
   const erreurs = [];
   p.on('pageerror', (e) => erreurs.push('EXCEPTION ' + e.message + ' ' + (e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')));
-  p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall|AudioContext/.test(m.text())) erreurs.push(m.type() + ' ' + m.text().slice(0, 240)); });
+  p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall|AudioContext|blocked by Playwright/.test(m.text())) erreurs.push(m.type() + ' ' + m.text().slice(0, 240)); });
   const txt = brut ?? (save ? JSON.stringify(save) : null);
   await p.addInitScript(([k, t]) => { if (sessionStorage.getItem('pret')) return; sessionStorage.setItem('pret', '1'); localStorage.clear(); if (t !== null) localStorage.setItem(k, t); }, [CLE, txt]);
   if (init) await p.addInitScript(init);
   if (route) await route(p);
-  await p.goto(URL_JEU);
+  await p.goto(url);
   const J = piloter(p, erreurs);
   J.contexte = c;
   if (attendre) await J.scene('Title');

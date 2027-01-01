@@ -12,6 +12,7 @@
     "test": "node tests/verifier.mjs",
     "test:jeu": "node tests/jeu/regression.mjs",
     "test:affichage": "node tests/jeu/affichage.mjs",
+    "test:application": "node tests/jeu/application.mjs",
     "simulation": "node tests/simulation.mjs"
   },
   "dependencies": {

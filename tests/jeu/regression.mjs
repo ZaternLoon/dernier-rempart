@@ -11,6 +11,14 @@ const perdre = (J) => J.ev(jeu('b.hp = 0.001; b.hurtCastle(1e9, 500, 700, true);
 const ferme = async (J) => { egal(J.erreurs.join('\n'), '', 'erreurs de console'); await J.fermer(); };
 const or = async (J) => (await J.ev(jeu('return u.res.v.gold;')));
 
+/** Téléphone simulé : quand la page verrouille l'orientation, l'écran tourne ; quand le verrou tombe, il revient debout. */
+const telephone = async (J, w = 412, h = 915) => {
+  const c = await J.contexte.newCDPSession(J.p), t = { verrou: '' }, pose = (paysage) => c.send('Emulation.setDeviceMetricsOverride', { width: paysage ? h : w, height: paysage ? w : h, deviceScaleFactor: 1, mobile: true, screenOrientation: paysage ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 }, screenOrientationLockEmulation: true });
+  c.on('Emulation.screenOrientationLockChanged', (e) => { t.verrou = e.locked ? e.orientation.type : ''; pose(/^landscape/.test(t.verrou)).catch(() => 0); });
+  t.debout = () => pose(false); await pose(false); return t;
+};
+const affiche = (J) => J.ev(() => { const e = document.getElementById('tourner'); return { visible: getComputedStyle(e).display !== 'none', etat: e.dataset.etat, plein: !!document.fullscreenElement }; });
+
 const S = {
   async nouvelle_partie(b) {
     const J = await ouvrir(b, {});
@@ -28,7 +36,7 @@ const S = {
     await J.entrer(); await J.attendreTexte(/Bon retour/); vrai((await or(J)) < 130, 'le compteur attend la fermeture');
     const g = (await J.sauve()).res.gold; vrai(g > 1000, 'gains enregistrés dès l’annonce');
     await J.taille(1000, 720); await J.attendreTexte(/Bon retour/);
-    await J.p.keyboard.press('Escape'); await J.pause(1500); egal(Math.round(await or(J)), g, 'compteur après fermeture');
+    await J.p.keyboard.press('Escape'); await J.quand((g) => Math.round(window.jeu.scene.getScene('Ui').res.v.gold) === g, Math.round(g)); // le compteur rejoint le total, image par image
     await J.p.reload(); await J.entrer(); egal((await J.sauve()).res.gold, g, 'gains crédités une seule fois'); vrai(!(await J.voit(/Bon retour/)), 'pas de second cadeau'); await ferme(J);
   },
   async pause_et_redimensionnement(b) {
@@ -248,6 +256,50 @@ const S = {
   },
   zones_cliquables_telephone: (b) => S.zones_cliquables(b, 667, 375),
   zones_cliquables_4_3: (b) => S.zones_cliquables(b, 1024, 768),
+  /** téléphone debout : un seul appui met en plein écran et en paysage (Chromium simule le verrou d'Android), sans toucher le jeu dessous */
+  async invitation_paysage(b) {
+    const J = await ouvrir(b, { w: 412, h: 915, mobile: true, save: avancee() }), t = await telephone(J); await J.pause(700);
+    let e = await affiche(J); egal([e.visible, e.etat, e.plein].join(), 'true,appui,false', 'affiche, sans rien demander au chargement');
+    const cache = await J.attendreTexte('Reprendre la garde'); await J.p.touchscreen.tap(cache.x, cache.y); /* juste au-dessus du bouton caché */ await J.quand(() => innerWidth > innerHeight && document.fullscreenElement); await J.pause(900);
+    e = await affiche(J); egal([e.visible, e.plein, t.verrou].join(), 'false,true,landscapePrimary', 'plein écran en paysage'); vrai(await J.ev(() => window.jeu.scene.isActive('Title')), 'l’appui n’a pas traversé l’affiche');
+    await J.quand(() => window.jeu.scale.width > 2000); let q = await J.attendreTexte('Reprendre la garde'); await J.p.touchscreen.tap(q.x, q.y); await J.scene('Ui'); await J.pause(900);
+    // les fenêtres HTML restent visibles en plein écran
+    await J.ev(jeu("u.open('parametres');")); q = await J.attendreTexte('Importer un code'); await J.pause(300); await J.p.touchscreen.tap(q.x, q.y); await J.p.locator('#code-t').waitFor(); vrai(await J.ev(() => { const r = document.getElementById('code-t').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id === 'code-t'; }), 'code de sauvegarde visible'); await J.p.keyboard.press('Escape'); await J.p.getByRole('button', { name: 'Annuler' }).click({ timeout: 1500 }).catch(() => 0);
+    await J.ev(jeu('u.closeAll();')); await J.pause(300); q = await J.attendreTexte('Combattre'); await J.p.touchscreen.tap(q.x, q.y); await phase(J, 'fight');
+    // sortie du plein écran : le verrou tombe, le téléphone revient debout, le combat attend
+    await J.ev(() => document.exitFullscreen()); await t.debout(); /* la simulation garde le verrou, qu'Android relâche ici */ await J.quand(() => innerWidth < innerHeight); await J.pause(700); e = await affiche(J); egal([e.visible, e.etat, e.plein].join(), 'true,appui,false', 'affiche de retour'); vrai((await J.etat()).pauseJeu, 'combat en pause');
+    await J.p.touchscreen.tap(206, 700); await J.quand(() => innerWidth > innerHeight && document.fullscreenElement); await J.pause(900); q = await J.attendreTexte('Reprendre'); await J.p.touchscreen.tap(q.x, q.y); await J.pause(400); const f = await J.etat(); vrai(!f.pauseJeu && f.phase === 'fight', 'combat repris'); await ferme(J);
+  },
+  /** verrou absent (iPhone), refusé, ou accepté sans effet (grand écran pliant) : conseil de rotation, jeu toujours accessible */
+  async invitation_sans_verrou(b) {
+    for (const [nom, init, appui] of [['absent', () => { delete ScreenOrientation.prototype.lock; }, false], ['sans plein écran', () => { delete Element.prototype.requestFullscreen; }, false], ['refusé', () => { ScreenOrientation.prototype.lock = () => Promise.reject(new DOMException('non', 'NotSupportedError')); }, true], ['sans effet', () => { ScreenOrientation.prototype.lock = () => Promise.resolve(); }, true]]) {
+      const J = await ouvrir(b, { w: 390, h: 844, mobile: true, init }); await J.pause(500); let e = await affiche(J); egal(e.etat, appui ? 'appui' : 'tourner', nom + ' : état de départ');
+      await J.p.touchscreen.tap(195, 300); if (appui) await J.quand(() => document.getElementById('tourner').dataset.etat === 'tourner', null, 6000); await J.pause(300); e = await affiche(J); egal([e.visible, e.etat].join(), 'true,tourner', nom + ' : conseil affiché');
+      if (nom === 'absent') { await J.taille(844, 390); e = await affiche(J); vrai(!e.visible, 'téléphone tourné à la main'); await J.taille(390, 844); vrai((await affiche(J)).visible, 'affiche au retour'); }
+      const q = await J.p.getByRole('button', { name: 'Jouer sans tourner' }).boundingBox(); vrai(q.height >= 44, 'bouton assez haut'); await J.p.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2); await J.pause(300); e = await affiche(J); vrai(!e.visible, nom + ' : jeu accessible debout');
+      vrai(await J.ev(() => window.jeu.scene.isActive('Title')), 'appui retenu par l’affiche'); const t = await J.attendreTexte('Défendre le rempart'); await J.p.touchscreen.tap(t.x, t.y); await J.scene('Ui'); await ferme(J);
+    }
+  },
+  /** téléphone redressé pendant un achat maintenu : lever le doigt arrête la série, même si l'affiche recouvre le jeu */
+  async invitation_pendant_un_achat(b) {
+    const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: avancee({ res: { gold: 1e12, gems: 0, crystals: 0, stardust: 0 } }) }); await J.entrer(); const niveau = async () => { await J.ev(() => window.dispatchEvent(new Event('pagehide'))); return (await J.sauve()).upgrades.arrow; };
+    const q = await J.ev(jeu("const r = j.canvas.getBoundingClientRect(), k = r.width / j.scale.width, m = u.camp.quickBtns[1].getWorldTransformMatrix(); return [r.left + m.tx * k, r.top + m.ty * k];"));
+    const c = await J.contexte.newCDPSession(J.p); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: q[0], y: q[1] }] }); await J.pause(900); await J.p.setViewportSize({ width: 390, height: 844 }); await J.pause(300); vrai((await affiche(J)).visible, 'affiche montrée'); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await J.pause(300);
+    const n = await niveau(); await J.pause(1200); egal(await niveau(), n, 'achats arrêtés'); await ferme(J);
+  },
+  async invitation_absente_sur_ordinateur(b) {
+    const J = await ouvrir(b, { w: 700, h: 900 }); const e = await affiche(J); vrai(!e.visible, 'fenêtre étroite à la souris'); await ferme(J);
+  },
+  /** journal : ouvert du titre et des paramètres, défilé au doigt, gardé au redimensionnement, sans lancer la partie par mégarde */
+  async journal(b) {
+    const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: avancee() }); await J.pause(600); const doigt = async (t) => { const q = await J.attendreTexte(t); await J.p.touchscreen.tap(q.x, q.y); await J.pause(450); };
+    await doigt('Journal'); await J.attendreTexte('Journal des mises à jour'); await J.attendreTexte('Sortie officielle'); const y = async () => (await J.textes()).find((q) => q.t === 'La bataille commence !')?.y ?? -1e3 /* hors de la page */, y0 = await y();
+    await J.p.keyboard.press('Space'); await J.p.keyboard.press('Enter'); await J.pause(600); vrai(await J.ev(() => window.jeu.scene.isActive('Title')), 'la partie attend la fin de la lecture');
+    const c = await J.contexte.newCDPSession(J.p), touche = (type, yy) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 500, y: yy }] }); await touche('touchStart', 300); for (let i = 1; i <= 8; i++) { await touche('touchMove', 300 - i * 22); await J.pause(30); } await touche('touchEnd'); await J.pause(400); vrai((await y()) < y0 - 60, 'page défilée au doigt');
+    await J.taille(915, 412); await J.attendreTexte('Journal des mises à jour'); await J.p.keyboard.press('Escape'); await J.pause(400); vrai(!(await J.voit('Journal des mises à jour')), 'fermé par Échap'); await J.taille(844, 390); vrai(!(await J.voit('Journal des mises à jour')), 'non rouvert');
+    await doigt('Journal'); let q = await J.bouton('g_close'); await J.p.touchscreen.tap(...q); await J.pause(400); await doigt('Reprendre la garde'); await J.scene('Ui'); await J.pause(900);
+    await J.cliquer('Paramètres'); await J.pause(500); await doigt('Journal des mises à jour'); await J.attendreTexte('Sortie officielle'); await J.taille(915, 412); await J.attendreTexte('Sortie officielle'); q = await J.bouton('g_close'); await J.p.touchscreen.tap(...q); await J.pause(400); await J.attendreTexte('Combattre'); vrai(!(await J.etat()).menu, 'retour au camp'); await ferme(J);
+  },
   async tactile(b) {
     const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: partie({ wave: 2, best: 1 }) }); await J.pause(600); let q = await J.attendreTexte('Reprendre la garde'); await J.p.touchscreen.tap(q.x, q.y); await J.scene('Ui'); await J.pause(800); q = await J.attendreTexte('Combattre'); await J.p.touchscreen.tap(q.x, q.y); await phase(J, 'fight'); await J.avancer(8); q = await J.bouton('gear'); await J.p.touchscreen.tap(...q); await J.attendreTexte('Pause'); q = await J.attendreTexte('Reprendre'); await J.p.touchscreen.tap(q.x, q.y); await J.pause(300); vrai(!(await J.etat()).pauseJeu, 'reprise au doigt'); await ferme(J);
   },

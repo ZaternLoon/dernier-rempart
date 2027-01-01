@@ -5,21 +5,45 @@
 src/
   main.ts              création du jeu Phaser, adaptation à l'écran
   config/              dimensions, profondeurs, formules d'équilibrage
-  data/                tables : héros, ennemis, territoires, améliorations, colonies, équipements, succès
+  data/                tables : héros, ennemis, territoires, améliorations, colonies, équipements, succès, journal
   core/                bus d'évènements, chargement des assets
+  app/                 application installée : invitation au plein écran, copie hors ligne
   systems/             sauvegarde, statistiques, économie, vagues, progression
   entities/            acteur, ennemi, héros, invocation, archer, château
   combat/              simulation, projectiles, 33 compétences, 8 attaques de boss
   effects/             effets, particules, décor à plusieurs plans
   audio/               musique en fondu, effets avec limite de voix
   scenes/              Boot, Load, Title, Game (combat), Ui (par-dessus), Sys (sauvegarde, son)
-  ui/                  composants, affichage de combat et de camp, 9 menus, fenêtres, tutoriel
+  ui/                  composants, affichage de combat et de camp, 10 menus, fenêtres, tutoriel
   gallery/             galerie des assets (galerie.html)
 ```
 Les systèmes communiquent par `core/events.ts`. La simulation (`combat/battle.ts`) ne connaît pas les menus : elle annonce `won`, `lost`, `boss`, `wave`, et l'interface réagit.
 
 ## Repère et écrans
-Hauteur logique fixe de 1080. La largeur suit l'écran, de 1440 (4:3) à 2560 (21:9), sans bandes noires. Les encoches sont évitées par `env(safe-area-inset-*)`. Sous 520 px de haut, les petits textes grossissent. En portrait, le jeu demande de tourner le téléphone.
+Hauteur logique fixe de 1080. La largeur suit l'écran, de 1440 (4:3) à 2560 (21:9), sans bandes noires. Les encoches sont évitées par `env(safe-area-inset-*)`. Sous 520 px de haut, les petits textes grossissent.
+Sur un téléphone tenu debout, l'affiche `#tourner` (`index.html`, `style.css`, `app/invite.ts`) couvre le jeu. Un appui demande le plein écran, puis le verrou en paysage : les navigateurs exigent un geste du joueur et n'acceptent le verrou qu'en plein écran. Rien n'est demandé au chargement. Là où le verrou n'existe pas (iPhone, iPad, Firefox pour Android avant la version 144) ou reste sans effet, l'affiche invite à tourner le téléphone et propose de jouer sans le tourner. Le plein écran porte sur toute la page, et non sur le seul canvas, pour que l'affiche, les messages et la fenêtre du code de sauvegarde restent visibles.
+
+## Application installée
+`public/manifest.webmanifest` donne le nom, les icônes (`public/icones`, fabriquées par `tools/ui/app.py`), le plein écran et le paysage. Ses adresses sont relatives : il fonctionne dans n'importe quel sous-dossier. Il n'a pas de champ `id` : l'identité de l'application est alors son adresse de départ. Changer `start_url` en ferait une autre application pour ceux qui l'ont installée.
+
+`src/app/sw.js` est le modèle du service worker. La compilation y inscrit l'empreinte de chaque fichier publié et écrit `dist/sw.js`. Règles :
+- le réseau d'abord, la copie locale seulement hors ligne ou si le serveur est en panne : une nouvelle version n'est jamais masquée par une ancienne ;
+- la page et ses scripts sont copiés ensemble ou pas du tout ; les autres fichiers le sont à mesure que le jeu les charge ;
+- à chaque nouvelle version, les copies des fichiers modifiés sont renouvelées, celles des fichiers disparus supprimées ;
+- rien n'est enregistré en développement, ni quand le jeu est intégré à une autre page.
+
+Pour retirer un jour la copie hors ligne chez tous les joueurs, ne plus appeler `worker()` et publier ce fichier sous le nom `sw.js` :
+```
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k.startsWith('dernier-rempart ')).map((k) => caches.delete(k)))).then(() => self.registration.unregister())));
+```
+
+## Publier une nouvelle version
+1. Dans `src/data/changelog.ts`, ajouter un bloc en tête de `RELEASES` : numéro, titre court, accroche, paragraphes, listes. Un exemple est donné dans le fichier.
+2. Reporter le même numéro dans `package.json`.
+3. `npm test` vérifie l'ordre des versions, les textes et les icônes.
+
+Le journal s'ouvre depuis l'écran-titre et depuis les paramètres ; sa liste et sa mise en page s'adaptent seules.
 
 ## Format des planches
 JSON Phaser « hash » et image WebP. Images nommées `<animation>_<n>`. Les métadonnées ajoutent :
@@ -67,6 +91,7 @@ python tools/blender/prep.py W/paint/<nom>       peinture nettoyée, visage d'or
 python tools/blender/sheets.py W/paint W/atlas 88 <nom>   planche animée
 python tools/fx/skills.py W                      illustrations des 33 compétences
 python tools/fx/fx.py W/fx ; python tools/ui/ui.py W/gen W/ui ; python tools/ui/logo.py …
+python tools/ui/app.py                           icônes de l'application, pièces de l'affiche d'invitation
 python tools/audio/music.py public/assets/audio/music
 python tools/audio/sfx.py public/assets/audio/sfx
 python tools/pack_assets.py W public/assets <sections>    assemblage final
@@ -82,6 +107,7 @@ npm run build && npx vite preview --port 4173 &
 URL=http://localhost:4173/ npm run test:jeu
 URL=http://localhost:4173/ node tests/jeu/regression.mjs defaite_et_revanche clavier
 ```
+- `npm run build && npm run test:application` : la version compilée, servie dans un sous-dossier comme en ligne. Chromium juge si elle est installable, l'installe et l'ouvre ; le jeu est relancé sans réseau, pendant une panne du serveur, après une nouvelle version et après une publication incomplète.
 - `npm run test:affichage` : ouvre plus de 350 états d'écran (menus, fiches, fenêtres, messages, bataille, cas extrêmes) et mesure chaque texte, bouton et image réellement peints : chevauchements, débordements de cadre, textes trop petits ou écrasés, images déformées, éléments hors de l'écran. À lancer sur le serveur de développement (`npm run dev`). Options : tailles dans `TAILLES` (`m` = tactile), captures dans `PHOTOS`, partage du travail dans `PART` :
 ```
 TAILLES=1920x1200,667x375m PHOTOS=captures node tests/jeu/affichage.mjs heros colonies

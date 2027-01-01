@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://zaternloon.github.io/dernier-rempart/"><img src="docs/captures/jouer.png" alt="Jouer dans le navigateur" width="380"></a><br>
-  <sub>Gratuit, sans compte ni installation. Sur téléphone, tenez l'écran à l'horizontale.</sub>
+  <sub>Gratuit, sans compte. Sur téléphone, un appui lance le jeu en plein écran ; il peut aussi s'installer comme une application.</sub>
 </p>
 
 <p align="center">

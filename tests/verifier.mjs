@@ -7,7 +7,7 @@ import { pathToFileURL } from 'url';
 const A = 'public/assets/', bad = [], ok = [];
 const check = (c, m) => (c ? ok : bad).push(m);
 const out = path.join(os.tmpdir(), `dr-test-${process.pid}.mjs`);
-await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num} from './src/utils/format';export {passive} from './src/systems/stats';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
+await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/data/changelog';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num} from './src/utils/format';export {passive} from './src/systems/stats';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
 globalThis.localStorage = (() => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; })();
 const D = await import(pathToFileURL(out).href);
 const has = (f) => check(fs.existsSync(A + f) && fs.statSync(A + f).size > 200, 'fichier ' + f);
@@ -81,6 +81,30 @@ check(ruined.colonies.ferme === D.COLONY_MAX && ruined.colonies.nulle === undefi
 check(typeof ruined.settings.music === 'number' && [1, 2, 3].includes(ruined.speed), 'réparation : réglages');
 for (const q of [null, 12, [], {}, { res: {} }, 'x']) { let no = false; try { D.repair(q); } catch { no = true; } check(no, `sauvegarde illisible refusée : ${JSON.stringify(q)}`); }
 { const a = D.fresh(); a.time = 5; check(JSON.stringify(D.repair(JSON.parse(JSON.stringify(a)))) === JSON.stringify(D.repair(D.repair(a))), 'réparation stable'); }
+
+// journal des mises à jour : numéros uniques, du plus récent au plus ancien ; le plus récent est celui du paquet ; textes et icônes présents
+{
+  const rang = (v) => v.split('.').reduce((a, n) => a * 1e4 + +n, 0), L = D.RELEASES, icones = json('ui/icons.json').frames;
+  check(L[0].version === JSON.parse(src('package.json')).version, 'journal : la dernière version est celle de package.json'); check(L.at(-1).version === '1.0.0' && /sortie officielle/i.test(L.at(-1).name), 'journal : la 1.0.0 est la sortie officielle');
+  L.forEach((r, i) => {
+    check(/^\d+\.\d+\.\d+$/.test(r.version), `journal ${r.version} : numéro`); if (i) check(rang(r.version) < rang(L[i - 1].version), `journal ${r.version} : ordre`);
+    check(r.name.length <= 22, `journal ${r.version} : titre court`); check([r.name, r.headline, ...r.intro, ...(r.outro ?? []), ...(r.notes ?? []).flatMap((n) => [n.title, ...n.items])].every((t) => t.trim().length > 1) && r.intro.length, `journal ${r.version} : textes`);
+    for (const n of r.notes ?? []) { check(icones[n.icon], `journal ${r.version} : icône ${n.icon}`); check(n.items.length, `journal ${r.version} : ${n.title}`); }
+  });
+  // les nombres annoncés à la sortie sont ceux du jeu
+  const dit = L.at(-1).notes.flatMap((n) => n.items).join(' '); if (L.length === 1) for (const t of [`${D.HEROES.length} héros de ${new Set(D.HEROES.map((h) => h.cls)).size} classes`, `${D.ENEMIES.length} créatures et ${D.BOSSES.length} boss`, `${D.ENVS.length} territoires`, `${D.COLONIES.length} colonies`]) check(dit.includes(t), 'journal : ' + t);
+}
+
+// application installée : manifeste, icônes à la bonne taille, adresses relatives (le jeu vit dans un sous-dossier)
+{
+  const m = JSON.parse(src('public/manifest.webmanifest')), page = src('index.html');
+  check(m.name === 'Dernier Rempart' && m.short_name === 'Dernier Rempart' && m.start_url === './' && m.scope === './' && m.display === 'fullscreen' && m.orientation === 'landscape', 'manifeste : identité et fenêtre');
+  check(/rel="manifest" href="\.\/manifest\.webmanifest"/.test(page) && page.includes(`name="theme-color" content="${m.theme_color}"`), 'manifeste : cité par la page, même couleur');
+  const taille = (f) => { const b = fs.readFileSync(f); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); };
+  for (const i of m.icons) check(i.src.startsWith('./') && taille('public/' + i.src) === i.sizes, 'manifeste : ' + i.src);
+  for (const u of ['any', 'maskable']) for (const t of ['192x192', '512x512']) check(m.icons.some((i) => i.purpose === u && i.sizes === t), `manifeste : icône ${u} ${t}`);
+  check(taille('public/icones/apple-touch-icon.png') === '180x180', 'icône pour iPhone et iPad');
+}
 
 // colonies : le niveau maximal est le même à l'achat, à l'affichage et à la relecture
 D.save.data = D.fresh(); D.save.data.best = 99; D.save.data.res.gold = 1e300; let tours = 0; while (D.eco.buyColony('ferme') && tours++ < 200); check(D.save.data.colonies.ferme === D.COLONY_MAX, 'colonie : niveau maximal');

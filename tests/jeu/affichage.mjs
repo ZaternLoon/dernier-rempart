@@ -23,6 +23,7 @@ const E = [];
 const etat = (nom, save, action = '', o = {}) => E.push({ nom, save, action, ...o });
 etat('titre_debut', debut(), 'titre();');
 etat('titre_suite', avancee(), 'titre();');
+etat('titre_journal', avancee(), `titre(); P('Title').read(); await pas(0.5);`);
 // camp
 etat('camp_debut', debut({ tuto: 0 }), 'await pas(1);');
 etat('camp_aide_achats', debut({ tuto: 2, best: 1, wave: 2 }), 'await pas(1);');
@@ -91,6 +92,9 @@ etat('chroniques_fin', fin({ stats: { ...partie().stats, kills: 9.99e8, bosses: 
 etat('bestiaire_debut', debut(), `ouvre('statistiques'); await attend(); onglet(1);`);
 for (let i = 0; i < 5; i++) etat('bestiaire_fin_' + i, fin(), `M.save.S().seen = [...M.enemies.ENEMIES, ...M.enemies.BOSSES].map((e) => e.id); ouvre('statistiques'); await attend(); onglet(1); u.menu.body.list[0].by(${-i * 620});`);
 etat('parametres', avancee(), `ouvre('parametres');`);
+for (let i = 0; i < 4; i++) etat('journal_' + i, avancee(), `ouvre('journal', { at: 0 }); await attend(); u.menu.page.by(${-i * 480});`);
+// journal bien rempli : versions inventées pour la mesure seulement
+etat('journal_long', avancee(), `const L = M.log.RELEASES, n = L.length; for (let i = 1; i < 12; i++) L.unshift({ version: '12.' + i + '.34', name: 'Équilibrage des vagues', date: '28 septembre 2031', headline: 'Une phrase d’accroche nettement plus longue que les autres, sur deux lignes', intro: ['Texte. '.repeat(60)], notes: [{ title: 'Un titre de rubrique assez long pour se serrer', icon: 'anvil', items: ['Point. '.repeat(30), 'Court.'] }] }); ouvre('journal', { at: 3 }); await attend(); u.menu.list.by(-300); L.splice(0, L.length - n);`);
 // fenêtres
 etat('poste_debut', debut(), `u.pop(new M.popups.SlotPicker(u, 2));`);
 etat('poste_occupe', fin(), `u.pop(new M.popups.SlotPicker(u, 0));`);
@@ -130,7 +134,7 @@ etat('bataille_boss_attaque', avancee({ wave: 40, best: 99 }), bat + `const bd =
 // ------------------------------------------------------------------ exécution
 // après une modification à chaud, Vite sert un module sous une autre adresse : on reprend celle que le jeu a chargée
 const PRET = `(async () => { const urls = performance.getEntriesByType('resource').map((r) => r.name), q = (p) => import(urls.find((n) => n.includes('/src/' + p + '.ts')) ?? '/src/' + p + '.ts');
-  window.M = { save: await q('systems/save'), bus: await q('core/events'), assets: await q('core/assets'), heroes: await q('data/heroes'), equip: await q('data/equipment'), upgrades: await q('data/upgrades'), ach: await q('data/achievements'), enemies: await q('data/enemies'), env: await q('data/environments'), waves: await q('systems/waves'), popups: await q('ui/popups') }; })()`;
+  window.M = { save: await q('systems/save'), bus: await q('core/events'), assets: await q('core/assets'), heroes: await q('data/heroes'), equip: await q('data/equipment'), upgrades: await q('data/upgrades'), ach: await q('data/achievements'), enemies: await q('data/enemies'), env: await q('data/environments'), waves: await q('systems/waves'), popups: await q('ui/popups'), log: await q('data/changelog') }; })()`;
 const AIDES = `const j = window.jeu, M = window.M, P = (k) => j.scene.getScene(k);
   const pas = async (s, dt = 33) => { j.loop.sleep(); window.__t ??= performance.now(); for (let i = 0; i < (s * 1000) / dt; i++) { window.__t += dt; j.scene.getScenes(true).forEach((q) => q.sys.step(window.__t, dt)); } j.loop.wake(); };
   const dort = (ms) => new Promise((r) => setTimeout(r, ms));
