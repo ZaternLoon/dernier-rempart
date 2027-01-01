@@ -52,6 +52,8 @@ URL=http://localhost:5173/ node tests/simulation.mjs 50 0 1
 ## Sauvegarde
 `localStorage`, clé `dernier-rempart.sauvegarde`, avec copie de secours. Écriture toutes les 8 secondes, après chaque vague et à la fermeture. Les champs manquants d'une ancienne version sont complétés au chargement. Les colonies produisent hors ligne à 50 %, pendant 10 heures au plus. Un code permet de transférer la partie.
 
+Chaque lecture passe par `repair()` (`systems/save.ts`) : valeurs ramenées dans leurs bornes, identifiants inconnus écartés, objets portés une seule fois. Une sauvegarde illisible est mise de côté sous `dernier-rempart.sauvegarde.illisible` et la copie de secours prend le relais. Une seule fenêtre écrit à la fois : ouvrir le jeu ailleurs met la première en attente.
+
 ## Refabriquer les assets
 Aucune étape n'est nécessaire pour jouer ou compiler : les fichiers finis sont dans `public/assets`. Pour les refaire, il faut Python 3.13 avec `bpy`, `numpy`, `scipy`, `pillow`, et un second environnement avec `torch` et `diffusers`. `W` désigne un dossier de travail.
 ```
@@ -72,6 +74,13 @@ python tools/pack_assets.py W public/assets <sections>    assemblage final
 `pack_assets.py` signale par « EN ATTENTE » tout élément dont la version peinte manque.
 
 ## Contrôles
-- `npm test` : présence de chaque fichier cité par les données, animations complètes, cadres identiques, sol stable, règles de vagues et d'achats, sauvegarde.
+- `npm test` : présence de chaque fichier cité par les données, animations complètes, cadres identiques, sol stable, règles de vagues et d'achats, sauvegarde et réparation, affichage des nombres, textes des passifs.
+- `npm run typecheck` : typage strict.
+- `npm run test:jeu` : scénarios joués dans Chromium par de vrais clics (combat, pause, redimensionnement, coupure du réseau, sauvegardes abîmées, deux fenêtres, clavier, tactile, lisibilité des menus…). Adresse du jeu dans `URL`, navigateurs en parallèle dans `VOIES` (4 par défaut), chemin du navigateur dans `CHROMIUM` si besoin. On peut nommer un ou plusieurs scénarios :
+```
+npm run build && npx vite preview --port 4173 &
+URL=http://localhost:4173/ npm run test:jeu
+URL=http://localhost:4173/ node tests/jeu/regression.mjs defaite_et_revanche clavier
+```
 - `python tools/verifier_pixels.py public/assets` : images coupées, vides, floues, pieds mal posés.
 - `galerie.html` : contrôle visuel, avec affichage des ancrages.

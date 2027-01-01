@@ -7,7 +7,7 @@ import { pathToFileURL } from 'url';
 const A = 'public/assets/', bad = [], ok = [];
 const check = (c, m) => (c ? ok : bad).push(m);
 const out = path.join(os.tmpdir(), `dr-test-${process.pid}.mjs`);
-await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh} from './src/systems/save';export * as eco from './src/systems/economy';export {num} from './src/utils/format';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
+await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num} from './src/utils/format';export {passive} from './src/systems/stats';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
 globalThis.localStorage = (() => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; })();
 const D = await import(pathToFileURL(out).href);
 const has = (f) => check(fs.existsSync(A + f) && fs.statSync(A + f).size > 200, 'fichier ' + f);
@@ -57,5 +57,32 @@ D.save.data = D.fresh(); D.save.data.res.gold = 1e6; D.save.data.best = 60; cons
 D.save.data.res = { gold: 5, gems: 999, crystals: 1, stardust: 2 }; const loot = D.eco.openChest(2); check(loot?.length === 4 && loot.every((i) => ['epique', 'legendaire', 'mythique'].includes(i.rarity)), 'coffre astral : 4 objets épiques ou mieux');
 D.save.write(); const code64 = D.save.export(); D.save.data = D.fresh(); D.save.import(code64); check(D.save.data.res.stardust === 2 && D.save.data.items.length === 4, 'sauvegarde exportée puis importée'); let threw = false; try { D.save.import('abc'); } catch { threw = true; } check(threw && D.save.data.items.length === 4, 'code invalide refusé sans perte');
 check(D.num(1234) === '1,23K' && D.num(950) === '950', 'format des nombres');
+// nombres affichés : trois chiffres significatifs, jamais « 1000K », pas de débordement au-delà du dernier suffixe
+for (const [n, t] of [[0, '0'], [999, '999'], [999.6, '999'], [1000, '1,00K'], [12345, '12,3K'], [999499, '999K'], [999999, '1,00M'], [1e6, '1,00M'], [1.5e9, '1,50Md'], [NaN, '0']]) check(D.num(n) === t, `affichage de ${n} : ${D.num(n)}`);
+for (let e = 0; e < 60; e++) for (const m of [1, 9.99, 9.999, 9.9999]) { const t = D.num(m * 10 ** e); if (/^\d{4}/.test(t) || t.length > 9 || /NaN|Infinity|undefined/.test(t)) bad.push(`affichage de ${m}e${e} : ${t}`); }
+
+// passifs de héros : le pourcentage annoncé est celui qui s'applique
+for (const h of D.HEROES) {
+  D.save.data = D.fresh(); D.save.data.heroes[h.id] ??= { lvl: 1, stars: 0, skill: 1, gear: {} }; D.save.data.slots = [h.id, ...Array(8).fill(null)];
+  const said = h.passive.match(/([\d,]+) %/), v = D.passive(h.passiveId);
+  if (said && v) check(Math.abs(parseFloat(said[1].replace(',', '.')) / 100 - v) < 6e-5, `passif de ${h.id} : « ${h.passive} » mais ${v}`);
+}
+
+// sauvegarde abîmée : toujours réparée ou refusée, jamais de valeur folle dans la partie
+const ruined = D.repair({ ...D.fresh(), res: { gold: -5, gems: null, crystals: 'x', stardust: 1e999 }, wave: 1e9, best: 7, upgrades: { castle: -3, inconnu: 4, arrow: 1e12 }, heroes: { aldric: { lvl: 'a', stars: 99, skill: -1, gear: { arme: 3, armure: 3, relique: 42 } }, fantome: { lvl: 5 } }, slots: ['fantome', 'aldric', 'aldric', 12], items: [null, { uid: 3, base: 'w_epee', rarity: 'rare', lvl: 9999 }, { uid: 3, base: 'w_epee', rarity: 'rare', lvl: 1 }, { uid: 4, base: 'zzz', rarity: 'rare', lvl: 1 }], colonies: { ferme: 999, nulle: 3 }, stock: { ferme: -4 }, settings: null, stats: [], speed: 77, uid: 1 });
+const sane = (o, p = '') => Object.entries(o).forEach(([k, v]) => { if (typeof v === 'number' && !(Number.isFinite(v) && v >= 0)) bad.push(`réparation ${p}${k} = ${v}`); else if (v && typeof v === 'object') sane(v, p + k + '.'); });
+sane(ruined);
+check(ruined.wave <= ruined.best + 1 && ruined.best === 7, 'réparation : vague bornée par le record');
+check(ruined.upgrades.castle >= 1 && ruined.upgrades.inconnu === undefined, 'réparation : améliorations');
+check(Object.keys(ruined.heroes).join() === 'aldric' && ruined.heroes.aldric.lvl >= 1 && ruined.heroes.aldric.stars <= 5 && ruined.heroes.aldric.skill >= 1, 'réparation : héros');
+check(ruined.slots.length === 9 && ruined.slots.filter((h) => h === 'aldric').length === 1 && !ruined.slots.includes('fantome'), 'réparation : places du château');
+check(ruined.items.length === 1 && ruined.uid > 3 && ruined.heroes.aldric.gear.arme === 3 && !ruined.heroes.aldric.gear.armure, 'réparation : équipements');
+check(ruined.colonies.ferme === D.COLONY_MAX && ruined.colonies.nulle === undefined, 'réparation : colonies');
+check(typeof ruined.settings.music === 'number' && [1, 2, 3].includes(ruined.speed), 'réparation : réglages');
+for (const q of [null, 12, [], {}, { res: {} }, 'x']) { let no = false; try { D.repair(q); } catch { no = true; } check(no, `sauvegarde illisible refusée : ${JSON.stringify(q)}`); }
+{ const a = D.fresh(); a.time = 5; check(JSON.stringify(D.repair(JSON.parse(JSON.stringify(a)))) === JSON.stringify(D.repair(D.repair(a))), 'réparation stable'); }
+
+// colonies : le niveau maximal est le même à l'achat, à l'affichage et à la relecture
+D.save.data = D.fresh(); D.save.data.best = 99; D.save.data.res.gold = 1e300; let tours = 0; while (D.eco.buyColony('ferme') && tours++ < 200); check(D.save.data.colonies.ferme === D.COLONY_MAX, 'colonie : niveau maximal');
 fs.rmSync(out, { force: true });
 const miss = [...new Set(bad)]; console.log(`${ok.length} contrôles réussis, ${miss.length} en échec`); if (miss.length) console.log(miss.slice(0, +(process.env.LIGNES ?? 30)).join('\n') + (miss.length > 30 ? `\n… et ${miss.length - 30} autres` : '')); process.exit(miss.length ? 1 : 0);

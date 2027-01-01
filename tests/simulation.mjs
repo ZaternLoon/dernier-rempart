@@ -2,7 +2,8 @@
 // node tests/simulation.mjs [secondes=50] [graine d'achat=0] [vague de départ=1]   (serveur Vite requis, URL=http://localhost:5199/)
 import fs from 'fs';
 import { createRequire } from 'module';
-const { chromium } = createRequire(import.meta.url)('playwright');
+const req = createRequire(import.meta.url);
+const { chromium } = (() => { try { return req('playwright'); } catch { return req('playwright-core'); } })();
 const [, , secs = '50', bias = '0', from = '1'] = process.argv;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
@@ -12,7 +13,8 @@ p.on('pageerror', (e) => errs.add(e.message + ' ' + (e.stack ?? '').split('\n').
 await p.goto(process.env.URL ?? 'http://localhost:5199/');
 await p.waitForFunction(() => window.jeu?.scene.isActive('Title'), null, { timeout: 90000 });
 const log = await p.evaluate(async ({ secs, bias, from }) => {
-  const im = (f) => import('/src/' + f);
+  // même adresse que celle déjà chargée par la page (Vite y ajoute ?t=… après une modification) : sinon le module existerait en double
+  const im = (f) => import(performance.getEntriesByType('resource').map((r) => r.name).find((n) => new URL(n).pathname === '/src/' + f) ?? '/src/' + f);
   const [{ save }, eco, stats, prog, { bus }, { HEROES, HERO }, { UPGRADE, TALENTS }, { COLONIES }, { ACHIEVEMENTS }, { EQUIP }] = await Promise.all(['systems/save.ts', 'systems/economy.ts', 'systems/stats.ts', 'systems/progress.ts', 'core/events.ts', 'data/heroes.ts', 'data/upgrades.ts', 'data/colonies.ts', 'data/achievements.ts', 'data/equipment.ts'].map(im));
   const S = save.data, jeu = window.jeu, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   jeu.scene.stop('Title'); jeu.scene.start('Game'); await sleep(900);

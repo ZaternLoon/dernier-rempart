@@ -10,6 +10,7 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "node tests/verifier.mjs",
+    "test:jeu": "node tests/jeu/regression.mjs",
     "simulation": "node tests/simulation.mjs"
   },
   "dependencies": {
