@@ -27,7 +27,50 @@ export const RULES = {
   healEvery: 4,
   web: 0.5,
   charge: 0.35,
+  /** portée, en points, des soins d'un chaman et de la protection d'un cultiste ; celle-ci dure `wardTime` s, renouvelée toutes les `wardEvery` s */
+  aura: 300,
+  wardTime: 5.5,
+  wardEvery: 5,
+  /** chances qu'un coup d'araignée pose une toile, et secondes qu'elle dure */
+  webChance: 0.35,
+  webTime: 2.5,
+  /** une gelée laisse `split` petites, qui ont chacune `splitPart` de sa vie et de son or */
+  split: 2,
+  splitPart: 0.4,
+  /** rayon de l'explosion d'un artificier sur les héros ; à moins de `blastWall` points du mur, le château la subit aussi */
+  blast: 130,
+  blastWall: 160,
 };
+/** Élites : première vague où il en vient, chances de chaque ennemi d'en être une, et ce qu'elle vaut de plus. */
+export const ELITE = { from: 12, hp: 4, dmg: 1.6, gold: 4, size: 1.22, budget: 3 };
+export const eliteChance = (w: number) => (w < ELITE.from ? 0 : 0.035 + Math.min(0.06, w * 0.0006));
+/**
+ * Boss : secondes avant sa première attaque spéciale, puis entre deux ; sous `rage` de vie, elles s'enchaînent plus vite.
+ * `cycle` : vagues au bout desquelles le même boss revient, avec `again` de vie en plus à chaque tour.
+ */
+export const BOSS = { first: 5, every: 7.5, rage: 0.4, rageEvery: 5, cycle: 70, again: 0.8, escort: 0.55, gold: 4 };
+/** Une vague ne compte jamais plus d'ennemis, boss non compris. */
+export const WAVE_MAX = 70;
+/** Déroulement d'une bataille. Les parts se rapportent au maximum : réserve de mana, recharge du sort, vie du château. */
+export const FIGHT = {
+  mana: 0.6,
+  cooldown: 0.35,
+  /** écart au hasard de chaque coup, en plus ou en moins */
+  spread: 0.07,
+  /** secondes avant qu'un héros tombé revienne, à pleine vie */
+  fallen: 9,
+  /** jusqu'où un héros au sol s'éloigne de son poste, en points */
+  reach: 720,
+  alert: 0.25,
+  /** sorts automatiques : sous quelle part de vie du château partent les soins, puis la Moisson d'âmes ; et à partir de combien d'ennemis les autres */
+  autoHeal: 0.72,
+  autoDrain: 0.85,
+  autoFoes: 3,
+};
+/** Machines du rempart : ennemis traversés et part d'armure ignorée par la baliste, rayons d'explosion du canon et des mines. */
+export const MACHINES = { pierce: 5, bolt: 0.5, cannon: 125, mine: 130 };
+/** Plafonds : chances de critique d'un héros, armure ignorée, recharge retirée par l'équipement. */
+export const CAPS = { crit: 0.9, armor: 0.9, cd: 0.5 };
 /** Une explosion perd de sa force vers son bord ; un coup de mêlée large en donne une part aux voisins de la cible. */
 export const EDGE = 0.35;
 export const SIDE_BLOW = 0.55;
@@ -50,6 +93,9 @@ export const castleTier = (lvl: number) => {
 };
 export const TIER_SLOTS = [3, 6, 9, 9, 9, 9];
 export const TIER_ARCHERS = [4, 5, 6, 8, 9, 10];
+/** Archers présents avant tout recrutement, et part de Double corde gagnée par niveau. */
+export const FIRST_ARCHERS = 2;
+export const MULTISHOT = 0.03;
 export const archerDmg = (lvl: number) => 7 * (1 + 0.2 * (lvl - 1)) * Math.pow(1.028, lvl - 1);
 export const archerRate = (lvl: number) => 0.62 * (1 + 0.035 * lvl);
 export const ballistaDmg = (lvl: number) => 26 * (1 + 0.24 * (lvl - 1)) * Math.pow(1.03, lvl - 1);
@@ -79,7 +125,44 @@ export const skillCost = (lvl: number, rarity: Rarity): Cost => ({
   crystals: Math.round((2 + lvl * 1.6 + Math.pow(lvl, 1.55) * 0.5) * Math.sqrt(RARITY_MULT[rarity])),
 });
 
+/** Promotions : une étoile tous les `STAR_STEP` niveaux, `STAR_MAX` au plus. Un sort s'arrête au niveau `SKILL_MAX`. */
+export const STAR_MAX = 5;
+export const STAR_STEP = 10;
+export const SKILL_MAX = 50;
+
 export const geo = (a: number, k: number, r: number) => (lvl: number) => Math.round(a * (1 + k * lvl) * Math.pow(r, lvl));
+
+// ------------------------------------------------------------------ récompenses
+/** Ce que rapporte une vague en plus de son or. `first` : la première fois seulement ; les autres, à chaque victoire. */
+export const REWARD = {
+  firstGems: (w: number) => (isBossWave(w) ? 25 + Math.floor(w / 10) * 3 : 3),
+  firstCrystals: (w: number) => (isBossWave(w) ? 4 + Math.floor(w / 8) : w % 5 === 0 ? 2 + Math.floor(w / 15) : 0),
+  firstStardust: (w: number) => (isBossWave(w) ? 1 + Math.floor(w / 25) : 0),
+  /** boss déjà vaincu */
+  againCrystals: (w: number) => (isBossWave(w) ? 1 + Math.floor(w / 30) : 0),
+  /** un boss laisse toujours un objet ; une autre vague, à partir de `dropFrom`, avec ces chances ; la première victoire de `dropFrom` en donne un à coup sûr */
+  drop: 0.11,
+  dropFrom: 3,
+  /** chances de butin rare ajoutées par la vague */
+  luck: (w: number) => (isBossWave(w) ? 0.5 + w / 60 : w / 120),
+  /** part de la prime de vague versée après une défaite */
+  defeat: 0.25,
+};
+/** Points de talent : un toutes les `TALENT_STEPS[0]` vagues inédites, et un de plus toutes les `TALENT_STEPS[1]`. */
+export const TALENT_STEPS = [2, 10];
+export const talentPoints = (best: number) => TALENT_STEPS.reduce((a, n) => a + Math.floor(best / n), 0);
 
 export const OFFLINE_CAP_H = 10;
 export const OFFLINE_EFFICIENCY = 0.5;
+/** Absence plus courte : rien n'est versé. La garnison gagne par minute `OFFLINE_GOLD` fois la prime de la meilleure vague, avant `OFFLINE_EFFICIENCY`. */
+export const OFFLINE_MIN_S = 120;
+export const OFFLINE_GOLD = 1.4;
+/** Réserve d'une colonie, en heures de production. */
+export const COLONY_HOURS = 4;
+/** Présent du roi : heures entre deux, puis ce qu'il contient pour un record donné. */
+export const DAILY_HOURS = 20;
+export const daily = (best: number): Cost => ({
+  gems: 40,
+  crystals: 5 + Math.floor(best / 5),
+  gold: Math.round(waveBonusGold(Math.max(1, best)) * 12),
+});

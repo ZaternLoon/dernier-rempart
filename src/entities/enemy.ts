@@ -1,10 +1,11 @@
 import { LANE_BOTTOM, LANE_TOP, WALL_X } from '../config/layout';
-import { RULES, enemyDmg, enemyGold, enemyHp } from '../config/balance';
+import { BOSS, ELITE, RULES } from '../config/balance';
 import type { BossDef, Element, EnemyDef, Trait } from '../data/types';
 import { bonusOf } from '../systems/spells';
 import { rnd } from '../utils/format';
 import type { HeroStats } from '../systems/stats';
 import type { Battle } from '../combat/battle';
+import { foeAt } from '../systems/waves';
 import { bossSkill } from '../combat/bossSkills';
 import { Actor } from './actor';
 
@@ -30,7 +31,7 @@ export class Enemy extends Actor {
   target?: Actor;
   private acted = false;
   private atkT = 0;
-  private bossT = 5;
+  private bossT = BOSS.first;
   private bi = 0;
   private auraT = 0;
   private hitT = 0;
@@ -50,12 +51,11 @@ export class Enemy extends Actor {
     super(b, def.id, x ?? b.W + 90 + def.w * 0.5, rnd(LANE_TOP, LANE_BOTTOM));
     this.boss = def.traits.includes('boss');
     this.softFlash = this.boss || def.h > 200;
-    const e = elite ? 1 : 0;
-    this.scale = def.scale * 0.98 * (1 + e * 0.22) * (k < 1 ? 0.68 : 1);
-    this.maxHp = this.hp =
-      enemyHp(def.hp, wave) * (1 + e * 3) * k * (this.boss ? 1 + Math.floor((wave - def.from) / 70) * 0.8 : 1);
-    this.dmg = enemyDmg(def.dmg, wave) * (1 + e * 0.6) * Math.sqrt(k);
-    this.gold = enemyGold(def.gold, wave) * (1 + e * 3) * k;
+    const v = foeAt(def, wave, elite);
+    this.scale = def.scale * 0.98 * (elite ? ELITE.size : 1) * (k < 1 ? 0.68 : 1);
+    this.maxHp = this.hp = v.hp * k;
+    this.dmg = v.dmg * Math.sqrt(k);
+    this.gold = v.gold * k;
     this.speed = def.speed * rnd(0.92, 1.08);
     this.w = def.w * this.scale;
     this.h = def.h * this.scale;
@@ -112,7 +112,7 @@ export class Enemy extends Actor {
       this.bossT -= dt;
       if (this.bossT <= 0) {
         const sk = (this.def as BossDef).skills;
-        this.bossT = bossSkill(this.b, this, sk[this.bi++ % sk.length], this.hp < this.maxHp * 0.4);
+        this.bossT = bossSkill(this.b, this, sk[this.bi++ % sk.length], this.hp < this.maxHp * BOSS.rage);
         this.place();
         return;
       }
@@ -181,8 +181,8 @@ export class Enemy extends Actor {
     );
     if (t) {
       b.hurtAlly(t, this.dmg, this);
-      if (this.has('web') && Math.random() < 0.35) {
-        t.slows.add(2.5, RULES.web);
+      if (this.has('web') && Math.random() < RULES.webChance) {
+        t.slows.add(RULES.webTime, RULES.web);
       }
     } else b.hurtCastle(this.dmg, this.x - this.w * 0.4, this.cy + rnd(-20, 30), this.boss);
     if (this.boss) {
@@ -195,16 +195,16 @@ export class Enemy extends Actor {
     if (!this.has('healer') && !this.has('shield')) return;
     this.auraT -= dt;
     if (this.auraT > 0 || this.x > this.b.W - 60) return;
-    this.auraT = this.has('healer') ? RULES.healEvery : 5;
+    this.auraT = this.has('healer') ? RULES.healEvery : RULES.wardEvery;
     let n = 0;
     for (const e of this.b.enemies)
-      if (!e.dead && Math.abs(e.x - this.x) < 300) {
+      if (!e.dead && Math.abs(e.x - this.x) < RULES.aura) {
         if (this.has('healer') && e.hp < e.maxHp) {
           e.hp = Math.min(e.maxHp, e.hp + e.maxHp * RULES.heal);
           this.b.fx.play('heal', e.x, e.y + 8, { oy: 0.86, scale: 0.55, depth: 2050 });
           n++;
         } else if (this.has('shield') && e !== this && !e.boss) {
-          e.warded = 5.5;
+          e.warded = RULES.wardTime;
           n++;
         }
       }

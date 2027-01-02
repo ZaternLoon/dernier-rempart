@@ -2,8 +2,11 @@ import Phaser from 'phaser';
 import { CASTLE_X, DEPTH, GROUND_Y, LANE_TOP, WALL_X } from '../config/layout';
 import {
   BALLISTA_TIME,
+  BOSS,
   CANNON_TIME,
   EDGE,
+  FIGHT,
+  MACHINES,
   RULES,
   ballistaDmg,
   cannonDmg,
@@ -164,7 +167,7 @@ export class Battle {
     this.goldWon = 0;
     this.change = 0.5;
     this.hp = this.army.castleHp;
-    this.mana = Math.min(this.army.mana, Math.max(this.mana, this.army.mana * 0.6));
+    this.mana = Math.min(this.army.mana, Math.max(this.mana, this.army.mana * FIGHT.mana));
     this.shield = 0;
     this.regenT = this.lowWarn = 0;
     this.haste.clear();
@@ -297,7 +300,7 @@ export class Battle {
       if (!e) continue;
       m.o.destroy();
       this.mines.splice(i, 1);
-      this.blast(m.x, m.y - 30, 130, mineDmg(up('bombs')) * this.army.all, 'feu', { fx: 'explosion', scale: 0.8 });
+      this.blast(m.x, m.y - 30, MACHINES.mine, mineDmg(up('bombs')) * this.army.all, 'feu', { fx: 'explosion', scale: 0.8 });
     }
   }
   private defenses(dt: number) {
@@ -314,10 +317,10 @@ export class Battle {
       this.sfx('ballista', 0.6);
       straight(this, 'p_bolt', p.x, p.y, 1350, {
         dmg: ballistaDmg(b) * all,
-        pierce: 5,
+        pierce: MACHINES.pierce,
         scale: 0.62,
         elem: 'physique',
-        armor: 0.5,
+        armor: MACHINES.bolt,
         band: 150,
         aimY: mob.cy,
       });
@@ -335,7 +338,7 @@ export class Battle {
         speed: 820,
         scale: 0.22,
         spin: 6,
-        hit: (x, y) => this.blast(x, y, 125, dmg, 'feu', { fx: 'explosion', scale: 0.72 }),
+        hit: (x, y) => this.blast(x, y, MACHINES.cannon, dmg, 'feu', { fx: 'explosion', scale: 0.72 }),
       });
     }
   }
@@ -407,7 +410,7 @@ export class Battle {
       k *= o.critDmg ?? this.army.critDmg;
       if (!o.dot) S().stats.crits++;
     }
-    const v = o.kill ? e.hp : dmg * k * rnd(0.93, 1.07);
+    const v = o.kill ? e.hp : dmg * k * rnd(1 - FIGHT.spread, 1 + FIGHT.spread);
     const st = S().stats;
     st.damage += Math.min(v, e.hp); // ce qui dépasse la vie restante n'est infligé à personne
     e.hp -= v;
@@ -446,8 +449,8 @@ export class Battle {
       e.boss ? 30 : 8,
     );
     if (e.has('split') && e.reward)
-      for (let i = 0; i < 2; i++) {
-        const n = new Enemy(this, e.def, this.wave, false, e.x + (i ? 34 : -20), 0.4);
+      for (let i = 0; i < RULES.split; i++) {
+        const n = new Enemy(this, e.def, this.wave, false, e.x + (i ? 34 : -20), RULES.splitPart);
         n.reward = false;
         n.y = e.y + (i ? 10 : -10);
         this.enemies.push(n);
@@ -581,7 +584,7 @@ export class Battle {
     this.castle.shock(big);
     this.sfx('wallhit', big ? 0.9 : 0.35);
     bus.emit('castlehit', dmg);
-    if (this.hp < this.army.castleHp * 0.25 && this.lowWarn <= 0) {
+    if (this.hp < this.army.castleHp * FIGHT.alert && this.lowWarn <= 0) {
       this.lowWarn = 9;
       bus.emit('danger');
     }
@@ -593,9 +596,9 @@ export class Battle {
     this.fx.play('explosion', x, y, { scale: 0.9 });
     this.sfx('explosion', 0.9);
     this.fx.shake(0.005, 200);
-    const near = this.allies.filter((a) => !a.dead && Math.abs(a.x - x) < 130);
+    const near = this.allies.filter((a) => !a.dead && Math.abs(a.x - x) < RULES.blast);
     near.forEach((a) => this.hurtAlly(a, e.dmg));
-    if (x < WALL_X + 160) this.hurtCastle(e.dmg, WALL_X, y, true);
+    if (x < WALL_X + RULES.blastWall) this.hurtCastle(e.dmg, WALL_X, y, true);
     e.hp = 0;
     e.die();
     if (e.reward) this.killed++;
@@ -640,7 +643,7 @@ export class Battle {
       const k = h.st.def.skill.kind;
       const support = k === 'heal' || k === 'regen' || k === 'bulwark' || k === 'drain';
       if (
-        support ? this.hp < this.army.castleHp * (k === 'drain' ? 0.85 : 0.72) : n >= 3 || this.boss || this.queue.length === 0
+        support ? this.hp < this.army.castleHp * (k === 'drain' ? FIGHT.autoDrain : FIGHT.autoHeal) : n >= FIGHT.autoFoes || this.boss || this.queue.length === 0
       ) {
         this.cast(h);
         return;
@@ -651,7 +654,7 @@ export class Battle {
   // ---------------------------------------------------------------- fin de vague
   private win() {
     this.phase = 'won';
-    const bonus = Math.round(waveBonusGold(this.wave) * this.army.gold * (isBossWave(this.wave) ? 4 : 1));
+    const bonus = Math.round(waveBonusGold(this.wave) * this.army.gold * (isBossWave(this.wave) ? BOSS.gold : 1));
     S().res.gold += bonus;
     S().stats.gold += bonus;
     this.goldWon += bonus;

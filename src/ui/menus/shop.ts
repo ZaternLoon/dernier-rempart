@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { DAILY_HOURS } from '../../config/balance';
 import { CHESTS, RES, TRADES, claimDaily, dailyReady, openChest, pay, gain } from '../../systems/economy';
 import { S } from '../../systems/save';
 import { bus } from '../../core/events';
@@ -72,7 +73,7 @@ export class ShopMenu extends Menu {
       ch = this.B - y - 14 - LOW,
       cw = (W - 48) / 4;
     const daily = dailyReady(),
-      left = () => time((S().daily + 20 * 3600e3 - Date.now()) / 1000),
+      left = () => time((S().daily + DAILY_HOURS * 3600e3 - Date.now()) / 1000),
       gift = (): Tip => ({
         name: 'Présent du roi',
         icon: 'up_sack',

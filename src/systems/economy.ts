@@ -5,10 +5,19 @@ import { COLONIES, COLONY_MAX } from '../data/colonies';
 import { HERO } from '../data/heroes';
 import { UPGRADE } from '../data/upgrades';
 import {
+  COLONY_HOURS,
+  DAILY_HOURS,
+  FIRST_ARCHERS,
   OFFLINE_CAP_H,
   OFFLINE_EFFICIENCY,
+  OFFLINE_GOLD,
+  OFFLINE_MIN_S,
+  SKILL_MAX,
+  STAR_MAX,
+  STAR_STEP,
   TIER_ARCHERS,
   castleTier,
+  daily,
   heroCost,
   heroStarCost,
   skillCost,
@@ -48,7 +57,7 @@ export function gain(c: Cost) {
 }
 
 // ------------------------------------------------------------------ améliorations
-export const upgradeMax = (id: string) => (id === 'archers' ? TIER_ARCHERS[tier()] - 2 : UPGRADE[id].max);
+export const upgradeMax = (id: string) => (id === 'archers' ? TIER_ARCHERS[tier()] - FIRST_ARCHERS : UPGRADE[id].max);
 export function buyUpgrade(id: string) {
   const u = UPGRADE[id],
     l = S().upgrades[id] ?? 0;
@@ -84,8 +93,8 @@ export function levelHero(id: string, n = 1) {
 }
 export function starHero(id: string) {
   const h = S().heroes[id];
-  if (h.stars >= 5 || h.lvl < (h.stars + 1) * 10) {
-    bus.emit('toast', `Niveau ${(h.stars + 1) * 10} requis`);
+  if (h.stars >= STAR_MAX || h.lvl < (h.stars + 1) * STAR_STEP) {
+    bus.emit('toast', `Niveau ${(h.stars + 1) * STAR_STEP} requis`);
     return false;
   }
   if (!pay(heroStarCost(h.stars, HERO[id].rarity))) return false;
@@ -95,7 +104,7 @@ export function starHero(id: string) {
 }
 export function levelSkill(id: string) {
   const h = S().heroes[id];
-  if (h.skill >= 50 || !pay(skillCost(h.skill, HERO[id].rarity))) return false;
+  if (h.skill >= SKILL_MAX || !pay(skillCost(h.skill, HERO[id].rarity))) return false;
   h.skill++;
   bus.emit('hero', id);
   return true;
@@ -111,6 +120,8 @@ export function place(slot: number, id: string | null) {
 }
 
 // ------------------------------------------------------------------ équipements
+/** Part des tirages qui ne choisissent que parmi les modèles les plus rares possibles. */
+export const TOP_PICK = 0.6;
 const LUCK: [Rarity, number][] = [
   ['mythique', 0.002],
   ['legendaire', 0.016],
@@ -134,11 +145,15 @@ export function rollRarity(bonus = 0, floor: Rarity = 'commun'): Rarity {
   for (const [n, p] of odds(bonus, floor)) if ((r -= p) < 0) return n;
   return floor;
 }
+/** Modèles qui existent dans une rareté, et les plus rares d'entre eux, favorisés au tirage. */
+export function models(rarity: Rarity, slot?: string) {
+  const r = RARITIES.indexOf(rarity),
+    pool = EQUIPMENT.filter((e) => RARITIES.indexOf(e.min) <= r && (!slot || e.slot === slot));
+  return { pool, top: pool.filter((e) => RARITIES.indexOf(e.min) >= r - 1) };
+}
 export function makeItem(rarity: Rarity, slot?: string): ItemState {
-  const r = RARITIES.indexOf(rarity);
-  const pool = EQUIPMENT.filter((e) => RARITIES.indexOf(e.min) <= r && (!slot || e.slot === slot));
-  const top = pool.filter((e) => RARITIES.indexOf(e.min) >= r - 1);
-  const src = top.length && Math.random() < 0.6 ? top : pool;
+  const { pool, top } = models(rarity, slot);
+  const src = top.length && Math.random() < TOP_PICK ? top : pool;
   const it: ItemState = { uid: S().uid++, base: src[Math.floor(Math.random() * src.length)].id, rarity, lvl: 1, isNew: true };
   S().items.push(it);
   bus.emit('items');
@@ -167,7 +182,7 @@ export function levelItem(uid: number) {
   bus.emit('items');
   return true;
 }
-export const salvageValue = (it: ItemState): Cost => {
+export const salvageValue = (it: { rarity: Rarity }): Cost => {
   const r = RARITIES.indexOf(it.rarity);
   return r >= 3 ? { crystals: [0, 1, 4, 14, 45][r], stardust: r - 2 } : { crystals: [1, 2, 6][r] };
 };
@@ -246,7 +261,7 @@ export const colonyRate = (id: string) => {
   const c = COLONIES.find((q) => q.id === id)!;
   return c.prod ? c.prod.perMin(S().colonies[id] ?? 0) * colonyMult() : 0;
 };
-export const colonyCap = (id: string) => colonyRate(id) * 60 * 4; // quatre heures de stock
+export const colonyCap = (id: string) => colonyRate(id) * 60 * COLONY_HOURS;
 export function buyColony(id: string) {
   const c = COLONIES.find((q) => q.id === id)!;
   const l = S().colonies[id] ?? 0;
@@ -284,9 +299,9 @@ export interface OfflineGain {
 export function offline(): OfflineGain | null {
   const sec = Math.min(save.away, OFFLINE_CAP_H * 3600);
   save.away = 0;
-  if (sec < 120) return null;
+  if (sec < OFFLINE_MIN_S) return null;
   const out: Cost = {};
-  const gold = (S().best ? waveBonusGold(S().best) * 1.4 * army().gold : 0) * (sec / 60) * OFFLINE_EFFICIENCY;
+  const gold = (S().best ? waveBonusGold(S().best) * OFFLINE_GOLD * army().gold : 0) * (sec / 60) * OFFLINE_EFFICIENCY;
   if (gold > 1) out.gold = Math.floor(gold);
   for (const c of COLONIES)
     if (c.prod && S().colonies[c.id]) {
@@ -295,15 +310,11 @@ export function offline(): OfflineGain | null {
     }
   return Object.keys(out).length ? { sec, cost: out } : null;
 }
-export const dailyReady = () => Date.now() - S().daily > 20 * 3600 * 1000;
+export const dailyReady = () => Date.now() - S().daily > DAILY_HOURS * 3600 * 1000;
 export function claimDaily(): Cost | null {
   if (!dailyReady()) return null;
   S().daily = Date.now();
-  const c: Cost = {
-    gems: 40,
-    crystals: 5 + Math.floor(S().best / 5),
-    gold: Math.round(waveBonusGold(Math.max(1, S().best)) * 12),
-  };
+  const c = daily(S().best);
   gain(c);
   return c;
 }

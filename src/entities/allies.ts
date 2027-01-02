@@ -1,7 +1,7 @@
 import { LANE_BOTTOM, LANE_TOP, UNIT, WALL_X } from '../config/layout';
 import { SUMMONS } from '../data/enemies';
 import type { Battle } from '../combat/battle';
-import { MELEE_REACH, SIDE_BLOW } from '../config/balance';
+import { FIGHT, MELEE_REACH, SIDE_BLOW } from '../config/balance';
 import { bonusOf } from '../systems/spells';
 import { HeroStats } from '../systems/stats';
 import { Actor } from './actor';
@@ -19,7 +19,7 @@ abstract class Fighter extends Actor {
   protected atkT = 0;
   protected acted = false;
   target?: Enemy;
-  reachX = 720;
+  reachX = FIGHT.reach;
   attackHit = 0.5;
   /** coups que porte l'attaque en cours : plus d'un quand la cadence dépasse celle des images */
   protected blows = 1;
@@ -126,7 +126,7 @@ export class Hero extends Fighter {
     this.speed = st.def.speed ?? 100;
     this.showBar = false;
     this.attackHit = st.def.hit ?? 0.52;
-    this.skillCd = st.cd * 0.35;
+    this.skillCd = st.cd * FIGHT.cooldown;
     this.home = x;
     this.cd = rnd(0, 0.6);
     this.play('idle');
@@ -273,7 +273,7 @@ export class Hero extends Fighter {
   }
   fall() {
     this.dead = true;
-    this.down = 9;
+    this.down = FIGHT.fallen;
     this.play('death', 1, true);
     this.barOff();
     this.target = undefined;

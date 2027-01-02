@@ -7,6 +7,9 @@ import type { HeroDef, HeroClass } from '../data/types';
 import {
   BALLISTA_TIME,
   CANNON_TIME,
+  CAPS,
+  FIRST_ARCHERS,
+  MULTISHOT,
   TIER_ARCHERS,
   TIER_SLOTS,
   archerDmg,
@@ -23,6 +26,7 @@ import {
   mineCount,
   mineDmg,
   skillMult,
+  talentPoints,
   wallRegen,
 } from '../config/balance';
 import { S } from './save';
@@ -147,10 +151,10 @@ export function army(): Army {
     regen: wallRegen(up('regen')) + b.regen,
     mana: manaMax(up('mana')) * b.mana,
     manaRegen: manaRegen(up('manaRegen')) * b.manaRegen,
-    archers: Math.min(TIER_ARCHERS[tier()], 2 + up('archers')),
+    archers: Math.min(TIER_ARCHERS[tier()], FIRST_ARCHERS + up('archers')),
     archerDmg: archerDmg(up('arrow')) * b.archerDmg,
     archerRate: archerRate(up('rate')) * b.archerRate,
-    multishot: up('multishot') * 0.03,
+    multishot: up('multishot') * MULTISHOT,
     crit: critChance(up('crit')) + b.crit,
     critDmg: 2 + tal('t_critdmg') * 0.1 + passive('critDmg'),
     boss: 1 + tal('t_boss') * 0.06 + passive('bossDmg'),
@@ -158,7 +162,7 @@ export function army(): Army {
     skill: (1 + tal('t_skill') * 0.07) * (1 + colonyBuff('skill')) * (syn.includes('mage') ? 1.25 : 1),
     cd: 1 - tal('t_cd') * 0.03,
     summon: (1 + tal('t_summon') * 0.1) * (1 + passive('summonPower')) * (syn.includes('invocateur') ? 1.5 : 1),
-    armorBreak: Math.min(0.9, passive('armorBreak')),
+    armorBreak: Math.min(CAPS.armor, passive('armorBreak')),
     reduce: syn.includes('paladin') ? 0.85 : 1,
     heal: b.heal,
     manaOnKill: syn.includes('necromancien') ? 0.6 : 0,
@@ -184,9 +188,17 @@ export interface HeroStats {
   dps: number;
   power: number;
 }
-export function heroStats(id: string, a = army(), lvlAdd = 0, starAdd = 0): HeroStats {
+/** Un héros tout juste recruté. */
+const NEW = { lvl: 1, stars: 0, skill: 1 };
+/** `st` : niveau, étoiles et sort à considérer ; ceux du héros, sauf dans le simulateur du guide. */
+export function heroStats(
+  id: string,
+  a = army(),
+  lvlAdd = 0,
+  starAdd = 0,
+  st: { lvl: number; stars: number; skill: number } = S().heroes[id] ?? NEW,
+): HeroStats {
   const def = HERO[id];
-  const st = S().heroes[id] ?? { lvl: 1, stars: 0, skill: 1, gear: {} };
   const g = gear(id);
   const syn = synergies();
   const lvl = st.lvl + lvlAdd;
@@ -199,7 +211,7 @@ export function heroStats(id: string, a = army(), lvlAdd = 0, starAdd = 0): Hero
     (melee ? (1 + tal('t_melee') * 0.07) * (syn.includes('guerrier') ? 1.2 : 1) : 1);
   const dmg = heroDmg(def.atk, lvl, stars, def.rarity) * (1 + g.dmg) * glob;
   const rate = def.rate * (1 + g.rate) * a.rate * (!melee && syn.includes('archer') ? 1.2 : 1);
-  const crit = Math.min(0.9, a.crit + g.crit),
+  const crit = Math.min(CAPS.crit, a.crit + g.crit),
     critDmg = a.critDmg + g.critDmg;
   const hp =
     heroHp(def.hp ?? 220, lvl, stars, def.rarity) *
@@ -208,7 +220,7 @@ export function heroStats(id: string, a = army(), lvlAdd = 0, starAdd = 0): Hero
     (syn.includes('chevalier') ? 1.25 : 1);
   const skillK = skillMult(st.skill) * (1 + g.skill) * a.skill;
   const skillDmg = dmg * def.skill.power * skillK;
-  const cd = def.skill.cd * a.cd * (1 - Math.min(0.5, g.cd));
+  const cd = def.skill.cd * a.cd * (1 - Math.min(CAPS.cd, g.cd));
   const dps = dmg * rate * (def.multi ?? 1) * (1 + crit * (critDmg - 1));
   return {
     def,
@@ -251,5 +263,5 @@ export const armyPower = () => {
   );
 };
 
-export const talentPointsTotal = () => Math.floor(S().best / 2) + Math.floor(S().best / 10);
+export const talentPointsTotal = () => talentPoints(S().best);
 export const talentPointsSpent = () => Object.values(S().talents).reduce((a, b) => a + b, 0);

@@ -1,4 +1,6 @@
 import { DEPTH, WALL_X } from '../config/layout';
+import { BOSS } from '../config/balance';
+import { BOSS_SKILL, MINIONS, SKILL } from '../data/bossSkills';
 import { ENEMY } from '../data/enemies';
 import type { BossSkill, EnemyDef } from '../data/types';
 import { Enemy } from '../entities/enemy';
@@ -7,35 +9,18 @@ import { rnd } from '../utils/format';
 import type { Battle } from './battle';
 import { arrow } from './projectiles';
 
-const MINIONS: Record<string, [string, number]> = {
-  gorrak: ['goblin', 5],
-  arachnea: ['spider', 3],
-  necrothus: ['skeleton', 4],
-  malgorth: ['imp', 4],
-};
-const NAMES: Record<BossSkill, string> = {
-  slam: 'Frappe titanesque',
-  summon: 'Appel des serviteurs',
-  web: 'Toile gluante',
-  howl: 'Hurlement glacial',
-  breath: 'Souffle ardent',
-  souls: 'Salve d’âmes',
-  flames: 'Brasier infernal',
-  boulder: 'Roc en fusion',
-};
-
-/** Lance une capacité de boss et renvoie le délai avant la suivante. `rage` : moins de 40 % de vie. */
+/** Lance une capacité de boss et renvoie le délai avant la suivante. `rage` : vie sous `BOSS.rage`. */
 export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): number {
   const d = e.dmg,
     f = b.fx;
   const t = e.dur('special');
   e.hold(t + 0.1);
-  bus.emit('bosscast', NAMES[k]);
+  bus.emit('bosscast', BOSS_SKILL[k].name);
   const go = (fn: () => void, at = 0.5) =>
     b.after(t * at, () => {
       if (!e.dead) fn();
     });
-  const front = () => b.allies.filter((a) => !a.dead && Math.abs(a.x - e.x) < 420);
+  const front = () => b.allies.filter((a) => !a.dead && Math.abs(a.x - e.x) < SKILL.slam.reach);
   switch (k) {
     case 'slam':
       go(() => {
@@ -45,20 +30,20 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
         f.shake(0.015, 500);
         b.sfx('quake');
         front().forEach((a) => {
-          b.hurtAlly(a, d * 0.9, e);
-          a.stun = 1.2;
+          b.hurtAlly(a, d * SKILL.slam.ally, e);
+          a.stun = SKILL.slam.stun;
         });
-        if (e.x < WALL_X + 420) b.hurtCastle(d * 1.5, WALL_X, 760, true);
+        if (e.x < WALL_X + SKILL.slam.reach) b.hurtCastle(d * SKILL.slam.wall, WALL_X, 760, true);
       }, 0.55);
       break;
     case 'summon':
       go(() => {
         const [id, n] = MINIONS[e.id] ?? ['goblin', 4];
         b.sfx('summon');
-        for (let i = 0; i < n + (rage ? 2 : 0); i++) {
+        for (let i = 0; i < n + (rage ? SKILL.summon.rage : 0); i++) {
           const q = new Enemy(b, ENEMY[id] as EnemyDef, b.wave, false, e.x + rnd(-130, 170));
           q.reward = false;
-          q.gold *= 0.3;
+          q.gold *= SKILL.summon.gold;
           b.enemies.push(q);
           f.play('shadowburst', q.x, q.y - 40, { scale: 0.5 });
         }
@@ -69,7 +54,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
         b.sfx('splat');
         b.heroes
           .filter((h) => !h.dead)
-          .slice(0, 4)
+          .slice(0, SKILL.web.heroes)
           .forEach((h, i) =>
             arrow(b, 'p_rock', e.x - 90, e.y - 130, h, {
               arc: 120 + i * 40,
@@ -78,11 +63,11 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
               tint: 0xffffff,
               hit: (x, y) => {
                 f.play('web', x, y, { scale: 0.62, life: 2.4, depth: h.melee ? undefined : 24 });
-                h.stun = Math.max(h.stun, 2.2);
+                h.stun = Math.max(h.stun, SKILL.web.stun);
               },
             }),
           );
-        b.hurtCastle(d * 0.5, WALL_X, 700);
+        b.hurtCastle(d * SKILL.web.wall, WALL_X, 700);
       });
       break;
     case 'howl':
@@ -93,12 +78,12 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
         f.play('ice', e.x - 150, e.y + 12, { oy: 0.86, scale: 1.3 });
         b.heroes.forEach((h) => {
           if (h.dead) return;
-          h.slows.add(4, 0.5);
-          h.cd += 1;
-          if (h.melee) b.hurtAlly(h, d * 0.5, e);
+          h.slows.add(SKILL.howl.time, SKILL.howl.slow);
+          h.cd += SKILL.howl.wait;
+          if (h.melee) b.hurtAlly(h, d * SKILL.howl.ally, e);
         });
         b.enemies.forEach((q) => {
-          if (!q.dead && q !== e) q.speed = Math.min(q.speed * 1.12, q.def.speed * 1.5);
+          if (!q.dead && q !== e) q.speed = Math.min(q.speed * (1 + SKILL.howl.haste), q.def.speed * SKILL.howl.hasteMax);
         });
       });
       break;
@@ -112,21 +97,21 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
           life: 1.5,
         });
         b.sfx('fire');
-        for (let i = 0; i < 6; i++)
+        for (let i = 0; i < SKILL.breath.n; i++)
           b.after(i * 0.24, () => {
             if (e.dead) return;
             s.setPosition(e.x - e.w * 0.42, e.y - e.alt - e.h * 0.55);
             b.allies.forEach((a) => {
-              if (!a.dead && a.x < e.x && a.x > e.x - 900) b.hurtAlly(a, d * 0.28, e);
+              if (!a.dead && a.x < e.x && a.x > e.x - SKILL.breath.reach) b.hurtAlly(a, d * SKILL.breath.ally, e);
             });
-            if (e.x < WALL_X + 1000) b.hurtCastle(d * 0.4, WALL_X, rnd(620, 800), i % 2 === 0);
+            if (e.x < WALL_X + SKILL.breath.wallReach) b.hurtCastle(d * SKILL.breath.wall, WALL_X, rnd(620, 800), i % 2 === 0);
             f.shake(0.004, 150);
           });
       }, 0.4);
       break;
     case 'souls':
       go(() => {
-        for (let i = 0; i < (rage ? 10 : 7); i++)
+        for (let i = 0; i < (rage ? SKILL.souls.rage : SKILL.souls.n); i++)
           b.after(i * 0.11, () => {
             if (e.dead) return;
             arrow(
@@ -142,7 +127,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
                 fx: true,
                 hit: (x, y) => {
                   f.play('shadowburst', x, y, { scale: 0.5 });
-                  b.hurtCastle(d * 0.28, x, y);
+                  b.hurtCastle(d * SKILL.souls.wall, x, y);
                 },
               },
             );
@@ -153,7 +138,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
     case 'flames':
       go(() => {
         b.sfx('fire');
-        for (let i = 0; i < (rage ? 9 : 6); i++)
+        for (let i = 0; i < (rage ? SKILL.flames.rage : SKILL.flames.n); i++)
           b.after(i * 0.14, () => {
             const x = rnd(WALL_X - 60, Math.max(WALL_X + 100, e.x - 120));
             arrow(
@@ -173,9 +158,9 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
                   b.sfx('explosion', 0.5);
                   f.shake(0.005, 140);
                   b.allies.forEach((a) => {
-                    if (!a.dead && Math.abs(a.x - px) < 110) b.hurtAlly(a, d * 0.5, e);
+                    if (!a.dead && Math.abs(a.x - px) < SKILL.flames.radius) b.hurtAlly(a, d * SKILL.flames.ally, e);
                   });
-                  if (px < WALL_X + 70) b.hurtCastle(d * 0.35, WALL_X, 780, true);
+                  if (px < WALL_X + 70) b.hurtCastle(d * SKILL.flames.wall, WALL_X, 780, true);
                 },
               },
             );
@@ -200,7 +185,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
               f.play('explosion', x, y, { scale: 1.6 });
               b.sfx('explosion');
               f.shake(0.014, 420);
-              b.hurtCastle(d * 1.4, WALL_X, y, true);
+              b.hurtCastle(d * SKILL.boulder.wall, WALL_X, y, true);
             },
           },
         );
@@ -208,5 +193,5 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
       }, 0.55);
       break;
   }
-  return rage ? 5 : 7.5;
+  return rage ? BOSS.rageEvery : BOSS.every;
 }

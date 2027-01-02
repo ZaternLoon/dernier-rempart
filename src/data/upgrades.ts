@@ -1,4 +1,6 @@
 import {
+  FIRST_ARCHERS,
+  MULTISHOT,
   archerDmg,
   archerRate,
   ballistaDmg,
@@ -119,7 +121,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_archer',
     max: 8,
     cost: (l) => ({ gold: [140, 700, 4200, 26000, 160000, 900000, 6e6, 4e7][l] ?? 9e99 }),
-    text: (l) => `${2 + l} archers sur les remparts`,
+    text: (l) => `${FIRST_ARCHERS + l} archers sur les remparts`,
     note: 'Un château plus grand accueille plus d’archers.',
   },
   {
@@ -130,7 +132,7 @@ export const UPGRADES: UpgradeDef[] = [
     max: 20,
     unlock: 15,
     cost: g(1200, 0.9, 1.34),
-    text: (l) => `${pct(l * 0.03)} de chances de tirer deux flèches`,
+    text: (l) => `${pct(l * MULTISHOT)} de chances de tirer deux flèches`,
     note: 'Une flèche de plus, sans supplément de salaire.',
   },
   {

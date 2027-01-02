@@ -3,7 +3,7 @@ import { ACHIEVEMENTS, AchievementDef } from '../data/achievements';
 import { COLONIES } from '../data/colonies';
 import { HEROES } from '../data/heroes';
 import { envForWave, ENVS } from '../data/environments';
-import { isBossWave, waveBonusGold } from '../config/balance';
+import { REWARD, isBossWave, waveBonusGold } from '../config/balance';
 import { bus } from '../core/events';
 import { S, ItemState } from './save';
 import { gain, makeItem, rollRarity, dailyReady, colonyCap } from './economy';
@@ -28,25 +28,24 @@ export function winWave(w: number, gold: number): WaveReward {
   const r: WaveReward = { wave: w, first, gold, cost: {}, items: [], unlocked: [], colonies: [] };
   if (first) {
     s.best = w;
-    r.cost.gems = isBossWave(w) ? 25 + Math.floor(w / 10) * 3 : 3;
-    if (isBossWave(w)) {
-      r.cost.crystals = 4 + Math.floor(w / 8);
-      r.cost.stardust = 1 + Math.floor(w / 25);
-    } else if (w % 5 === 0) r.cost.crystals = 2 + Math.floor(w / 15);
+    r.cost.gems = REWARD.firstGems(w);
+    if (REWARD.firstCrystals(w)) r.cost.crystals = REWARD.firstCrystals(w);
+    if (REWARD.firstStardust(w)) r.cost.stardust = REWARD.firstStardust(w);
     r.unlocked = HEROES.filter((h) => heroAvailable(h) && !before.has(h.id)).map((h) => h.id);
     r.colonies = COLONIES.filter((c) => c.unlock === w).map((c) => c.name);
     const env = envForWave(w + 1);
     if (env.id !== envForWave(w).id && w < ENVS.length * 10) r.territory = env.name;
-  } else if (isBossWave(w)) r.cost.crystals = 1 + Math.floor(w / 30);
-  if (isBossWave(w)) r.items.push(makeItem(rollRarity(0.5 + w / 60, first ? 'rare' : 'commun')));
-  else if (w >= 3 && ((w === 3 && first) || Math.random() < 0.11)) r.items.push(makeItem(rollRarity(w / 120)));
+  } else if (isBossWave(w)) r.cost.crystals = REWARD.againCrystals(w);
+  if (isBossWave(w)) r.items.push(makeItem(rollRarity(REWARD.luck(w), first ? 'rare' : 'commun')));
+  else if (w >= REWARD.dropFrom && ((w === REWARD.dropFrom && first) || Math.random() < REWARD.drop))
+    r.items.push(makeItem(rollRarity(REWARD.luck(w))));
   gain(r.cost);
   if (!s.farm) s.wave = Math.min(w + 1, s.best + 1);
   return r;
 }
 /** Une défaite rapporte un peu d'or de consolation, pour que chaque essai fasse progresser. */
 export function loseWave(w: number) {
-  const g = Math.round(waveBonusGold(w) * 0.25 * army().gold);
+  const g = Math.round(waveBonusGold(w) * REWARD.defeat * army().gold);
   gain({ gold: g });
   return g;
 }
