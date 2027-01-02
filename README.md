@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://zaternloon.github.io/dernier-rempart/"><img src="docs/captures/jouer.png" alt="Jouer dans le navigateur" width="380"></a><br>
   <sub>Gratuit, sans compte. Sur téléphone, un appui lance le jeu en plein écran.</sub><br>
-  <a href="#installer-le-jeu-sur-android"><b>Installer le jeu sur Android</b></a>
+  <a href="#installer-le-jeu-sur-android"><b>Installer sur Android</b></a> · <a href="#journal-des-versions"><b>Nouveautés</b></a>
 </p>
 
 <p align="center">
@@ -27,10 +27,28 @@ Votre château est la dernière défense du royaume. Les archers tirent seuls de
 - **33 héros, 10 classes.** Chacun a son illustration, ses animations, son arme et sa compétence.
 - **19 ennemis et 7 boss.** Gobelins, trolls, dragonnets, chevaliers corrompus, puis des géants aux attaques dévastatrices.
 - **6 territoires.** Prairie du Rempart, Bois Flamboyant, Dunes d'Ambre, Marches Gelées, Marais des Soupirs et Terres de Cendre.
-- **Un château qui grandit.** Six apparences, du petit fort de pierre à la citadelle aux toits d'or, avec des dégâts visibles au combat.
-- **Une progression continue.** Équipements à forger et à fusionner, talents, succès, et 8 colonies qui produisent même quand vous ne jouez pas.
-- **Un guide complet dans le jeu.** Plus de 260 pages sur tous les héros, ennemis, objets et règles, avec une recherche et des simulateurs.
+- **Un château qui grandit.** Six apparences, du petit fort de pierre à la citadelle aux toits d'or, avec des dégâts visibles au combat. Baliste, canon et mines le défendent avec vous.
+- **48 équipements, 5 raretés.** À trouver, à forger et à fusionner. La fiche de chaque objet montre ce qu'il change pour le héros choisi, avant et après.
+- **Une progression continue.** 15 améliorations, 12 talents, des succès et 8 colonies à fonder. La garnison et les colonies travaillent aussi quand le jeu est fermé, jusqu'à 10 heures.
+- **Des chiffres clairs.** Touchez un nombre abrégé, ou passez la souris dessus, pour lire sa valeur complète. Ce qu'un sort ou un objet annonce est ce qui se passe en bataille.
+- **Un guide complet dans le jeu.** Plus de 260 pages, présentées juste en dessous.
 - **Une bande-son originale.** 5 musiques et 44 effets sonores.
+
+## Le Guide du Rempart
+
+Tout le jeu est expliqué dans le jeu. Le guide s'ouvre depuis l'écran-titre, le camp ou la pause, et le « ? » en haut des menus mène à la page qui en parle.
+
+- **Une page pour chaque chose.** Héros, ennemis, boss, équipements, améliorations, talents, colonies et territoires.
+- **Des pas à pas pour débuter.** Les dix premières vagues, les sorts, le placement des héros, la sauvegarde.
+- **Des outils.** Un explorateur de vagues, des simulateurs, la comparaison de deux héros, et un conseiller qui lit votre partie et vous dit quoi faire.
+- **Une recherche.** Quelques lettres suffisent, même sans accent.
+
+| | |
+|---|---|
+| ![Accueil du guide](docs/captures/guide-accueil.jpg) | ![Page du guide sur Pyra](docs/captures/guide-heros.jpg) |
+| **Accueil** : tous les sujets et la recherche | **Fiche de héros** : tout savoir avant de recruter |
+| ![Explorateur de vagues](docs/captures/guide-vagues.jpg) | ![Conseiller du guide](docs/captures/guide-conseiller.jpg) |
+| **Explorateur** : les ennemis de chaque vague, à l'avance | **Conseiller** : ce que vous pouvez faire maintenant |
 
 ## Installer le jeu sur Android
 
@@ -70,7 +88,7 @@ Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de 
 
 - **Votre partie vous suit.** Le jeu installé depuis Chrome reprend la partie commencée dans Chrome.
 - **Gardez votre code de sauvegarde.** Effacer les données de Chrome efface aussi la partie. Copiez le code à l'avance, dans les Paramètres du jeu : il permet de la retrouver.
-- **Les mises à jour sont automatiques.** Il suffit d'ouvrir le jeu avec une connexion.
+- **Les mises à jour sont automatiques.** Il suffit d'ouvrir le jeu avec une connexion. Votre partie est conservée.
 - **Sans connexion,** le jeu s'ouvre avec ce qui a déjà été chargé. Jouez d'abord une fois en ligne.
 - **Pour le désinstaller,** passez par les réglages du téléphone, comme pour n'importe quelle application.
 
@@ -93,9 +111,21 @@ Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de 
 | ![Équipements](docs/captures/equipements.jpg) | ![Améliorations](docs/captures/ameliorations.jpg) |
 | **Équipements** : armes, armures et reliques | **Améliorations** : château, archers et défenses |
 
+## Journal des versions
+
+Le détail de chaque version se lit aussi dans le jeu, avec le bouton « Journal » de l'écran-titre.
+
+| Version | Ce qu'elle apporte |
+|---|---|
+| **1.0.4**<br>Guide du Rempart | Le guide complet : plus de 260 pages, une recherche, des simulateurs et un conseiller. |
+| **1.0.3**<br>Parole tenue | Héros, sorts, objets et compteurs mesurés en pleine bataille, puis corrigés pour faire ce qui est écrit. Les chances des coffres sont affichées, rareté par rareté. |
+| **1.0.2**<br>Chiffres en clair | La valeur complète de chaque nombre abrégé, et une fiche détaillée pour chaque équipement. |
+| **1.0.1**<br>Chiffres justes | Dix-neuf écarts corrigés, des héros plus forts et des textes plus clairs. |
+| **1.0.0**<br>Sortie officielle | Le jeu complet : 33 héros, 19 ennemis, 7 boss, 6 territoires et 8 colonies. |
+
 ## Commandes
 
-Tout se joue à la souris ou au doigt. Au clavier :
+Tout se joue à la souris ou au doigt. Gardez le doigt sur un bouton d'achat pour acheter en série. Au clavier :
 
 | Touche | Action |
 |---|---|
