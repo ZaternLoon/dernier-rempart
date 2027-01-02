@@ -44,7 +44,7 @@ export const COLONIES: ColonyDef[] = [
     env: 'prairie',
     unlock: 8,
     cost: c(900, 0.7, 1.14),
-    buff: { id: 'archerDmg', value: (l) => l * 0.03, text: (l) => `+${pct(l * 0.03)} de dégâts des archers du rempart` },
+    buff: { id: 'archerDmg', value: (l) => l * 0.03, text: (l) => `+${pct(l * 0.03)} de dégâts des archers` },
     desc: 'Entraîne les archers du rempart.',
     x: 0.53,
     y: 0.46,
