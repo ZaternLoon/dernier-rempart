@@ -15,7 +15,7 @@ for n in names:
         ys = np.nonzero((a > 128).any(1))[0]; feet.setdefault(k.rsplit('_', 1)[0], []).append(s['y'] + ys.max() + 1 if len(ys) else 0)
         if k == 'idle_0': L = c[..., :3].mean(2); sharp.append(float(np.abs(nd.laplace(L))[a > 200].mean()))
     gy = m['anchor']['y'] * list(F.values())[0]['sourceSize']['h']; i = feet.get('idle', [0])
-    vole = n in ('bat', 'imp', 'wraith', 'drake', 'astraea', 'vharaxis')  # volants : le corps monte et descend avec les ailes
+    vole = n in ('bat', 'imp', 'wraith', 'drake', 'astraea', 'vharaxis', 'harpie', 'gargouille', 'feufollet', 'oeil', 'ange_dechu', 'manticore', 'dragon_os', 'elementaire')  # volants : le corps monte et descend avec les ailes
     if max(i) - min(i) > (18 if vole else 10): pb.append(f'sol instable en attente ({max(i) - min(i)} px)')
     if 'idle' in feet and not vole and abs(np.median(i) - gy) > (30 if n == 'arachnea' else 26): pb.append(f'pieds à {np.median(i) - gy:+.0f} px de l’ancrage')
     if sharp and sharp[0] < 6: pb.append(f'flou ({sharp[0]:.1f})')
