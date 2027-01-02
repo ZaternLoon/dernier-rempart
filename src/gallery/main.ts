@@ -4,6 +4,7 @@ import { BOSSES, ENEMIES } from '../data/enemies';
 import { ENVS } from '../data/environments';
 import { COLONIES } from '../data/colonies';
 import { FX } from '../core/assets';
+import { SHEETS } from '../core/sheets';
 import { SFX } from '../audio/audio';
 
 interface Frame {
@@ -85,7 +86,7 @@ async function sprite(g: HTMLElement, path: string, name: string, note: string, 
     f = figure(g, name, note, c);
   const [im, at] = await Promise.all([
     image(`${A}${path}.webp`),
-    fetch(`${A}${path}.json`).then((r) => r.json() as Promise<Atlas>),
+    (SHEETS[path] as Atlas | undefined) ?? fetch(`${A}${path}.json`).then((r) => r.json() as Promise<Atlas>),
   ]);
   const keys = Object.keys(at.frames),
     first = at.frames[keys[0]];

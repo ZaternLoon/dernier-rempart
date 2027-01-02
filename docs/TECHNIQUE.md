@@ -64,6 +64,8 @@ Le journal s'ouvre depuis l'écran-titre et depuis les paramètres ; sa liste et
 
 Tout passe par la constante `TEST` (`src/config/edition.ts`), connue à la compilation : rien n'en reste dans la version publique, ce que vérifie `npm run test:essai`.
 
+La page qui héberge la version de test n'accepte pas plus de 512 fichiers. `vite.config.ts` y range donc les descriptions des personnages dans le programme (`src/core/sheets.ts`) au lieu d'un fichier JSON par personnage. Le jeu public garde un fichier par personnage.
+
 Une mise à jour se développe sur une branche, s'essaie dans la version de test, puis rejoint `main` une fois validée : seule `main` est mise en ligne.
 
 ## Format des planches

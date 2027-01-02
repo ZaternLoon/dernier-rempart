@@ -5,7 +5,7 @@ import fs from 'fs';
 import http from 'http';
 import os from 'os';
 import path from 'path';
-import { navigateur, persistant, piloter, avancee, vrai, egal } from './outils.mjs';
+import { navigateur, persistant, piloter, avancee, heros, vrai, egal } from './outils.mjs';
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', webp: 'image/webp', ttf: 'font/ttf', mp3: 'audio/mpeg' };
 const SITES = { 'dernier-rempart': 'dist', 'dernier-rempart-essai': 'dist-essai' }, CLE = 'dernier-rempart.sauvegarde', ESSAI = 'dernier-rempart.essai';
@@ -66,6 +66,17 @@ const T = {
       egal(vus.map((v) => v[0]).join(), 'Dernier Rempart,Dernier Rempart (test)', 'noms'); vrai(vus[0][1] !== vus[1][1], 'identités différentes');
       panne = true; const p = await c.newPage(), J = piloter(p, []); await p.goto(PUBLIC); await J.scene('Title'); vrai(!(await J.voit(/Version de test/)), 'le jeu public garde sa propre copie hors ligne');
     } finally { panne = false; await c.close(); fs.rmSync(d, { recursive: true, force: true }); }
+  },
+  /** page de test : 512 fichiers au plus, donc les descriptions des personnages sont dans le programme ; chacun s'affiche et se bat */
+  async planches_jointes(b) {
+    const fichiers = (d) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).length, noms = fs.readdirSync('dist/assets/units').filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+    vrai(fichiers('dist-essai') <= 512, 'trop de fichiers pour la page de test : ' + fichiers('dist-essai')); egal(fs.readdirSync('dist-essai/assets/units').join(), noms.map((n) => n + '.webp').join(), 'planches de la version de test');
+    const c = await b.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' }), ratés = [], p = await c.newPage(); p.on('response', (r) => r.status() >= 400 && ratés.push(r.url())); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall|AudioContext|blocked by Playwright/.test(m.text()) && ratés.push(m.text()));
+    await p.goto(TEST + 'galerie.html'); await p.waitForFunction((n) => [...document.querySelectorAll('canvas.fond')].filter((q) => q.width !== 300).length >= n, noms.length, { timeout: 60000 });
+    await p.addInitScript(([k, t]) => localStorage.setItem(k, t), [ESSAI, JSON.stringify(avancee({ wave: 120, best: 130, heroes: heros(['tancrede', 'selenia', 'umbriel']), slots: ['tancrede', 'selenia', 'umbriel', ...Array(6).fill(null)] }))]);
+    await p.goto(TEST); const J = piloter(p, ratés); await J.entrer(); await J.cliquer('Combattre'); await J.quand(() => window.jeu.scene.getScene('Game').battle?.phase === 'fight'); await J.avancer(6);
+    const r = await J.ev(() => { const t = window.jeu.textures, b = window.jeu.scene.getScene('Game').battle; return [...b.heroes.map((h) => h.st.def.id), ...b.enemies.map((e) => e.def.id)].map((id) => [id, t.exists('u:' + id) && t.get('u:' + id).frameTotal > 8 && !!t.get('u:' + id).customData.meta.anims]); });
+    vrai(r.length > 5 && r.every((q) => q[1]), 'planches en bataille : ' + JSON.stringify(r)); egal(ratés.join('\n'), '', 'erreurs'); await c.close();
   },
   /** rien de la version de test ne passe dans les fichiers publics */
   async fichiers_publics() {

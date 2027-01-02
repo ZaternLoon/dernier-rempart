@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cpSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /** Écrit sw.js dans le dossier compilé : le modèle `src/app/sw.js`, complété de l'empreinte de chaque fichier publié. */
@@ -50,6 +50,24 @@ const edition = (dist: string): Plugin => ({
   },
 });
 
+/** Version de test : les descriptions des personnages voyagent dans le programme (`src/core/sheets.ts`), pas en fichiers séparés. */
+const joined = (dist: string): Plugin => {
+  const units = readdirSync('public/assets/units').filter((f) => f.endsWith('.json'));
+  return {
+    name: 'planches-jointes',
+    apply: 'build',
+    enforce: 'pre',
+    load(id) {
+      if (!id.replaceAll('\\', '/').endsWith('/src/core/sheets.ts')) return null;
+      const all = Object.fromEntries(units.map((f) => [`units/${f.slice(0, -5)}`, JSON.parse(readFileSync(`public/assets/units/${f}`, 'utf8'))]));
+      return `export const SHEETS = JSON.parse(${JSON.stringify(JSON.stringify(all))});`;
+    },
+    writeBundle() {
+      units.forEach((f) => rmSync(`${dist}/assets/units/${f}`));
+    },
+  };
+};
+
 // base relative : le dossier compilé fonctionne dans n'importe quel sous-répertoire
 export default defineConfig(({ mode }) => {
   const essai = mode === 'essai',
@@ -58,6 +76,6 @@ export default defineConfig(({ mode }) => {
     base: './',
     build: { outDir: dist, target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 2500, rollupOptions: { input: { jeu: 'index.html', galerie: 'galerie.html' } } },
     server: { port: 5173 },
-    plugins: [...(essai ? [edition(dist)] : []), serviceWorker(dist)],
+    plugins: [...(essai ? [edition(dist), joined(dist)] : []), serviceWorker(dist)],
   };
 });

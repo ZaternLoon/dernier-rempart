@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { HEROES } from '../data/heroes';
 import { ENVS } from '../data/environments';
 import { COLONIES } from '../data/colonies';
+import { SHEETS } from './sheets';
 
 /** Chemins et chargement des ressources. Les personnages sont chargés à la demande (voir `need`). */
 export const A = 'assets/';
@@ -61,7 +62,7 @@ export function ask(add: () => void): string[] {
 export const absent = (s: Phaser.Scene, keys: string[]) => keys.filter((k) => !s.textures.exists(k));
 const atlas = (s: Phaser.Scene, key: string, path: string) => {
   asked?.push(key);
-  if (!s.textures.exists(key)) s.load.atlas(key, `${A}${path}.webp`, `${A}${path}.json`);
+  if (!s.textures.exists(key)) s.load.atlas(key, `${A}${path}.webp`, SHEETS[path] ?? `${A}${path}.json`);
 };
 const image = (s: Phaser.Scene, key: string, path: string) => {
   asked?.push(key);
