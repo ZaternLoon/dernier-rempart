@@ -1,3 +1,4 @@
+import { TEST } from '../../config/edition';
 import {
   DAILY_HOURS,
   FIRST_ARCHERS,
@@ -511,8 +512,13 @@ export const CONTROLS: Page[] = [
       ),
       h('Deux fenêtres ouvertes'),
       p('La dernière ouverte garde la main. L’autre s’arrête et propose « Jouer ici », pour que les deux ne s’effacent pas.'),
-      h('La version de test'),
-      p('La version de test a sa propre partie, séparée de celle du jeu public. Le jeu public refuse ses codes.'),
+      // rien de la version de test ne doit passer dans le jeu public
+      ...(TEST
+        ? [
+            h('La version de test'),
+            p('La version de test a sa propre partie, séparée de celle du jeu public. Le jeu public refuse ses codes.'),
+          ]
+        : []),
       go('parametres', 'Ouvrir les paramètres'),
     ],
   },
