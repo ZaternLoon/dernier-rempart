@@ -56,9 +56,8 @@ abstract class Fighter extends Actor {
     if (!this.target || this.target.dead || this.target.x > this.home + this.reachX) this.target = this.find();
     const t = this.target;
     if (t) {
-      const gap = Math.abs(t.x - this.x) - t.w * 0.42 - this.w * 0.35;
       this.face(t.x < this.x - 30 ? -1 : 1);
-      if (gap > 14) {
+      if (!this.touches(t)) {
         const v = this.speed * this.rate * dt;
         this.x += Math.sign(t.x - this.x) * v;
         this.y += clamp(t.y + 3 - this.y, -v * 0.5, v * 0.5);
@@ -75,6 +74,10 @@ abstract class Fighter extends Actor {
       this.face(1);
       this.play('idle');
     }
+  }
+  /** L'adversaire est-il à bout de bras ? */
+  touches(t: Enemy) {
+    return Math.abs(t.x - this.x) - t.w * 0.42 - this.w * 0.35 <= 14;
   }
   /** Une carapace d'épines rend une part de sa propre force à qui la frappe de près. */
   private prick(t: Enemy) {

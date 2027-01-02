@@ -100,7 +100,7 @@ export const PROGRESS: Page[] = [
         'Les coups mieux encaissés : deux [[cls:paladin|paladins]], le passif de [[hero:mahaut]] et la relève plus rapide de [[hero:maiwenn]].',
         'Les éléments : une armée puissante peut buter sur des ennemis qui lui résistent.',
       ),
-      p('Avant un boss, le camp affiche le portrait du boss à la place de ce nombre.'),
+      p('Avant un boss, le camp affiche le portrait du boss à la place de ce nombre. S’il vous est encore inconnu, vous n’en voyez que l’ombre.'),
       note('Servez-vous-en pour **comparer deux choix**, pas pour deviner si une vague passera.'),
       cards('comparer', 'conseiller'),
     ],
@@ -382,7 +382,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'Pourquoi mon sort ne part-il pas ?',
-    'Il recharge, le mana manque, ou le héros est à terre : [[sorts-lancer]]. En automatique, les héros attendent aussi le bon moment, comme un château blessé pour soigner : [[sorts-auto]].',
+    'Il recharge, le mana manque, ou le héros est à terre : [[sorts-lancer]]. En automatique, les héros attendent aussi le bon moment, comme un château blessé pour soigner, ou un ennemi assez près pour frapper : [[sorts-auto]].',
   ],
   [
     'Mes héros peuvent-ils mourir pour de bon ?',

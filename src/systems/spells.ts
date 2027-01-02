@@ -144,6 +144,8 @@ export const AREA = {
   warcry: 430,
   dragonFly: 170,
 };
+/** Sorts qui ne portent pas partout : en automatique, ils attendent un ennemi à portée. `combat/skills` dit jusqu'où va chacun. */
+export const CLOSE = ['whirlwind', 'quake', 'taunt', 'spearWall', 'consecrate', 'warcry', 'frenzy'] as const satisfies readonly SkillKind[];
 /** Secondes que dure une averse. */
 export const RAIN = { arrowRain: 1.5, iceRain: 1.5, fireRain: 1.6, starfall: 2.2 };
 /** Ralentissements posés par un sort : durée, et part de vitesse perdue. Le nuage le renouvelle tant qu'on y reste. */

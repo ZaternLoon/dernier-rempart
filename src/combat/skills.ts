@@ -12,6 +12,7 @@ import {
   CALLS,
   CHAIN_MIN,
   CHARM,
+  CLOSE,
   CLOUD,
   COILS,
   COVER,
@@ -204,7 +205,30 @@ export function riseAgain(b: Battle, x: number, y: number, m: { base: number; by
 export const DRAGON = 'vharaxis';
 
 type Cast = (b: Battle, h: Hero, dmg: number) => void;
-const melee = (b: Battle, h: Hero, r: number) => b.visible().filter((e) => Math.abs(e.x - h.x) < r + e.w * 0.4);
+/** Autour de Brunhart, autour d'Ushna : ce que touchent le tourbillon et les tambours. */
+const whirled = (h: Hero, e: Enemy) => Math.abs(e.x - h.x) < AREA.whirlwind + e.w * 0.4;
+const drummed = (h: Hero, e: Enemy) => Math.abs(e.x - h.x) < AREA.warcry + e.w * 0.3;
+/** Centres du séisme, de la provocation, des lances et de la terre bénie. */
+const quakeX = (h: Hero) => h.x + 190;
+const tauntX = (h: Hero) => h.x + 60;
+const SPEARS_X = WALL_X + 150;
+const holyX = (h: Hero) => Math.max(WALL_X + FIELD.consecrate.w / 2 - 40, h.x + 110);
+/** Sorts qui portent court : cet ennemi serait-il touché si le sort partait maintenant ? Mêmes mesures que le sort lui-même. */
+const REACH: Record<(typeof CLOSE)[number], (b: Battle, h: Hero, e: Enemy) => boolean> = {
+  whirlwind: (_, h, e) => whirled(h, e),
+  quake: (b, h, e) => b.caught(e, quakeX(h), h.y - 50, AREA.quake),
+  taunt: (b, h, e) => b.caught(e, tauntX(h), h.y - 50, AREA.taunt),
+  spearWall: (b, _, e) => b.inside(e, SPEARS_X, FIELD.spearWall.w),
+  consecrate: (b, h, e) => b.inside(e, holyX(h), FIELD.consecrate.w),
+  warcry: (_, h, e) => drummed(h, e),
+  // la frénésie ne sert qu'à bout de bras, contre l'adversaire que Ragna a choisi
+  frenzy: (_, h, e) => e === h.target && h.touches(e),
+};
+/** Le sort de ce héros toucherait-il quelqu'un ? Toujours vrai pour un sort qui porte partout. */
+export function inReach(b: Battle, h: Hero) {
+  const f = (REACH as Partial<Record<SkillKind, (typeof REACH)['quake']>>)[h.st.def.skill.kind];
+  return !f || b.visible().some((e) => f(b, h, e));
+}
 
 const CASTS: Record<SkillKind, Cast> = {
   whirlwind: (b, h, d) => {
@@ -213,7 +237,7 @@ const CASTS: Record<SkillKind, Cast> = {
     for (let i = 0; i < BLOWS.whirlwind.n; i++)
       b.after(i * 0.25, () => {
         z.x = h.x;
-        melee(b, h, AREA.whirlwind).forEach((e) => b.hit(e, d * BLOWS.whirlwind.k, h.st));
+        b.visible().forEach((e) => whirled(h, e) && b.hit(e, d * BLOWS.whirlwind.k, h.st));
       });
   },
   frenzy: (b, h) => {
@@ -223,7 +247,7 @@ const CASTS: Record<SkillKind, Cast> = {
     b.sfx('roar', 0.6, 1.3);
   },
   quake: (b, h, d) => {
-    const x = h.x + 190;
+    const x = quakeX(h);
     b.fx.play('cracks', x, h.y + 6, { scale: 1.3, life: 1.6, depth: DEPTH.units - 1 });
     b.fx.play('shock', x, h.y + 4, { scale: 1.25, depth: DEPTH.units - 0.5 });
     b.fx.burst('stone', x, h.y, 26);
@@ -373,7 +397,7 @@ const CASTS: Record<SkillKind, Cast> = {
     b.fx.play('shock', h.x + 30, h.y + 4, { scale: 1, depth: DEPTH.units - 1 });
     b.sfx('hammer');
     b.sfx('horn', 0.5);
-    b.blast(h.x + 60, h.y - 50, AREA.taunt, d, 'physique', { st: h.st, stun: STUN.taunt, sfx: '' });
+    b.blast(tauntX(h), h.y - 50, AREA.taunt, d, 'physique', { st: h.st, stun: STUN.taunt, sfx: '' });
     b.fx.shake(0.008, 260);
   },
   dash: (b, h, d) => {
@@ -659,7 +683,7 @@ const CASTS: Record<SkillKind, Cast> = {
   // ---------------------------------------------------------------- version 1.1.0
   spearWall: (b, h, d) => {
     const F = FIELD.spearWall,
-      x = WALL_X + 150;
+      x = SPEARS_X;
     b.sfx('hammer', 0.7);
     for (let i = 0; i < 7; i++) {
       const px = x - 108 + i * 36,
@@ -989,7 +1013,7 @@ const CASTS: Record<SkillKind, Cast> = {
         b.fx.burst('elec', h.x + 30, h.y - 60, 8);
       });
     b.sfx('roar', 0.6);
-    b.visible().forEach((e) => Math.abs(e.x - h.x) < AREA.warcry + e.w * 0.3 && daze(e, STUN.warcry));
+    b.visible().forEach((e) => drummed(h, e) && daze(e, STUN.warcry));
     bless(b, 'buff', 0xffa070);
   },
   fireTornado: (b, h, d) => {
@@ -1189,7 +1213,7 @@ const CASTS: Record<SkillKind, Cast> = {
   consecrate: (b, h) => {
     const F = FIELD.consecrate,
       d = h.st.skillDmg,
-      x = Math.max(WALL_X + F.w / 2 - 40, h.x + 110);
+      x = holyX(h);
     b.sfx('holy');
     b.fx.play('circle', x, GY, { sx: 1.35, sy: 0.3, tint: 0xffd070, add: true, life: F.time - 0.2, depth: DEPTH.units - 2 });
     b.fx.play('circle', x, GY, { sx: 1, sy: 0.22, tint: 0xffa04a, add: true, life: F.time - 0.2, depth: DEPTH.units - 2 });

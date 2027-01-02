@@ -511,6 +511,31 @@ const S = {
     { const t = await lire('foe:goblin'); vrai(t.includes('Gobelin') && !t.includes('Inconnu'), 'page ouverte en pleine bataille'); } vrai((await lire('sec:bestiaire')).includes('Gobelin'), 'liste à jour'); vrai(!/Gorrak/.test(await lire('sec:boss')), 'boss toujours caché');
     await clos(); egal(await J.ev(jeu('return j.scene.getScene("Game").battle.enemies.map((e) => e.id).every((i) => i === "goblin");')), true, 'seul le gobelin est venu'); await ferme(J);
   },
+  async camp_boss_inconnu(b) {
+    // un boss jamais croisé n'est qu'une ombre au camp ; il y reprend son nom et son visage dès qu'il est entré en bataille
+    const J = await ouvrir(b, { save: avancee({ wave: 10, best: 9, seen: ['goblin'] }) }); await J.entrer(); const camp = async () => (await J.textes('Ui')).map((t) => t.t).join(' ¦ ');
+    { const t = await camp(); vrai(/Inconnu/.test(t) && /pas encore croisé/.test(t) && /Un titan marche/.test(t) && !/Gorrak/i.test(t), 'boss caché avant la bataille : ' + t.slice(0, 400)); }
+    await combattre(J); vrai(!(await J.ev(jeu("return JSON.parse(JSON.stringify(b.enemies.map((e) => e.id)));"))).includes('gorrak'), 'le boss n’est pas encore là');
+    for (let i = 0; i < 40 && !(await J.ev(jeu('return !!b.boss;'))); i++) await J.avancer(1); egal(await J.ev(jeu('return b.boss?.id;')), 'gorrak', 'le boss entre en bataille'); await J.ev(() => window.jeu.loop.wake());
+    await J.p.keyboard.press('p'); await J.cliquer('Abandonner la vague'); await J.attendreTexte('Combattre'); await J.pause(400);
+    { const t = await camp(); vrai(/Gorrak/i.test(t) && !/Inconnu|pas encore croisé/.test(t), 'boss connu après la bataille : ' + t.slice(0, 400)); } await ferme(J);
+  },
+  /** sorts automatiques : un sort qui porte court attend un ennemi à portée, et sa mesure est celle du sort lui-même */
+  async sorts_auto_a_portee(b) {
+    const T = ['brunhart', 'koru', 'godefroy', 'ushna', 'tancrede', 'clotaire', 'ragna', 'ignis'], J = await ouvrir(b, { w: 915, h: 412, save: avancee({ best: 300, upgrades: { castle: 80, arrow: 1 }, heroes: heros(T, 30), slots: [...T, null], settings: { ...partie().settings, numbers: false, shake: false } }) }); await J.entrer(); await combattre(J);
+    const r = await J.ev(jeu(`${BANC}
+      b.win = b.lose = () => {}; b.heroes.forEach((h) => { h.speed = 0; });
+      const net = () => { vide(); b.zones = []; b.timers = []; b.proj = []; b.heroes.forEach((h) => { h.x = h.home; h.hp = h.maxHp; h.target = undefined; h.frenzy = 0; h.skillCd = 1e9; h.atkT = 0; }); };
+      const seul = (h) => { h.skillCd = 0; b.mana = b.army.mana; b.auto(); return h.skillCd > 0; }; // le mode automatique le lance-t-il ?
+      for (const id of ${JSON.stringify(T)}) { const h = H(id), l = (o[id] = []); for (let x = 620; x < b.W; x += 40) { net(); const e = cible(x); pas(0.05, calme); const parti = seul(h); if (!parti) lance(h); let m = 0; pas(1.3, () => { calme(); m = Math.max(m, e.stun); }); l.push([x, parti, e.hp < 1e12 || m > 0]); } }
+      net(); { const h = H('ragna'); cible(h.home + 50); pas(0.05, calme); o.rage = [seul(h), h.home]; }
+      net(); { const h = H('brunhart'); cible(b.W - 60); pas(0.05, calme); h.skillCd = 0; b.mana = b.army.mana; o.main = b.cast(h); }
+      Math.random = alea; return o;`));
+    const { ecarts, juge } = releve();
+    for (const id of T.slice(0, 6)) { juge(r[id].some((q) => q[1]) && r[id].some((q) => !q[1]), `${id} attend, puis part : ${JSON.stringify(r[id].map((q) => +q[1]))}`); for (const [x, parti, touche] of r[id]) juge(parti === touche, `${id}, ennemi en ${x} : ${parti ? 'parti' : 'en attente'}, ${touche ? 'touché' : 'pas touché'}`); }
+    juge(r.ragna.every((q) => !q[1] || Math.abs(q[0] - r.rage[1]) < 110), `Ragna attend d’être au contact : ${JSON.stringify(r.ragna.filter((q) => q[1]))}`); juge(r.rage[0], 'Ragna entre en rage au contact'); juge(r.ignis.every((q) => q[1]), 'un sort qui porte partout n’attend pas'); juge(r.main, 'à la main, le sort part toujours');
+    vrai(!ecarts.length, ecarts.join(' ; ')); await ferme(J);
+  },
   async guide_en_bataille(b) {
     const f = path.join(os.tmpdir(), `dr-coup-${process.pid}.mjs`); await build({ stdin: { contents: "export { blow } from './src/guide/pages/battle'; export { ENEMIES, BOSSES } from './src/data/enemies'; export { RULES, FIGHT, BOSS, EDGE, SIDE_BLOW } from './src/config/balance'; export { SKILL } from './src/data/bossSkills';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: f, logLevel: 'error', define: { 'import.meta.env': '{}' } });
     globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} }; const G = await import(pathToFileURL(f).href); fs.rmSync(f, { force: true });

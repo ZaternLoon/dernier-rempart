@@ -117,6 +117,7 @@ Le guide est un petit site dans le jeu : 363 pages réparties en parties, des li
 - `MENU_PAGE` (`guide/index.ts`) relie chaque menu à la page qu'ouvre son « ? ». Un menu peut préciser la sienne avec `topic`.
 - Un ennemi ou un boss jamais croisé reste inconnu partout, guide compris. `systems/bestiary.ts` est la seule source : `met` (l'a-t-on croisé ?), `meet` (il entre en bataille), `known` et `listFoes` (les noms que l'on peut écrire, et le nombre des autres). Une page cachée répond à `hidden()`, un passage caché à `secret()`. Un texte, un conseil ou une astuce ne nomme donc jamais un ennemi en dur : `tests/guide.mjs` relit tout le guide avec plusieurs bestiaires incomplets.
 - Ouvrir ou lire le guide n'écrit jamais dans la sauvegarde.
+- Un sort qui ne porte pas partout s'inscrit dans `CLOSE` (`systems/spells.ts`) et reçoit sa mesure dans `REACH` (`combat/skills.ts`), la même que celle du sort : en automatique, il attend un ennemi à portée, et le guide le dit.
 
 ## Équilibrage
 Tout est dans `src/config/balance.ts`. `npm run simulation` fait jouer un joueur automatique et affiche chaque vague : résultat, durée, vie du mur, puissance, or. Serveur de développement requis, adresse dans la variable `URL`.

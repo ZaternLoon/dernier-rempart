@@ -26,6 +26,7 @@ etat('titre_debut', debut(), 'titre();');
 etat('titre_suite', avancee(), 'titre();');
 etat('titre_journal', avancee(), `titre(); P('Title').read(); await pas(0.5);`);
 // camp
+const BOSS = ['gorrak', 'arachnea', 'fenryr', 'necrothus', 'titanoth', 'vharaxis', 'malgorth'];
 etat('camp_debut', debut({ tuto: 0 }), 'await pas(1);');
 etat('camp_aide_achats', debut({ tuto: 2, best: 1, wave: 2 }), 'await pas(1);');
 etat('camp_aide_heros', debut({ tuto: 3, best: 3, wave: 4 }), 'await pas(1);');
@@ -34,7 +35,8 @@ etat('camp_vide', debut({ slots: Array(9).fill(null), best: 30, wave: 31 }));
 etat('camp_avance', avancee());
 etat('camp_fin', fin({ auto: true, farm: true }));
 for (const c of [1, 5, 14, 28, 48, 75]) etat('camp_chateau_' + c, avancee({ upgrades: { castle: c, arrow: 40, archers: 2 } }));
-for (const w of [10, 20, 30, 40, 50, 60, 70]) etat('camp_boss_' + w, avancee({ wave: w, best: 99 }));
+for (const w of [10, 20, 30, 40, 50, 60, 70]) etat('camp_boss_' + w, avancee({ wave: w, best: 99, seen: BOSS }));
+for (const w of [10, 70]) etat('camp_boss_inconnu_' + w, avancee({ wave: w, best: 99 }));
 etat('camp_messages', avancee(), `u.toast('Chargement impossible : vérifiez votre connexion', 'hourglass'); await pas(0.2); u.toast('Un point de talent toutes les deux vagues inédites'); await dort(60); u.toast('Synergie activée : ' + M.heroes.CLASS_INFO.guerisseur.synergy, 'cls_guerisseur'); await pas(0.3); await dort(250);`);
 for (let t = 1; t < 6; t++) etat('annonce_chateau_' + t, avancee({ upgrades: { castle: [1, 5, 14, 28, 48, 75][t], arrow: 40, archers: 2 } }), `M.bus.bus.emit('evolved', ${t}); await pas(0.5); await jusqua(() => u.banner?.scaleY === 1);`);
 for (let i = 0; i < 6; i++) etat('annonce_lieu_' + i, avancee(), `M.bus.bus.emit('env', M.env.ENVS[${i}]); await pas(0.5); await jusqua(() => u.banner?.scaleY === 1);`);

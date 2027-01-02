@@ -31,7 +31,7 @@ import { Spawn, buildWave } from '../systems/waves';
 import { rnd } from '../utils/format';
 import { Timed } from '../utils/timed';
 import { Proj, arrow, foeShot, straight, updateProj } from './projectiles';
-import { riposte, riseAgain } from './skills';
+import { inReach, riposte, riseAgain } from './skills';
 
 export interface HitOpt {
   elem?: Element;
@@ -407,7 +407,7 @@ export class Battle {
       if (z.acc >= z.tick) {
         z.acc -= z.tick;
         z.each?.();
-        this.enemies.forEach((e) => !e.dead && Math.abs(e.x - z.x) < z.w / 2 + e.w * 0.3 && z.fn(e));
+        this.enemies.forEach((e) => !e.dead && this.inside(e, z.x, z.w) && z.fn(e));
       }
       if (z.t <= 0 && z.spr) {
         const sp = z.spr;
@@ -603,6 +603,14 @@ export class Battle {
     s.stats.gold += g;
     bus.emit('goldfx', e.x, e.cy, g, n);
   }
+  /** Une explosion de rayon r atteint-elle cet ennemi ? */
+  caught(e: Enemy, x: number, y: number, r: number, sky = false) {
+    return Math.abs(e.x - x) - e.w * 0.35 <= r && (sky || Math.abs(e.cy - y) <= r + e.h * 0.6);
+  }
+  /** Cet ennemi se tient-il dans une zone de largeur w ? */
+  inside(e: Enemy, x: number, w: number) {
+    return Math.abs(e.x - x) < w / 2 + e.w * 0.3;
+  }
   /** Explosion de zone. */
   blast(
     x: number,
@@ -646,11 +654,8 @@ export class Battle {
       );
     // forEach s'arrête aux ennemis présents au départ : les petits d'un gluant tué par l'explosion y survivent
     this.enemies.forEach((e) => {
-      if (e.dead) return;
-      const dx = Math.max(0, Math.abs(e.x - x) - e.w * 0.35);
-      if (dx > r) return;
-      if (!o.sky && Math.abs(e.cy - y) > r + e.h * 0.6) return;
-      const k = 1 - EDGE * (dx / r);
+      if (e.dead || !this.caught(e, x, y, r, o.sky)) return;
+      const k = 1 - EDGE * (Math.max(0, Math.abs(e.x - x) - e.w * 0.35) / r);
       if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun);
       if (o.slow) e.slows.add(o.slow, SLOWING.iceRain.k);
       if (o.freeze) e.freeze = Math.max(e.freeze, o.freeze * (e.boss ? 0.25 : 1));
@@ -788,7 +793,7 @@ export class Battle {
     bus.emit('cast', h);
     return true;
   }
-  /** Un sort de soutien part au bon moment, un sort d'attaque dès qu'il y a du monde. */
+  /** Un sort de soutien part au bon moment, un sort d'attaque dès qu'il y a du monde ; s'il porte court, `auto` attend en plus un ennemi à portée. */
   private wise(k: SkillKind, n: number) {
     const life = this.hp / this.army.castleHp;
     switch (k) {
@@ -811,7 +816,7 @@ export class Battle {
     if (!n) return;
     for (const h of this.heroes) {
       if (!h.ready || this.mana < h.st.def.skill.mana) continue;
-      if (this.wise(h.st.def.skill.kind, n)) {
+      if (this.wise(h.st.def.skill.kind, n) && inReach(this, h)) {
         this.cast(h);
         return;
       }

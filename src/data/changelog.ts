@@ -75,11 +75,12 @@ export const RELEASES: Release[] = [
         ],
       },
       {
-        title: 'Le guide garde ses secrets',
+        title: 'L’ennemi garde ses secrets',
         icon: 'map',
         items: [
           'Un ennemi ou un boss que vous n’avez jamais croisé reste inconnu dans tout le guide, exactement comme au bestiaire.',
           'Ni son nom ni son image n’apparaissent : sa page, la recherche, l’index, les listes, l’explorateur de vagues et les conseils le taisent.',
+          'Le camp fait pareil : avant une vague de boss, un boss jamais croisé n’est plus qu’une ombre, sans nom ni visage.',
           'Croisez-le en bataille, et tout ce qui le concerne s’ouvre aussitôt.',
         ],
       },
@@ -102,6 +103,7 @@ export const RELEASES: Release[] = [
         items: [
           'Isaure : sa charge touche toujours le groupe qu’elle vise, même au bord de l’écran.',
           'Tancrède : ses lances atteignent aussi les ennemis qui volent haut.',
+          'Sorts automatiques : ceux qui portent court attendent qu’un ennemi soit à portée, au lieu de partir dans le vide. Cela concerne Brunhart, Clotaire, Godefroy, Maruk, Ragna, Tancrède et Ushna.',
           'En vitesse ×2 et ×3, les héros au sol rejoignent leur place aussi vite que le reste de la bataille.',
           'Le tutoriel ne demande plus de fonder une ferme déjà fondée.',
         ],

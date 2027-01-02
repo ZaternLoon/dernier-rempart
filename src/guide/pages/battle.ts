@@ -27,6 +27,7 @@ import {
   CALLS,
   CHARM,
   CHILL,
+  CLOSE,
   COVER,
   DRAIN_HEAL,
   FEAR,
@@ -81,7 +82,7 @@ const AIMED: SkillKind[] = [
     'plague',
     'blackHole',
   ],
-  NEAR: SkillKind[] = ['whirlwind', 'quake', 'taunt', 'spearWall', 'consecrate', 'warcry'];
+  NEAR: SkillKind[] = CLOSE.filter((k) => k !== 'frenzy');
 /** Sorts que le mode automatique garde pour un château blessé. */
 const CARE: SkillKind[] = ['heal', 'regen', 'bulwark', 'feast', 'mirror', 'aegis'];
 const ELEMENTS = Object.keys(ELEMENT) as Element[];
@@ -232,12 +233,17 @@ export const BATTLE: Page[] = [
           'Tous les autres sorts',
           `S’il y a au moins ${FIGHT.autoFoes} ennemis à l’écran, ou un boss, ou si tous les ennemis de la vague sont arrivés`,
         ],
+        [
+          'Parmi eux, les sorts de courte portée',
+          `Ceux ${whose((d) => NEAR.includes(d.skill.kind))} : il faut en plus un ennemi à portée du sort`,
+        ],
+        ['[[hero:ragna|Rage de sang]]', 'Comme les autres sorts, mais il faut en plus que Ragna ait un ennemi à portée de ses coups'],
       ]),
       ul(
         'Les héros sont servis dans l’ordre de leurs postes : le premier d’abord, puis le deuxième.',
         'Un héros dont le sort est trop cher pour le mana restant est sauté : un sort moins cher, plus loin dans l’ordre, peut alors passer avant lui.',
         'Rien n’est lancé tant qu’aucun ennemi n’est à l’écran, pas même un soin.',
-        'Ce réglage ne regarde pas la portée : les sorts de [[hero:godefroy]], de [[hero:brunhart]], de [[hero:koru]], d’[[hero:ushna]] ou de [[hero:tancrede]] peuvent partir avant que l’ennemi soit assez près. Lancez-les plutôt vous-même.',
+        'Un sort de courte portée ne part donc pas tout seul tant que tous les ennemis restent loin, ce qui arrive avec ceux qui tirent à distance. Lancez-le alors vous-même si vous le voulez.',
         'Vous pouvez toujours lancer un sort vous-même, même avec ce réglage activé.',
         'Le choix est gardé d’une vague à l’autre.',
       ),

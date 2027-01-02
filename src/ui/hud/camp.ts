@@ -142,17 +142,21 @@ export class CampHud {
       ),
     );
     if (boss) {
-      const b = bossForWave(w);
+      const b = bossForWave(w),
+        seen = met(b.id), // jamais croisé : une ombre, comme au bestiaire
+        face = s.add.image(-118, -52, 'faces', b.id).setDisplaySize(138, 138);
+      if (!seen) face.setTint(0x1a1226);
       // nom et titre centrés ensemble entre la légende et les vignettes : un long titre passe sur deux lignes
-      const who = [fit(title(s, 84, 0, b.name, 32, { color: '#ffb0a0' }), 220), txt(s, 84, 0, b.title, 20, { wrap: 220 })];
+      const who = [fit(title(s, 84, 0, seen ? b.name : 'Inconnu', 32, { color: '#ffb0a0' }), 220), txt(s, 84, 0, seen ? b.title : 'Vous ne l’avez pas encore croisé.', 20, { wrap: 220 })];
       stack(-76 - (who[0].displayHeight + who[1].displayHeight - 8) / 2, -8, ...who);
       const g = s.add.image(-118, -50, 'pt', 'glow').setDisplaySize(290, 290).setTint(0xff5a4a).setBlendMode('ADD').setAlpha(0.6);
       c.add([
         g,
         img(s, -118, -50, 'slot_mythique').setDisplaySize(166, 166),
-        s.add.image(-118, -52, 'faces', b.id).setDisplaySize(138, 138),
+        face,
         ...who,
       ]);
+      if (!seen) c.add(txt(s, -118, -52, '?', 69));
       foes.slice(0, 3).forEach((e, i) => this.foe(e, 24 + i * 62, 13, 54));
     } else foes.forEach((e, i) => this.foe(e, (i - (foes.length - 1) / 2) * 82, -84, 76));
     if (!boss) {
