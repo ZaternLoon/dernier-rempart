@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://zaternloon.github.io/dernier-rempart/"><img src="docs/captures/jouer.png" alt="Jouer dans le navigateur" width="380"></a><br>
   <sub>Gratuit, sans compte. Sur téléphone, un appui lance le jeu en plein écran.</sub><br>
-  <a href="#installer-le-jeu-sur-android"><b>Installer sur Android</b></a> · <a href="#journal-des-versions"><b>Nouveautés</b></a>
+  <a href="#installer-le-jeu-sur-android"><b>Installer sur Android</b></a>
 </p>
 
 <p align="center">
@@ -110,18 +110,6 @@ Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de 
 | **Héros** : recruter, améliorer, promouvoir | **Colonies** : étendre le royaume |
 | ![Équipements](docs/captures/equipements.jpg) | ![Améliorations](docs/captures/ameliorations.jpg) |
 | **Équipements** : armes, armures et reliques | **Améliorations** : château, archers et défenses |
-
-## Journal des versions
-
-Le détail de chaque version se lit aussi dans le jeu, avec le bouton « Journal » de l'écran-titre.
-
-| Version | Ce qu'elle apporte |
-|---|---|
-| **1.0.4**<br>Guide du Rempart | Le guide complet : plus de 260 pages, une recherche, des simulateurs et un conseiller. |
-| **1.0.3**<br>Parole tenue | Héros, sorts, objets et compteurs mesurés en pleine bataille, puis corrigés pour faire ce qui est écrit. Les chances des coffres sont affichées, rareté par rareté. |
-| **1.0.2**<br>Chiffres en clair | La valeur complète de chaque nombre abrégé, et une fiche détaillée pour chaque équipement. |
-| **1.0.1**<br>Chiffres justes | Dix-neuf écarts corrigés, des héros plus forts et des textes plus clairs. |
-| **1.0.0**<br>Sortie officielle | Le jeu complet : 33 héros, 19 ennemis, 7 boss, 6 territoires et 8 colonies. |
 
 ## Commandes
 
