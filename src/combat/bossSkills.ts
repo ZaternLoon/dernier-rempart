@@ -4,6 +4,7 @@ import { BOSS_SKILL, MINIONS, SKILL } from '../data/bossSkills';
 import { ENEMY } from '../data/enemies';
 import type { BossSkill, EnemyDef } from '../data/types';
 import { Enemy } from '../entities/enemy';
+import { meet } from '../systems/bestiary';
 import { bus } from '../core/events';
 import { rnd } from '../utils/format';
 import type { Battle } from './battle';
@@ -45,6 +46,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
           q.reward = false;
           q.gold *= SKILL.summon.gold;
           b.enemies.push(q);
+          meet(id);
           f.play('shadowburst', q.x, q.y - 40, { scale: 0.5 });
         }
       });

@@ -18,6 +18,7 @@ import { CLASS_INFO, HERO, HEROES, RARITY } from '../../data/heroes';
 import type { Element, HeroClass } from '../../data/types';
 import { UPGRADE } from '../../data/upgrades';
 import { canPay, dailyReady, ownerOf, upgradeMax } from '../../systems/economy';
+import { known, met } from '../../systems/bestiary';
 import { achReady, achStep, achValue } from '../../systems/progress';
 import { S } from '../../systems/save';
 import {
@@ -32,9 +33,10 @@ import {
   tier,
   up,
 } from '../../systems/stats';
-import { bossForWave, buildWave } from '../../systems/waves';
+import { ENEMY } from '../../data/enemies';
+import { bossForWave, buildWave, waveEnemies } from '../../systems/waves';
 import { Block, Page, Row, cards, go, h, ic, kv, note, p, table, ul, you } from '../types';
-import { n, pc, plural, price } from '../words';
+import { foes, n, pc, plural, price } from '../words';
 
 // ------------------------------------------------------------------ succès et statistiques
 export const PROGRESS: Page[] = [
@@ -147,7 +149,7 @@ export const PROGRESS: Page[] = [
       ]),
       h('Bestiaire', undefined, 'boss'),
       p(
-        'Un ennemi s’y inscrit dès qu’il est apparu dans une de vos batailles. Le guide, lui, les montre tous : voir [[lire-fiche]].',
+        'Un ennemi s’y inscrit dès qu’il entre dans une de vos batailles. Sa page du guide s’ouvre au même moment : voir [[lire-fiche]].',
       ),
       go('statistiques', 'Ouvrir les statistiques'),
     ],
@@ -160,10 +162,11 @@ export interface Advice {
   t: string;
   menu?: [id: string, label: string, o?: unknown];
 }
-/** Éléments qui blessent le mieux une vague : nombre d'ennemis faibles, moins ceux qui résistent. */
+/** Éléments qui blessent le mieux une vague, d'après les ennemis déjà croisés : nombre d'ennemis faibles, moins ceux qui résistent. */
 export function bestElements(w: number): [Element, number][] {
   const m = new Map<Element, number>();
   for (const s of buildWave(w)) {
+    if (!met(s.def.id)) continue;
     const k = s.def.traits.includes('boss') ? 12 : 1;
     if (s.def.weak) m.set(s.def.weak, (m.get(s.def.weak) ?? 0) + k);
     if (s.def.resist) m.set(s.def.resist, (m.get(s.def.resist) ?? 0) - k);
@@ -294,15 +297,15 @@ export function advice(): Advice[] {
 const TIPS: string[] = [
   'Un sort lancé quand les ennemis sont serrés vaut plusieurs sorts lancés trop tôt.',
   `Un héros tombé revient ${FIGHT.fallen} secondes plus tard, avec toute sa vie.`,
-  'La brûlure empêche les trolls et les sylvains de se régénérer.',
+  'La brûlure empêche les ennemis de se régénérer.',
   'Les héros dans les tours ne peuvent pas être blessés : ne leur donnez pas d’objet qui n’ajoute que de la vie.',
   `Deux héros d’une même classe suffisent pour une synergie. Le troisième n’ajoute rien.`,
   'La composition d’une vague ne change jamais. L’explorateur de vagues la montre à l’avance.',
   'Maintenez un bouton d’achat pour acheter plusieurs niveaux de suite.',
   'Perdre une vague ne coûte rien : l’or ramassé est gardé.',
   'Les points de talent se redistribuent gratuitement, autant de fois que vous voulez.',
-  `Le chaman orc rend ${pc(RULES.heal)} de leur vie aux ennemis proches, toutes les ${RULES.healEvery} secondes. Lancez vos sorts dès qu’il arrive.`,
-  `Un spectre esquive ${pc(RULES.dodge)} des coups physiques. Tous les autres éléments le touchent à chaque fois.`,
+  `Certains ennemis soignent leurs voisins : ${pc(RULES.heal)} de leur vie, toutes les ${RULES.healEvery} secondes. Lancez vos sorts dès qu’ils arrivent.`,
+  `Un ennemi spectral esquive ${pc(RULES.dodge)} des coups physiques. Tous les autres éléments le touchent à chaque fois.`,
   'Le canon et les mines sont de feu : l’armure ne les arrête pas.',
   'Une élite a quatre fois plus de vie, et rapporte quatre fois plus d’or.',
   `Vos colonies travaillent jusqu’à ${OFFLINE_CAP_H} heures quand le jeu est fermé.`,
@@ -374,11 +377,11 @@ const FAQ: [string, string][] = [
   ],
   [
     'Mes héros peuvent-ils mourir pour de bon ?',
-    `Non. Au sol, ils reviennent après ${FIGHT.fallen} secondes. Dans les tours, rien ne les blesse : seuls [[foe:arachnea]] peut les étourdir, et [[foe:fenryr]] les ralentir.`,
+    `Non. Au sol, ils reviennent après ${FIGHT.fallen} secondes. Dans les tours, rien ne les blesse. Deux boss peuvent seulement les gêner, l’un en les étourdissant, l’autre en les ralentissant.`,
   ],
   [
-    'Pourquoi mes guerriers ignorent-ils les chauves-souris ?',
-    'Elles volent trop haut, comme les dragonnets. Les sorts d’attaque de vos guerriers les touchent, pas leurs coups : [[ciblage#volants]].',
+    'Pourquoi mes guerriers ignorent-ils certains ennemis volants ?',
+    'Ils volent trop haut. Les sorts d’attaque de vos guerriers les touchent, pas leurs coups : [[ciblage#volants]].',
   ],
   [
     'Mes gemmes, je les dépense où ?',
@@ -416,6 +419,7 @@ export const HELP: Page[] = [
         w = S().wave,
         el = bestElements(w),
         on = squad(),
+        wave = waveEnemies(w).map((id) => ENEMY[id]),
         team = el.length ? ownedHeroes().filter((d) => el.slice(0, 2).some(([e]) => e === d.element)) : [];
       return [
         p('Cette page se remet à jour chaque fois que vous l’ouvrez.'),
@@ -429,9 +433,9 @@ export const HELP: Page[] = [
             }))
           : [note('Rien d’urgent : tout est en ordre. En avant pour la prochaine vague !', 'g_check')]),
         h(`La prochaine bataille : vague ${w}`, 'vague', 'wave'),
-        ...(isBossWave(w) ? [note(`C’est une vague de boss : [[foe:${bossForWave(w).id}]].`, 'boss')] : []),
+        ...(isBossWave(w) ? [note(`C’est une vague de boss : ${met(bossForWave(w).id) ? `[[foe:${bossForWave(w).id}]]` : 'un titan que vous n’avez encore jamais croisé'}.`, 'boss')] : []),
         kv([
-          ['Ennemis', [...new Set(buildWave(w).map((s) => s.def.id))].map((id) => `[[foe:${id}]]`).join(', ')],
+          ['Ennemis', foes(wave)],
           [
             'Éléments à privilégier',
             el.length
@@ -439,7 +443,9 @@ export const HELP: Page[] = [
                   .slice(0, 3)
                   .map(([e]) => `[[elem:${e}]]`)
                   .join(', ')
-              : 'Aucun en particulier',
+              : known(wave).length < wave.length
+                ? 'À découvrir : vous ne connaissez pas encore tous ces ennemis'
+                : 'Aucun en particulier',
           ],
           [
             'Vos héros de ces éléments',

@@ -115,7 +115,13 @@ const joue = (k) => {
 };
 
 // ------------------------------------------------------------------ tout le jeu a sa page
-joue('debut');
+/** partie où tous les ennemis ont été croisés */
+const TOUT_VU = [...ENEMIES, ...BOSSES].map((e) => e.id);
+const joueVu = (k) => {
+  joue(k);
+  S().seen = [...TOUT_VU];
+};
+joueVu('debut');
 const nomme = (id, name) => check(G.page(id)?.name === name, `page ${id} : « ${G.page(id)?.name} » au lieu de « ${name} »`);
 for (const h of HEROES) nomme('hero:' + h.id, h.name);
 for (const e of [...ENEMIES, ...BOSSES]) nomme('foe:' + e.id, e.name);
@@ -250,8 +256,55 @@ for (const k of Object.keys(PARTIES)) {
 }
 for (let i = 0; i < G.TIP_COUNT; i++) check(!FAUX.test(G.bare(G.tipOfDay(i))), 'astuce ' + i);
 
+// ------------------------------------------------------------------ un ennemi jamais croisé reste inconnu dans tout le guide
+{
+  const FOES = [...ENEMIES, ...BOSSES];
+  /** noms que portent aussi un héros, un sort ou une invocation : seul leur lien trahirait l'ennemi */
+  const MOTS = ['Loup', 'Gelée', 'Squelette', 'Orc', 'Troll', 'Pyromancien', 'Tambour de guerre'];
+  const mot = (n) => new RegExp(`(?<![\\p{L}])${n}s?(?![\\p{L}])`, 'iu');
+  for (const [k, vus] of [
+    ['debut', []],
+    ['debut', ['goblin']],
+    ['milieu', []],
+    ['milieu', FOES.filter((e) => e.from <= 41).map((e) => e.id)],
+    ['fin', FOES.filter((_, i) => i % 2).map((e) => e.id)],
+    ['fin', FOES.filter((_, i) => !(i % 2)).map((e) => e.id)],
+  ]) {
+    joue(k);
+    S().seen = vus;
+    const ou = `${vus.length} ennemis croisés (${k})`,
+      ferme = FOES.filter((e) => !vus.includes(e.id)),
+      ouvertes = G.open(),
+      connus = FOES.filter((e) => vus.includes(e.id)).map((e) => e.name).sort((a, b) => b.length - a.length);
+    check(G.PAGES.length - ouvertes.length === ferme.length, `${ou} : ${G.PAGES.length - ouvertes.length} pages fermées`);
+    for (const e of ferme) {
+      const q = G.page('foe:' + e.id),
+        t = JSON.stringify([q.name, q.sub, q.pic, q.blocks()]);
+      check(q.name === 'Inconnu' && !mot(e.name).test(t) && !t.includes(e.desc) && !/\d/.test(t), `${ou} : la page de ${e.name} en dit trop`);
+      check(G.search(e.name).every((x) => !x.page.id.startsWith('foe:') || vus.includes(x.page.id.slice(4))), `${ou} : la recherche trouve ${e.name}`);
+    }
+    for (const e of FOES.filter((x) => vus.includes(x.id))) check(G.page('foe:' + e.id).name === e.name, `${ou} : page de ${e.name} fermée`);
+    const dits = [
+      ...ouvertes.map((q) => [q.id, [q.name, q.sub ?? '', ...G.textOf(aplat(q.blocks())), ...aplat(q.blocks()).flatMap((b) => (b.k === 'calc' ? b.params.flatMap((p) => p.options ?? []) : []))]]),
+      ['conseils', G.advice().map((a) => a.t)],
+      ['astuces', Array.from({ length: G.TIP_COUNT }, (_, i) => G.tipOfDay(i))],
+    ];
+    for (const [id, l] of dits) {
+      const brut = l.join('\n'),
+        // « Gobelin archer » ne nomme pas le Gobelin : les noms connus, les plus longs d'abord, sont retirés
+        t = connus.reduce((x, c) => x.replaceAll(c, ''), l.map(G.bare).join('\n'));
+      for (const e of ferme) {
+        check(!new RegExp(`\\[\\[foe:${e.id}[\\]|#]`).test(brut), `${ou} : la page ${id} renvoie à ${e.name}`);
+        if (!MOTS.includes(e.name)) check(!mot(e.name).test(t), `${ou} : la page ${id} nomme ${e.name}`);
+      }
+      for (const b of l.flatMap(G.parse)) if (b.to) check(!G.page(b.to).id.startsWith('foe:') || vus.includes(b.to.slice(4)), `${ou} : lien ouvert vers ${b.to}`);
+    }
+    for (const q of ouvertes) for (const v of G.around(q.id)) if (v) check(ouvertes.includes(v), `${ou} : ${q.id} a pour voisine ${v.id}`);
+  }
+}
+
 // ------------------------------------------------------------------ recherche
-joue('debut');
+joueVu('debut');
 for (const q of G.PAGES) {
   if (['accueil', 'index'].includes(q.id) || q.id.startsWith('sec:')) continue;
   const l = G.search(q.name);

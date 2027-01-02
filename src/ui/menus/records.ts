@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { ACHIEVEMENTS } from '../../data/achievements';
-import { BOSSES, ENEMIES } from '../../data/enemies';
 import { ELEMENT } from '../../data/heroes';
+import { FOES, met } from '../../systems/bestiary';
 import { S } from '../../systems/save';
 import { achReady, achStep, achValue, claimAch } from '../../systems/progress';
 import { armyPower, army, arrowRate } from '../../systems/stats';
@@ -195,12 +195,12 @@ export class StatsMenu extends Menu {
       top = this.T + 78,
       sc = this.scroll(this.L, top, this.R - this.L, this.B - top);
     this.body.add(sc);
-    const all = [...ENEMIES, ...BOSSES],
+    const all = FOES,
       cols = Math.max(2, Math.floor(sc.w / (phone() ? 700 : 500))), // texte plus gros sur téléphone : deux colonnes
       cw = (sc.w - 30 - (cols - 1) * 14) / cols,
       rh = phone() ? 216 : 158;
     all.forEach((e, i) => {
-      const seen = S().seen.includes(e.id),
+      const seen = met(e.id),
         boss = e.traits.includes('boss'),
         c = row(s, (i % cols) * (cw + 14), 4 + Math.floor(i / cols) * (rh + 12), cw, rh, boss ? 'plate' : 'inset');
       if (seen) c.add(tipZone(s, cw / 2, rh / 2, cw, rh, () => foeTip(e)));

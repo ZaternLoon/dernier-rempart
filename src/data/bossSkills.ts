@@ -24,8 +24,8 @@ export const MINIONS: Record<string, [string, number]> = {
   necrothus: ['skeleton', 4],
   malgorth: ['imp', 4],
 };
-/** Nom annoncé en bataille, et ce que fait l'attaque, phrase par phrase. */
-export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string) => string[] }> = {
+/** Nom annoncé en bataille, et ce que fait l'attaque, phrase par phrase ; `foe` nomme les renforts. */
+export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string, foe?: (id: string) => string) => string[] }> = {
   slam: {
     name: 'Frappe titanesque',
     text: () => [
@@ -35,9 +35,9 @@ export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string)
   },
   summon: {
     name: 'Appel des serviteurs',
-    text: (boss) => [
+    text: (boss, foe = (id) => ENEMY[id].name) => [
       boss && MINIONS[boss]
-        ? `Appelle ${MINIONS[boss][1]} renforts (${ENEMY[MINIONS[boss][0]].name}), et ${SKILL.summon.rage} de plus quand il enrage.`
+        ? `Appelle ${MINIONS[boss][1]} renforts (${foe(MINIONS[boss][0])}), et ${SKILL.summon.rage} de plus quand il enrage.`
         : `Appelle des renforts, et ${SKILL.summon.rage} de plus quand il enrage.`,
       `Ces renforts rapportent ${pct(SKILL.summon.gold)} de leur or habituel.`,
     ],

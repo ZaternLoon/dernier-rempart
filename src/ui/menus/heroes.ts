@@ -4,7 +4,7 @@ import { EQUIP } from '../../data/equipment';
 import { heroCost, heroStarCost, skillCost } from '../../config/balance';
 import type { HeroClass, HeroDef } from '../../data/types';
 import { S } from '../../systems/save';
-import { HIGH, passiveNotes } from '../../systems/spells';
+import { high as tooHigh, passiveNotes } from '../../systems/spells';
 import { heroAvailable, heroStats, slotCount, synergies } from '../../systems/stats';
 import { levelHero, place, recruit, starHero } from '../../systems/economy';
 import { dec, full, num, pct } from '../../utils/format';
@@ -210,7 +210,7 @@ export class HeroesMenu extends Menu {
       [
         'Cadence',
         () => dec(hs.rate, 2) + '/s',
-        () => ['Attaques par seconde.', ...(d.role === 'melee' ? [`Hors de portée, car trop haut : ${HIGH.join(', ')}.`] : [])],
+        () => ['Attaques par seconde.', ...(d.role === 'melee' ? [`Hors de portée, car trop haut : ${tooHigh()}.`] : [])],
       ],
     );
     line(d.role === 'melee' ? ['Vie', () => num(hs.hp), next(full(() => num(nx.hp)))] : ['Portée', () => 'Totale'], [

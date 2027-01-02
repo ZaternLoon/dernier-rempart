@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { freeUnit } from '../../core/assets';
 import { bus } from '../../core/events';
-import { PAGES, Page, SECTIONS, around, page, sectionOf } from '../../guide';
+import { Page, SECTIONS, around, open, page, sectionOf } from '../../guide';
 import { Box, Button, Scroll, fit, icon, kitDrag, slice, title, txt } from '../components/kit';
 import { PAPER, glue, rich } from '../components/rich';
 import { closeSearch, searchBox, searching } from '../components/search';
@@ -213,7 +213,7 @@ export class GuideMenu extends Menu {
         step(t, to);
       });
     };
-    if (q.id === 'accueil') walk([[`${PAGES.length} pages sur tout le jeu`]]);
+    if (q.id === 'accueil') walk([[`${open().length} pages sur tout le jeu`]]);
     else {
       const l: [string, string?][] = [['Accueil', 'accueil']];
       if (sec && q.id !== 'sec:' + sec.id) l.push([sec.name, 'sec:' + sec.id]);

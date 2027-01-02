@@ -8,6 +8,7 @@ import { UPGRADE } from '../../data/upgrades';
 import { CLASS_INFO } from '../../data/heroes';
 import { bus } from '../../core/events';
 import { buyUpgrade, upgradeMax } from '../../systems/economy';
+import { met } from '../../systems/bestiary';
 import { alerts } from '../../systems/progress';
 import { S } from '../../systems/save';
 import { armyPower, synergies, up } from '../../systems/stats';
@@ -201,7 +202,7 @@ export class CampHud {
   }
   private foe(id: string, x: number, y: number, z: number) {
     const s = this.s,
-      seen = S().seen.includes(id),
+      seen = met(id),
       f = s.add.image(x, y - 1, 'faces', id).setDisplaySize(z * 0.82, z * 0.82);
     if (!seen) f.setTint(0x1a1226);
     this.wave.add([img(s, x, y, 'slot_commun').setDisplaySize(z, z), f]);

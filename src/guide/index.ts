@@ -133,6 +133,13 @@ const SEC: Section[] = [
   },
 ];
 
+/** Ce qu'il faut faire pour ouvrir `x` pages encore fermées. */
+const closed = (x: number, none = false) =>
+  none
+    ? 'Vous n’en avez encore croisé aucun. Leur page s’ouvre dès que vous les croisez en bataille.'
+    : x > 1
+      ? `${x} sont encore inconnus. Leur page s’ouvre dès que vous les croisez en bataille.`
+      : 'Un seul est encore inconnu. Sa page s’ouvre dès que vous le croisez en bataille.';
 /** Page d'entrée d'une partie : ses pages, par groupes. */
 const landing = (s: Section): Page => ({
   id: 'sec:' + s.id,
@@ -143,9 +150,12 @@ const landing = (s: Section): Page => ({
     const out: Block[] = [];
     let g: string | undefined = '',
       run: Card[] = [];
+    let shut = 0;
     const end = () => {
       if (run.length) out.push(cards(...run));
+      if (shut) out.push(note(closed(shut, !run.length), 'lock'));
       run = [];
+      shut = 0;
     };
     for (const q of s.pages) {
       if ((q.group ?? '') !== g) {
@@ -153,7 +163,8 @@ const landing = (s: Section): Page => ({
         g = q.group ?? '';
         if (g) out.push(h(g));
       }
-      run.push({ to: q.id, note: q.sub });
+      if (q.hidden?.()) shut++;
+      else run.push({ to: q.id, note: q.sub });
     }
     end();
     return out;
@@ -188,7 +199,7 @@ const HOME: Page = {
       cards(...SEC.map((s) => ({ to: 'sec:' + s.id, note: s.intro }))),
       { k: 'daily' },
       p(
-        `Ce guide compte ${PAGES.length} pages. Ses nombres sont calculés par le jeu lui-même : ce qui est écrit ici est ce qui se passe en bataille.`,
+        `Ce guide compte ${open().length} pages${PAGES.length > open().length ? `, et ${PAGES.length - open().length} de plus s’ouvriront quand vous croiserez de nouveaux ennemis` : ''}. Ses nombres sont calculés par le jeu lui-même : ce qui est écrit ici est ce qui se passe en bataille.`,
       ),
     ];
   },
@@ -210,7 +221,7 @@ const ALPHA: Page = {
   words: 'liste alphabétique toutes les pages sommaire',
   blocks: () => {
     const out: Block[] = [],
-      l = [...PAGES].filter((q) => q.id !== 'accueil').sort((a, b) => plain(a.name).localeCompare(plain(b.name)));
+      l = open().filter((q) => q.id !== 'accueil').sort((a, b) => plain(a.name).localeCompare(plain(b.name)));
     let c = '',
       run: string[] = [];
     const end = () => {
@@ -229,7 +240,8 @@ const ALPHA: Page = {
       run.push(twin ? `${q.id}|${q.name} (${KIND[q.id.split(':')[0]] ?? sectionOf(q.id)?.name.toLowerCase()})` : q.id);
     }
     end();
-    return out;
+    const x = PAGES.length - open().length;
+    return x ? [note(`Parmi les ennemis et les boss, ${closed(x).replace(/^Un seul/, 'un seul')}`, 'lock'), ...out] : out;
   },
 };
 SEC.at(-1)!.pages.push(ALPHA);
@@ -241,15 +253,31 @@ for (const s of SEC) {
   MAP.set('sec:' + s.id, { page: landing(s), section: s });
   for (const q of s.pages) MAP.set(q.id, { page: q, section: s });
 }
+/** Toutes les pages, même celles que le joueur ne peut pas encore lire. */
 export const PAGES: readonly Page[] = [...MAP.values()].map((q) => q.page);
-export const page = (id: string): Page | undefined => MAP.get(id)?.page;
+/** Pages que le joueur peut lire. */
+export const open = () => PAGES.filter((q) => !q.hidden?.());
+/** Page à afficher. Celle d'un ennemi jamais croisé ne dit que cela, comme au bestiaire. */
+export function page(id: string): Page | undefined {
+  const q = MAP.get(id)?.page;
+  return q?.hidden?.()
+    ? {
+        id,
+        name: 'Inconnu',
+        pic: { frame: 'lock' },
+        sub: 'Vous ne l’avez pas encore croisé.',
+        blocks: () => [note('Cette page s’ouvrira dès que vous aurez croisé cet ennemi en bataille, en même temps que sa fiche au bestiaire.', 'lock')],
+      }
+    : q;
+}
 export const sectionOf = (id: string): Section | undefined => MAP.get(id)?.section;
 /** Pages voisines dans la même partie. */
 export function around(id: string): [Page | undefined, Page | undefined] {
   const s = sectionOf(id);
   if (!s) return [undefined, undefined];
-  const i = s.pages.findIndex((q) => q.id === id);
-  return i < 0 ? [undefined, s.pages[0]] : [s.pages[i - 1], s.pages[i + 1]];
+  const l = s.pages.filter((q) => q.id === id || !q.hidden?.()),
+    i = l.findIndex((q) => q.id === id);
+  return i < 0 ? [undefined, l[0]] : [l[i - 1], l[i + 1]];
 }
 
 /** Texte découpé en morceaux : ordinaire, en relief, ou lien. */
@@ -295,8 +323,11 @@ export function parse(t: string): Bit[] {
     if (!q) continue;
     if (q.startsWith('[[')) {
       const [to, name] = q.slice(2, -2).split('|'),
-        [id, at] = to.split('#');
-      out.push({ t: name ?? (alone(before) ? undefined : SHORT[id]) ?? page(id)?.name ?? id, to: id, at });
+        [id, at] = to.split('#'),
+        g = MAP.get(id)?.page,
+        t = name ?? (alone(before) ? undefined : SHORT[id]) ?? page(id)?.name ?? id;
+      // un lien ne mène jamais à ce que le joueur n'a pas encore découvert : il en reste les mots
+      out.push(g?.hidden?.() || (at && g?.secret?.(at)) ? { t } : { t, to: id, at });
     } else if (q.startsWith('**')) for (const b of parse(q.slice(2, -2))) out.push({ ...b, bold: true });
     else out.push({ t: q });
     before += q;
@@ -369,11 +400,14 @@ interface Entry {
   heads: { id: string; t: string; plain: string }[];
   text: string;
 }
-let entries: Entry[] | undefined;
-/** Le texte des pages dépend de la partie, mais pas ses mots : il est relevé une fois, à la première recherche. */
-const book = () =>
-  (entries ??= [...MAP.values()]
-    .filter((q) => !['accueil', 'index'].includes(q.page.id) && !q.page.id.startsWith('sec:'))
+let entries: Entry[] | undefined,
+  seen = -1;
+/** Le texte des pages dépend de la partie, mais pas ses mots : il est relevé à la première recherche, puis à chaque nouvel ennemi croisé. */
+const book = () => {
+  if (seen !== S().seen.length) entries = undefined;
+  seen = S().seen.length;
+  return (entries ??= [...MAP.values()]
+    .filter((q) => !['accueil', 'index'].includes(q.page.id) && !q.page.id.startsWith('sec:') && !q.page.hidden?.())
     .map(({ page: q, section }) => {
       const b = q.blocks();
       return {
@@ -385,6 +419,7 @@ const book = () =>
         text: plain(textOf(b).map(bare).join(' ')),
       };
     }));
+};
 /** Nouvelle partie, nouveaux textes. */
 export const forget = () => (entries = undefined);
 

@@ -6,18 +6,18 @@ import { ENVS, envForWave } from '../../data/environments';
 import { ELEMENT, HEROES } from '../../data/heroes';
 import type { BossDef, BossSkill, EnemyDef, Trait } from '../../data/types';
 import { odds } from '../../systems/economy';
+import { FOES as ALL, known, met } from '../../systems/bestiary';
 import { S } from '../../systems/save';
 import { FREEZE_BOSS } from '../../systems/spells';
 import { army } from '../../systems/stats';
 import { bossForWave, buildWave, foeAt } from '../../systems/waves';
 import { dec, full } from '../../utils/format';
 import { Block, Page, Row, calc, cards, go, h, ic, kv, note, ol, p, table, ul, when, you } from '../types';
-import { BAD, GOOD, n, pace, pc } from '../words';
+import { BAD, GOOD, foes, n, pace, pc } from '../words';
 
 const sec = (v: number) => `${full(() => dec(v, 1))} s`;
-const names = (l: { id: string }[], k = 'foe') => l.map((q) => `[[${k}:${q.id}]]`).join(', ');
-const ALL: (EnemyDef | BossDef)[] = [...ENEMIES, ...BOSSES];
-const seen = (id: string) => S().seen.includes(id);
+/** Un ennemi, en lien s'il a été croisé. */
+const foe = (id: string) => (met(id) ? `[[foe:${id}]]` : 'Inconnu');
 
 /** Nom et explication complète de chaque trait. */
 const TRAITS: Record<Exclude<Trait, 'boss'>, [name: string, icon: string, text: () => string[]]> = {
@@ -66,7 +66,7 @@ const TRAITS: Record<Exclude<Trait, 'boss'>, [name: string, icon: string, text: 
     'mana',
     () => [
       `Ses voisins, à moins de ${RULES.aura} points, subissent ${pc(1 - RULES.ward)} de dégâts en moins. Ils virent au mauve.`,
-      `La protection dure ${sec(RULES.wardTime)} et il la renouvelle toutes les ${RULES.wardEvery} s. Elle survit donc un instant à sa mort. Il ne se protège pas lui-même, ni les boss, mais deux cultistes se protègent l’un l’autre.`,
+      `La protection dure ${sec(RULES.wardTime)} et il la renouvelle toutes les ${RULES.wardEvery} s. Elle survit donc un instant à sa mort. Il ne se protège pas lui-même, ni les boss, mais deux protecteurs se protègent l’un l’autre.`,
     ],
   ],
   ghost: [
@@ -186,7 +186,7 @@ const HINT: Record<string, string> = {
   gob_bomber: 'Abattez-le avant qu’il touche le mur : son explosion vaut plusieurs coups ordinaires.',
   spider: 'Ses toiles ralentissent vos héros au sol. Le feu en vient vite à bout.',
   orc: 'Solide et en armure. Le canon et les mages font mieux que les flèches.',
-  skel_archer: 'Il tire de plus loin que le gobelin. Les sorts qui couvrent tout l’écran l’atteignent toujours.',
+  skel_archer: 'Il tire de loin, et ses os cèdent à la lumière. Les sorts qui couvrent tout l’écran l’atteignent toujours.',
   imp: 'Il vole assez bas pour vos héros au sol, mais il ne s’arrête pas pour eux.',
   orc_shaman:
     'Il soigne les ennemis proches. Lancez vos sorts dès qu’il arrive : plus il vit, plus le groupe tient. Un gel ou un étourdissement interrompt ses soins.',
@@ -243,7 +243,7 @@ const HINT: Record<string, string> = {
 
 /** Attaques d'un boss, avec leurs chiffres. */
 const attacks = (b: BossDef): Block[] =>
-  b.skills.flatMap((k) => [h(BOSS_SKILL[k].name, k, 'horn'), ul(...BOSS_SKILL[k].text(b.id))]);
+  b.skills.flatMap((k) => [h(BOSS_SKILL[k].name, k, 'horn'), ul(...BOSS_SKILL[k].text(b.id, foe))]);
 
 const foePage = (e: EnemyDef | BossDef): Page => {
   const boss = e.traits.includes('boss'),
@@ -256,10 +256,11 @@ const foePage = (e: EnemyDef | BossDef): Page => {
     sub: b ? b.title : e.desc,
     words: `ennemi monstre créature ${tr.map((t) => TRAITS[t][0]).join(' ')} ${b ? 'boss titan chef' : ''} ${e.weak ? 'faible ' + ELEMENT[e.weak].name : ''}`,
     group: boss ? 'Les sept boss' : 'Les cinquante-deux ennemis',
+    hidden: () => !met(e.id),
     blocks: () => {
       const w0 = Math.max(e.from, S().best + 1),
         good = e.weak ? HEROES.filter((d) => d.element === e.weak) : [],
-        helps = BOSSES.filter((q) => MINIONS[q.id]?.[0] === e.id);
+        helps = known(BOSSES.filter((q) => MINIONS[q.id]?.[0] === e.id));
       return [
         {
           k: 'stage',
@@ -277,7 +278,6 @@ const foePage = (e: EnemyDef | BossDef): Page => {
             ],
             ['Portée', e.range ? `${e.range} points environ` : 'Au contact'],
             ...((e.alt ? [['Altitude', `${e.alt} points`]] : []) as Row[]),
-            ['Bestiaire', seen(e.id) ? 'Déjà croisé' : 'Pas encore croisé'],
           ],
         },
         ...when(b, p(`« ${e.desc} »`)),
@@ -333,7 +333,7 @@ const foePage = (e: EnemyDef | BossDef): Page => {
               `Aux vagues ${[0, 1, 2].map((i) => b.from + i * BOSS.cycle).join(', ')}, et ainsi de suite, toutes les ${BOSS.cycle} vagues.`,
             )
           : p(
-              `À partir de la vague ${e.from}. Prochaines vagues où il apparaît : ${next(e.id, w0)}.${helps.length ? ` ${names(helps)} l’appelle${helps.length > 1 ? 'nt' : ''} aussi en renfort.` : ''}`,
+              `À partir de la vague ${e.from}. Prochaines vagues où il apparaît : ${next(e.id, w0)}.${helps.length ? ` ${foes(helps)} l’appelle${helps.length > 1 ? 'nt' : ''} aussi en renfort.` : ''}`,
             ),
         ...when(
           good.length,
@@ -357,17 +357,22 @@ function next(id: string, w: number) {
   return o.length ? o.join(', ') : 'aucune dans les 120 suivantes';
 }
 
+const unknown = (x: number) =>
+  x > 1
+    ? `${x} ennemis sont encore inconnus. Ils s’ajoutent ici dès que vous les croisez en bataille.`
+    : 'Un ennemi est encore inconnu. Il s’ajoute ici dès que vous le croisez en bataille.';
+
 export const FOES: Page[] = [
   {
     id: 'lire-fiche',
     name: 'Connaître son ennemi',
     pic: ic('boss'),
-    sub: 'Cinquante-deux ennemis, et comment lire leur fiche.',
+    sub: 'Ceux que vous avez croisés, et comment lire leur fiche.',
     words: 'bestiaire ennemis monstres liste créatures',
     blocks: () => [
-      you(['Ennemis et boss déjà croisés', `${ALL.filter((e) => seen(e.id)).length} / ${ALL.length}`]),
+      you(['Ennemis et boss déjà croisés', `${known(ALL).length} / ${ALL.length}`]),
       p(
-        'Chaque ennemi a sa page : ses faiblesses, ses particularités, ses chiffres vague par vague, et les héros de l’élément qu’il craint.',
+        'Un ennemi reste **inconnu**, ici comme au bestiaire, tant que vous ne l’avez pas croisé en bataille. Ensuite, il a sa page : ses faiblesses, ses particularités, ses chiffres vague par vague, et les héros de l’élément qu’il craint.',
       ),
       kv([
         ['Faible', `Cet élément lui fait ×${full(() => dec(RULES.weak, 1))} dégâts`],
@@ -375,9 +380,9 @@ export const FOES: Page[] = [
         ['Vitesse', 'En points par seconde, à 8 % près'],
         ['Portée', 'Distance, en points, à laquelle il s’arrête pour attaquer'],
       ]),
-      table(
+      ...when(known(ENEMIES).length, table(
         ['Ennemi', 'Dès la vague', 'Faible', 'Résiste', 'Particularités'],
-        ENEMIES.map((e) => [
+        known(ENEMIES).map((e) => [
           `[[foe:${e.id}]]`,
           String(e.from),
           e.weak ? ELEMENT[e.weak].name : 'Rien',
@@ -388,7 +393,8 @@ export const FOES: Page[] = [
             .join(', ') || 'Aucune',
         ]),
         [0.28, 0.14, 0.15, 0.15, 0.28],
-      ),
+      )),
+      ...when(known(ENEMIES).length < ENEMIES.length, note(unknown(ENEMIES.length - known(ENEMIES).length), 'lock')),
       h('Ils grandissent avec les vagues', 'croissance', 'wave'),
       p('Vie, dégâts et or augmentent à chaque vague. Vitesse, portée et cadence ne changent jamais. Par rapport à la vague 1 :'),
       table(
@@ -408,13 +414,27 @@ export const FOES: Page[] = [
     id: 'traits',
     name: 'Les particularités des ennemis',
     pic: ic('up_hero'),
-    sub: 'Armure, vol, rage, barrière, régénération…',
+    sub: 'Ce qui rend chaque ennemi différent, et comment y répondre.',
     words: 'trait capacité pouvoir spécial ennemi',
-    blocks: () =>
-      keys.flatMap((t): Block[] => {
-        const l = ALL.filter((e) => e.traits.includes(t));
-        return [h(TRAITS[t][0], t, TRAITS[t][1]), ul(...TRAITS[t][2]()), kv([['Qui ?', names(l)]])];
-      }),
+    secret: (t) => !known(ALL).some((e) => e.traits.includes(t as Trait)),
+    blocks: () => {
+      const l = keys.filter((t) => known(ALL).some((e) => e.traits.includes(t))),
+        x = keys.length - l.length;
+      return [
+        ...l.flatMap((t): Block[] => [
+          h(TRAITS[t][0], t, TRAITS[t][1]),
+          ul(...TRAITS[t][2]()),
+          kv([['Qui ?', foes(ALL.filter((e) => e.traits.includes(t)))]]),
+        ]),
+        ...when(
+          x,
+          note(
+            `${x > 1 ? `${x} particularités restent à découvrir` : 'Une particularité reste à découvrir'} : elles s’ajoutent ici dès que vous croisez un ennemi qui les porte.`,
+            'lock',
+          ),
+        ),
+      ];
+    },
   },
   {
     id: 'elites',
@@ -424,7 +444,7 @@ export const FOES: Page[] = [
     words: 'élite rouge rare champion fort',
     blocks: () => [
       p(
-        `À partir de la vague ${ELITE.from}, tout ennemi ordinaire peut arriver en version **élite**. Elle est plus grande, rougie, et porte une jauge de vie dès son arrivée. Les boss, leurs renforts et les petites gelées ne sont jamais des élites.`,
+        `À partir de la vague ${ELITE.from}, tout ennemi ordinaire peut arriver en version **élite**. Elle est plus grande, rougie, et porte une jauge de vie dès son arrivée. Les boss, leurs renforts et les créatures nées d’une autre ne sont jamais des élites.`,
       ),
       kv([
         ['Vie', `×${ELITE.hp}`],
@@ -443,6 +463,10 @@ export const FOES: Page[] = [
   ...ENEMIES.map(foePage),
 ];
 
+const SKILLS = Object.keys(BOSS_SKILL) as BossSkill[];
+/** Attaque d'au moins un boss déjà croisé. */
+const shown = (k: BossSkill) => known(BOSSES).some((b) => b.skills.includes(k));
+
 export const BOSS_PAGES: Page[] = [
   {
     id: 'boss-regles',
@@ -455,16 +479,16 @@ export const BOSS_PAGES: Page[] = [
         b = bossForWave(nb);
       return [
         p(
-          `Chaque vague qui finit par 0 est une vague de boss. Il y a ${BOSSES.length} boss, puis le cycle recommence : Gorrak revient à la vague 80, et ainsi de suite.`,
+          `Chaque vague qui finit par 0 est une vague de boss. Il y a ${BOSSES.length} boss, puis le cycle recommence : le premier revient à la vague 80, et ainsi de suite.`,
         ),
-        you(['Prochain boss', `[[foe:${b.id}]], vague ${nb}`], ['Boss terrassés', n(S().stats.bosses)]),
+        you(['Prochain boss', `${foe(b.id)}, vague ${nb}`], ['Boss terrassés', n(S().stats.bosses)]),
         table(
           ['Boss', 'Vagues', 'Faible', 'Résiste'],
           BOSSES.map((q) => [
-            `[[foe:${q.id}]]`,
+            foe(q.id),
             [0, 1, 2].map((i) => q.from + i * BOSS.cycle).join(', '),
-            q.weak ? `[[elem:${q.weak}]]` : 'Rien',
-            q.resist ? `[[elem:${q.resist}]]` : 'Rien',
+            !met(q.id) ? '?' : q.weak ? `[[elem:${q.weak}]]` : 'Rien',
+            !met(q.id) ? '?' : q.resist ? `[[elem:${q.resist}]]` : 'Rien',
           ]),
           [0.28, 0.32, 0.2, 0.2],
         ),
@@ -488,7 +512,7 @@ export const BOSS_PAGES: Page[] = [
         ),
         h('Se préparer'),
         ol(
-          'Regardez sa faiblesse, et placez les héros du bon élément.',
+          'Une fois que vous l’avez croisé, sa page dit sa faiblesse : placez les héros du bon élément.',
           `Renforcez le bonus contre les boss : [[tal:t_boss]], [[hero:sigrun]], [[hero:odrak]] et certains [[bonus-equip|équipements]].`,
           'Gardez un soin ou un bouclier pour la fin du combat.',
           'N’oubliez pas l’escorte : elle se bat aussi.',
@@ -503,13 +527,21 @@ export const BOSS_PAGES: Page[] = [
     pic: ic('horn'),
     sub: 'Huit attaques, et qui les utilise.',
     words: 'attaque spéciale boss frappe invocation toile hurlement souffle âmes météore rocher',
+    secret: (k) => !shown(k as BossSkill),
     blocks: () => [
       p('Les dégâts sont donnés en part des **dégâts par coup** du boss, que sa page indique pour chaque vague.'),
-      ...(Object.keys(BOSS_SKILL) as BossSkill[]).flatMap((k): Block[] => [
+      ...SKILLS.filter(shown).flatMap((k): Block[] => [
         h(BOSS_SKILL[k].name, k, 'horn'),
         ul(...BOSS_SKILL[k].text()),
-        kv([['Utilisée par', names(BOSSES.filter((b) => b.skills.includes(k)))]]),
+        kv([['Utilisée par', foes(BOSSES.filter((b) => b.skills.includes(k)))]]),
       ]),
+      ...when(
+        !SKILLS.every(shown),
+        note(
+          `${SKILLS.some(shown) ? 'D’autres attaques restent à découvrir' : 'Ces attaques restent à découvrir'} : chacune s’ajoute ici dès que vous croisez un boss qui l’utilise.`,
+          'lock',
+        ),
+      ),
       note('Le nom de l’attaque s’affiche à l’écran quand le boss la prépare.'),
     ],
   },
@@ -540,7 +572,7 @@ const envPage = (i: number): Page => {
       p(ENV_TEXT[e.id]),
       kv([
         ['Première visite', `Vague ${a}`],
-        ['Boss de la première visite', `[[foe:${bossForWave(a + 9).id}]]`],
+        ['Boss de la première visite', foe(bossForWave(a + 9).id)],
         [
           'Colonies',
           COLONIES.filter((c) => c.env === e.id)
@@ -549,7 +581,7 @@ const envPage = (i: number): Page => {
         ],
         [
           'Ennemis qui y apparaissent pour la première fois',
-          names(ENEMIES.filter((q) => q.from >= a && q.from <= a + 9)) || 'Aucun',
+          foes(ENEMIES.filter((q) => q.from >= a && q.from <= a + 9)) || 'Aucun',
         ],
       ]),
       you(['Territoire atteint', S().best + 1 >= a ? 'Oui' : `Pas encore : gagnez la vague ${a - 1}`]),
@@ -575,14 +607,16 @@ export const WAVES: Page[] = [
     id: 'explorateur',
     name: 'L’explorateur de vagues',
     pic: ic('wave'),
-    sub: 'Choisissez une vague : tous ses ennemis, à l’avance.',
+    sub: 'Choisissez une vague : qui vous attend, à l’avance.',
     words: 'composition vague prévision ennemis prochain liste simulateur',
     blocks: () => [
-      p('Une vague contient toujours les mêmes ennemis. Voici qui vous attend, avec leur vie et leurs dégâts à cette vague.'),
+      p(
+        'Une vague contient toujours les mêmes ennemis. Voici qui vous attend, avec leur vie et leurs dégâts à cette vague. De ceux que vous n’avez jamais croisés, vos éclaireurs ne rapportent que le nombre.',
+      ),
       calc([{ label: 'Vague', min: 1, max: 500, value: S().wave, steps: [1, 10] }], ([w]) => {
         const l = roster(w),
           boss = isBossWave(w),
-          call = boss ? MINIONS[bossForWave(w).id] : undefined,
+          call = boss && met(bossForWave(w).id) ? MINIONS[bossForWave(w).id] : undefined,
           tot = l.reduce((a, q) => a + q.n, 0),
           gold = buildWave(w).reduce(
             (a, s) =>
@@ -597,7 +631,7 @@ export const WAVES: Page[] = [
             ['Territoire', `[[env:${envForWave(w).id}]]`],
             ['Ennemis', `${tot}${boss ? ', boss compris' : ''}`],
             ...((call
-              ? [['Renforts', `${call[1]} à ${call[1] + SKILL.summon.rage} [[foe:${call[0]}]] à chaque appel du boss`]]
+              ? [['Renforts', `${call[1]} à ${call[1] + SKILL.summon.rage} à chaque appel du boss : ${foe(call[0])}`]]
               : []) as Row[]),
             ['Or à gagner, avec vos bonus', `environ ${n((gold + prime) * army().gold)}`],
           ]),
@@ -605,21 +639,18 @@ export const WAVES: Page[] = [
             ['Ennemi', 'Nombre', 'Vie', 'Dégâts', 'Faible'],
             l.map((q) => {
               const d = ENEMY[q.id],
-                f = foeAt(d, w);
-              return [
-                `[[foe:${q.id}]]`,
-                `${q.n}${q.elite ? `, dont ${q.elite} élite${q.elite > 1 ? 's' : ''}` : ''}`,
-                n(f.hp),
-                n(f.dmg),
-                d.weak ? `[[elem:${d.weak}]]` : 'Rien',
-              ];
+                f = foeAt(d, w),
+                many = `${q.n}${q.elite ? `, dont ${q.elite} élite${q.elite > 1 ? 's' : ''}` : ''}`;
+              return met(q.id)
+                ? [foe(q.id), many, n(f.hp), n(f.dmg), d.weak ? `[[elem:${d.weak}]]` : 'Rien']
+                : ['Inconnu', many, '?', '?', '?'];
             }),
             [0.3, 0.24, 0.17, 0.14, 0.15],
           ),
         ];
       }),
       p(
-        'Les chiffres sont ceux d’un ennemi ordinaire. Ceux d’une élite : [[elites]]. Les renforts d’un boss et les petites gelées ne sont pas dans le nombre d’ennemis.',
+        'Les chiffres sont ceux d’un ennemi ordinaire. Ceux d’une élite : [[elites]]. Les renforts d’un boss et les créatures nées d’une autre ne sont pas dans le nombre d’ennemis.',
       ),
     ],
   },
@@ -644,7 +675,7 @@ export const WAVES: Page[] = [
         ['Vague', 'Ennemis', 'Espèces'],
         [1, 5, 9, 15, 25, 35, 45, 55, 75, 95, 125, 155, 185].map((w) => {
           const l = roster(w);
-          return [String(w), String(l.reduce((a, q) => a + q.n, 0)), names(l)];
+          return [String(w), String(l.reduce((a, q) => a + q.n, 0)), foes(l.map((q) => ENEMY[q.id]))];
         }),
         [0.14, 0.16, 0.7],
       ),

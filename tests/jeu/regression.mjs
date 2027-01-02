@@ -483,6 +483,15 @@ const S = {
     await combattre(J); await J.pause(500); await touche('Escape'); await J.attendreTexte('Pause'); await J.cliquer('Guide'); await J.pause(600); vrai(await ouvert(), 'guide en pause'); await J.ev(jeu("u.book.visit('equip-regles');")); await J.pause(800); vrai(!(await J.voit('Ouvrir les équipements')), 'pas de menu en bataille'); await touche('Escape'); const e = await J.etat(); vrai(!(await ouvert()) && e.pauseJeu, 'toujours en pause'); await J.cliquer('Reprendre'); await J.pause(300); vrai(!(await J.etat()).pauseJeu, 'bataille reprise'); await ferme(J);
   },
   /** ce que le guide promet en bataille : calcul des dégâts coup par coup, départ, chute d'un héros, soins, boss */
+  async guide_inconnus(b) {
+    // un ennemi jamais croisé reste inconnu dans le guide comme au bestiaire ; tous deux s'ouvrent dès qu'il entre en bataille
+    const J = await ouvrir(b, { save: partie({ tuto: 99, wave: 1, best: 0 }) }), lire = async (id) => { await J.ev(jeu(`if (!u.reading) u.guide('${id}'); else u.book.visit('${id}');`)); await J.pause(900); return (await J.textes('Ui')).map((t) => t.t).join(' ¦ '); }, clos = async () => { await J.p.keyboard.press('Escape'); await J.quand(() => !window.jeu.scene.getScene('Ui').reading, null, 10000); }; await J.entrer();
+    for (const id of ['foe:goblin', 'foe:gorrak']) { const t = await lire(id); vrai(t.includes('Inconnu') && !/Gobelin|Gorrak|Faible/.test(t), `${id} avant la bataille : ${t.slice(0, 200)}`); }
+    vrai(!(await lire('sec:bestiaire')).includes('Gobelin') && (await lire('explorateur')).includes('Inconnu'), 'listes sans nom avant la bataille'); await clos(); await J.pause(400);
+    await combattre(J); await J.quand(() => window.jeu.scene.getScene('Game').battle.enemies.length > 0, null, 20000); await J.p.keyboard.press('Escape'); await J.attendreTexte('Pause');
+    { const t = await lire('foe:goblin'); vrai(t.includes('Gobelin') && !t.includes('Inconnu'), 'page ouverte en pleine bataille'); } vrai((await lire('sec:bestiaire')).includes('Gobelin'), 'liste à jour'); vrai(!/Gorrak/.test(await lire('sec:boss')), 'boss toujours caché');
+    await clos(); egal(await J.ev(jeu('return j.scene.getScene("Game").battle.enemies.map((e) => e.id).every((i) => i === "goblin");')), true, 'seul le gobelin est venu'); await ferme(J);
+  },
   async guide_en_bataille(b) {
     const f = path.join(os.tmpdir(), `dr-coup-${process.pid}.mjs`); await build({ stdin: { contents: "export { blow } from './src/guide/pages/battle'; export { ENEMIES, BOSSES } from './src/data/enemies'; export { RULES, FIGHT, BOSS, EDGE, SIDE_BLOW } from './src/config/balance'; export { SKILL } from './src/data/bossSkills';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: f, logLevel: 'error', define: { 'import.meta.env': '{}' } });
     globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} }; const G = await import(pathToFileURL(f).href); fs.rmSync(f, { force: true });

@@ -1,6 +1,7 @@
 /** Mots communs à toutes les pages : ressources, distances, vitesses et prix. */
 import { HEROES } from '../data/heroes';
 import type { Cost, HeroDef, Resource } from '../data/types';
+import { listFoes } from '../systems/bestiary';
 import { full, num, pct } from '../utils/format';
 
 export const GOOD = '#2f6b1e',
@@ -28,6 +29,8 @@ export const sg = (v: number) => (v < 0 ? '−' : '+') + pc(Math.abs(v));
 export const pace = (v: number) =>
   `${v < 40 ? 'Très lente' : v < 60 ? 'Lente' : v < 90 ? 'Moyenne' : v < 120 ? 'Rapide' : 'Très rapide'} (${v})`;
 export const plural = (v: number, one: string, many = one + 's') => `${n(v)} ${v >= 2 ? many : one}`;
+/** Ennemis en liens, pour ceux que le joueur a croisés ; les autres sont seulement comptés. */
+export const foes = (l: readonly { id: string; name: string }[]) => listFoes(l, (e) => `[[foe:${e.id}]]`);
 /** « a, b et c » */
 export const et = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
 /** Héros choisis, en liens : « Elwyn, Ragna et Fauvel ». */

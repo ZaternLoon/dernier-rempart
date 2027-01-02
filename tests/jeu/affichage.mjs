@@ -138,11 +138,12 @@ etat('bataille_boss_attaque', avancee({ wave: 40, best: 99 }), bat + `const bd =
 const livre = await build({ stdin: { contents: "export { PAGES } from './src/guide'", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error', define: { 'import.meta.env': '{}' } });
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const { PAGES } = await import('data:text/javascript;base64,' + Buffer.from(livre.outputFiles[0].text).toString('base64'));
+const vus = (k) => `M.save.S().seen = [...M.enemies.ENEMIES, ...M.enemies.BOSSES].filter((e) => e.from <= ${k}).map((e) => e.id); `; // ennemis croisés : ceux des k premières vagues
 for (const q of PAGES) {
   const n = q.id.replace(/\W/g, '_');
-  etat('guide_' + n, avancee(), `livre('${q.id}');`);
-  etat('guidefin_' + n, fin(), `livre('${q.id}');`);
-  if (/^(sec|item|env|res|foe)/.test(q.id) === false) etat('guidedebut_' + n, debut(), `livre('${q.id}');`);
+  etat('guide_' + n, avancee(), vus(avancee().best) + `livre('${q.id}');`);
+  etat('guidefin_' + n, fin(), vus(999) + `livre('${q.id}');`);
+  if (!/^(sec:(?!bestiaire|boss)|item|res|foe:(?!goblin))/.test(q.id)) etat('guidedebut_' + n, debut(), `livre('${q.id}');`);
 }
 etat('guide_defile', avancee(), `livre('comparer'); await pas(0.3); u.book.sheet.by(-700);`);
 etat('guide_sur_menu', avancee(), `ouvre('equipements'); await attend(); livre('equip-regles');`);

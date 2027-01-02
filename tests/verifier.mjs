@@ -115,7 +115,8 @@ for (const h of D.HEROES) {
   // bestiaire, sorts et passifs : chaque règle annoncée est celle du combat
   for (const e of [...D.ENEMIES, ...D.BOSSES]) { const j = JSON.stringify(D.foeTip(e)); check(!/undefined|NaN/.test(j) && e.traits.every((q) => q === 'boss' || j.includes(D.TRAIT[q].name)) && (!e.weak || j.includes('+50 %')) && (!e.resist || j.includes('−40 %')), 'fiche de ' + e.id + ' : ' + j); }
   for (const h of D.HEROES) { neuf([h.id]); const s = D.heroStats(h.id), j = JSON.stringify([D.spellNotes(s), D.passiveNotes(s)]); check(!/undefined|NaN/.test(j) && (h.skill.kind in D.STUN) === /Étourdit/.test(j) && ['burn', 'slow', 'poisonHit'].includes(h.passiveId) === D.passiveNotes(s).length > 0, `règles de ${h.id} : ${j}`); }
-  check(D.HIGH.join() === 'chauve-souris,harpie,dragonnet,œil du néant,dragon d’os', 'ennemis hors de portée : ' + D.HIGH);
+  { const s = D.save.data, vu = s.seen, haut = (l) => ((s.seen = l), D.high()); // seuls les ennemis croisés sont nommés
+    check(haut([...D.ENEMIES, ...D.BOSSES].map((e) => e.id)) === 'chauve-souris, harpie, dragonnet, œil du néant, dragon d’os' && haut([]) === '5 inconnus' && haut(['bat', 'goblin']) === 'chauve-souris et 4 inconnus' && haut(['bat', 'harpie', 'drake', 'oeil']) === 'chauve-souris, harpie, dragonnet, œil du néant et 1 inconnu', 'ennemis hors de portée : ' + D.high()); s.seen = vu; }
   const T = new D.Timed(); T.add(2, 0.6); T.add(6, 0.4); check(T.k === 0.6 && T.t === 6, 'effets croisés : le plus fort'); T.tick(3); check(T.k === 0.4 && pres(T.t, 3, 1e-9), 'effets croisés : le relais'); T.tick(4); check(T.k === 0 && T.t === 0, 'effets croisés : la fin'); T.add(3, 220, 'fort'); for (let i = 0; i < 9; i++) { T.tick(0.5); T.add(3, 22, 'faible'); } check(T.k === 22 && T.top.by === 'faible', 'brûlure : un coup faible ne prolonge pas la forte');
 }
 

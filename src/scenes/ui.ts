@@ -270,7 +270,6 @@ export class Ui extends Phaser.Scene {
   /** Fin de bataille : récompenses et progression sont acquises à l'instant, le bilan s'affiche ensuite. */
   private settle(w: number, gold: number, win: boolean, delay: number) {
     this.tuto.done(1);
-    this.meet();
     this.g.outcome = { wave: w, reward: win ? winWave(w, gold) : null, gold: win ? gold : gold + loseWave(w) };
     save.write();
     this.time.delayedCall(delay, () => this.report());
@@ -293,11 +292,6 @@ export class Ui extends Phaser.Scene {
       },
       () => S().auto,
     );
-  }
-  /** Inscrit au bestiaire les ennemis présents. */
-  private meet() {
-    const s = S().seen;
-    for (const e of this.g.battle.enemies) if (!s.includes(e.id)) s.push(e.id);
   }
   private hints() {
     if (this.menu || this.popup || this.book || this.g.battle.phase !== 'camp') return;
@@ -702,7 +696,6 @@ export class Ui extends Phaser.Scene {
     if (this.acc > 1500) {
       this.acc = 0;
       if (this.camp.box.visible && !this.menu) this.camp.badges();
-      this.meet();
     }
   }
 }

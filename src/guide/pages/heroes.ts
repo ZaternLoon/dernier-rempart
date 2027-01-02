@@ -19,10 +19,11 @@ import {
   skillCost,
   skillMult,
 } from '../../config/balance';
-import { BOSSES, ENEMIES, SUMMONS } from '../../data/enemies';
+import { SUMMONS } from '../../data/enemies';
 import { equipValue } from '../../data/equipment';
 import { CLASS_INFO, ELEMENT, HERO, HEROES, RARITY } from '../../data/heroes';
 import type { Cost, Element, HeroClass, HeroDef, PassiveId, Rarity, SkillKind } from '../../data/types';
+import { FOES } from '../../systems/bestiary';
 import { S } from '../../systems/save';
 import {
   AREA,
@@ -42,7 +43,7 @@ import {
   FIELD,
   GUARD,
   HASTE_TIME,
-  HIGH,
+  high,
   HOLE,
   LITANY,
   MACABRE,
@@ -70,11 +71,10 @@ import {
 import { heroAvailable, heroStats, slotCount, squad, synergies } from '../../systems/stats';
 import { dec, full } from '../../utils/format';
 import { Block, Page, Param, Row, calc, cards, go, h, ic, kv, note, p, table, ul, when, you } from '../types';
-import { BAD, GOOD, n, pc, plural, price } from '../words';
+import { BAD, GOOD, foes, n, pc, plural, price } from '../words';
 
 const sec = (v: number) => `${full(() => dec(v, 1))} s`;
 const link = (l: { id: string }[], k: string) => l.map((q) => `[[${k}:${q.id}]]`).join(', ');
-const ALL = [...ENEMIES, ...BOSSES];
 const CLASSES = Object.keys(CLASS_INFO) as HeroClass[];
 const sum = (a: Cost, b: Cost): Cost => {
   const o: Cost = { ...a };
@@ -358,7 +358,7 @@ function attack(d: HeroDef): string[] {
     if (d.aoe)
       o.push(`Ses coups sont larges : les ennemis à moins de ${d.aoe} points de sa cible subissent ${pc(SIDE_BLOW)} des dégâts.`);
     o.push(
-      `Ses coups ne montent pas au-dessus de ${MELEE_REACH} points. Hors de portée : ${HIGH.join(', ')}. ${SKY[d.skill.kind] ?? 'Son sort, lui, les touche.'}`,
+      `Ses coups ne montent pas au-dessus de ${MELEE_REACH} points. Hors de portée : ${high()}. ${SKY[d.skill.kind] ?? 'Son sort, lui, les touche.'}`,
     );
   } else {
     o.push('Tire depuis les tours, sur toute la largeur du champ de bataille. Là-haut, rien ne peut blesser un héros.');
@@ -370,7 +370,7 @@ function attack(d: HeroDef): string[] {
       );
     if (d.pierce) o.push(`Chaque projectile traverse jusqu’à ${d.pierce} ennemis en ligne.`);
     if (d.aoe) o.push(`Ses tirs explosent dans un rayon de ${d.aoe} points.`);
-    o.push('Deux boss peuvent quand même gêner son tir : [[foe:arachnea]] par sa toile, [[foe:fenryr]] par son hurlement.');
+    o.push('Deux boss peuvent quand même gêner son tir, l’un en l’étourdissant, l’autre en le ralentissant : [[boss-attaques]].');
   }
   return o;
 }
@@ -381,9 +381,9 @@ const HINT: Record<string, string> = {
   godefroy: 'Le plus solide des héros épiques : il attire les coups pendant que les tours tirent.',
   kenji: 'À associer à des chances de critique : Isaure, Ombre ou deux assassins.',
   elwyn: 'Utile du début à la fin si vos archers sont votre force principale.',
-  gaspard: 'Très utile contre Gorrak, à la vague 10, qui porte une armure : son sort l’ignore entièrement.',
+  gaspard: 'Son sort ignore entièrement l’armure : gardez-le pour les ennemis et les boss qui en portent une.',
   maelys: 'Ralentir les ennemis, c’est donner plus de temps à toute l’armée.',
-  pyra: 'Sa brûlure empêche les trolls et les sylvains de se régénérer.',
+  pyra: 'Sa brûlure bloque la régénération des ennemis qui en ont une.',
   ignis: 'Attendez que les ennemis se regroupent devant le mur avant de lancer le météore.',
   nivea: 'Lancez son gel juste avant vos plus gros sorts : les ennemis gelés encaissent davantage.',
   voltar: 'Ses éclairs partent par deux, et son passif aide tous les lanceurs de sorts.',
@@ -463,8 +463,8 @@ const heroPage = (d: HeroDef): Page => ({
     const st = S().heroes[d.id],
       hs = heroStats(d.id),
       mates = HEROES.filter((q) => q.cls === d.cls && q !== d),
-      good = ALL.filter((e) => e.weak === d.element),
-      bad = ALL.filter((e) => e.resist === d.element),
+      good = FOES.filter((e) => e.weak === d.element),
+      bad = FOES.filter((e) => e.resist === d.element),
       on = S().slots.slice(0, slotCount()).includes(d.id);
     return [
       {
@@ -524,8 +524,8 @@ const heroPage = (d: HeroDef): Page => ({
 
       h('Contre qui ?', 'contre', 'boss'),
       kv([
-        ['Efficace contre', good.length ? link(good, 'foe') : 'Aucun ennemi n’y est faible', GOOD],
-        ['Peu efficace contre', bad.length ? link(bad, 'foe') : 'Aucun ennemi n’y résiste', BAD],
+        ['Efficace contre', good.length ? foes(good) : 'Aucun ennemi n’y est faible', GOOD],
+        ['Peu efficace contre', bad.length ? foes(bad) : 'Aucun ennemi n’y résiste', BAD],
       ]),
       ...when(
         d.skill.kind in CALLS && !SUMMONS[CALLS[d.skill.kind as keyof typeof CALLS].kind].elem,
@@ -972,7 +972,7 @@ const ELEMENT_ICON: Record<Element, string> = {
 const ELEMENT_TEXT: Record<Element, () => string[]> = {
   physique: () => [
     'L’élément des armes ordinaires : flèches du rempart, baliste, et beaucoup de héros.',
-    `C’est le seul que l’[[armure]] affaiblit (−${pc(RULES.armor)}) et que les [[foe:wraith|spectres]] esquivent parfois.`,
+    `C’est le seul que l’[[armure]] affaiblit (−${pc(RULES.armor)}) et que les ennemis [[traits#ghost|spectraux]] esquivent parfois.`,
     'Aucun ennemi n’y est faible.',
   ],
   feu: () => [
@@ -990,19 +990,19 @@ const elementPage = (e: Element): Page => ({
   id: 'elem:' + e,
   name: ELEMENT[e].name,
   pic: ic(ELEMENT_ICON[e]),
-  sub: `Faibles : ${ALL.filter((q) => q.weak === e).length}. Résistants : ${ALL.filter((q) => q.resist === e).length}.`,
+  sub: `Faibles : ${FOES.filter((q) => q.weak === e).length}. Résistants : ${FOES.filter((q) => q.resist === e).length}.`,
   words: 'élément type faiblesse résistance',
   group: 'Les huit éléments',
   blocks: () => {
-    const weak = ALL.filter((q) => q.weak === e),
-      res = ALL.filter((q) => q.resist === e),
+    const weak = FOES.filter((q) => q.weak === e),
+      res = FOES.filter((q) => q.resist === e),
       by = HEROES.filter((d) => d.element === e);
     return [
       ul(...ELEMENT_TEXT[e]()),
       h('Ennemis', undefined, 'boss'),
       kv([
-        [`Y sont faibles (dégâts ×${full(() => dec(RULES.weak, 1))})`, weak.length ? link(weak, 'foe') : 'Aucun', GOOD],
-        [`Y résistent (dégâts ×${full(() => dec(RULES.resist, 1))})`, res.length ? link(res, 'foe') : 'Aucun', BAD],
+        [`Y sont faibles (dégâts ×${full(() => dec(RULES.weak, 1))})`, foes(weak) || 'Aucun', GOOD],
+        [`Y résistent (dégâts ×${full(() => dec(RULES.resist, 1))})`, foes(res) || 'Aucun', BAD],
       ]),
       h('Héros', undefined, 'helmet'),
       ...(by.length
@@ -1027,14 +1027,8 @@ export const ELEMENT_PAGES: Page[] = [
         ['Élément', 'Ennemis faibles', 'Ennemis résistants'],
         (Object.keys(ELEMENT) as Element[]).map((e) => [
           `[[elem:${e}]]`,
-          link(
-            ALL.filter((q) => q.weak === e),
-            'foe',
-          ) || 'Aucun',
-          link(
-            ALL.filter((q) => q.resist === e),
-            'foe',
-          ) || 'Aucun',
+          foes(FOES.filter((q) => q.weak === e)) || 'Aucun',
+          foes(FOES.filter((q) => q.resist === e)) || 'Aucun',
         ]),
         [0.16, 0.46, 0.38],
       ),

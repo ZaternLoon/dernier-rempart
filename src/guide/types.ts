@@ -64,6 +64,10 @@ export interface Page {
   words?: string;
   /** groupe dans le sommaire de sa partie */
   group?: string;
+  /** page fermée au joueur pour l'instant : celle d'un ennemi jamais croisé. Ni liste, ni recherche, ni lien n'y mènent */
+  hidden?: () => boolean;
+  /** titre de la page absent pour l'instant : particularité ou attaque que n'a aucun ennemi croisé */
+  secret?: (at: string) => boolean;
   blocks: () => Block[];
 }
 export interface Section {

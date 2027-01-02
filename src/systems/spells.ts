@@ -1,8 +1,9 @@
 /** Chiffres des compétences, lus à la fois par le combat et par les menus : ce qui est écrit est ce qui se passe. */
 import { MELEE_REACH, supportMult } from '../config/balance';
-import { ENEMIES, SUMMONS } from '../data/enemies';
+import { SUMMONS } from '../data/enemies';
 import type { SkillKind } from '../data/types';
 import { dec, num, pct } from '../utils/format';
+import { FOES, listFoes } from './bestiary';
 import { Army, HeroStats, army } from './stats';
 
 /** Sorts d'attaque : nombre de coups, et part des dégâts du sort portée par chacun. */
@@ -249,8 +250,12 @@ export function passiveNotes(h: HeroStats): string[] {
   if (p === 'slow') return [`−${pct(CHILL.k)} de vitesse pendant ${dec(CHILL.time, 1)} s.`];
   return [];
 }
-/** Ennemis qui volent trop haut pour les héros au sol. */
-export const HIGH = ENEMIES.filter((e) => (e.alt ?? 0) > MELEE_REACH).map((e) => e.name.toLowerCase());
+/** Ennemis qui volent trop haut pour les héros au sol : ceux que le joueur a croisés, et le nombre des autres. */
+export const high = () =>
+  listFoes(
+    FOES.filter((e) => (e.alt ?? 0) > MELEE_REACH),
+    (e) => e.name.toLowerCase(),
+  );
 
 const full = (v: number) => pct(Math.min(1, v));
 const x = (v: number) => dec(v, 1);

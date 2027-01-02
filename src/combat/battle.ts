@@ -23,6 +23,7 @@ import { Guard, Hero, Summon } from '../entities/allies';
 import type { Actor } from '../entities/actor';
 import type { CastleView } from '../entities/castle';
 import type { Fx } from '../effects/fx';
+import { meet } from '../systems/bestiary';
 import { S } from '../systems/save';
 import { BURN, CHILL, FROZEN, GUARD, LITANY, SHIELD_FADE, SLOWING, VENOM, bonusOf } from '../systems/spells';
 import { Army, HeroStats, army, heroStats, up } from '../systems/stats';
@@ -387,6 +388,7 @@ export class Battle {
   private spawn(s: Spawn) {
     const e = new Enemy(this, s.def, this.wave, s.elite);
     this.enemies.push(e);
+    meet(e.id);
     if (e.boss) {
       this.boss = e;
       this.sfx('bossroar');

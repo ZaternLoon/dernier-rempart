@@ -60,11 +60,12 @@ import {
   pact,
   warp,
 } from '../../systems/spells';
+import { FOES, known } from '../../systems/bestiary';
 import { S } from '../../systems/save';
 import { PASSIVE, army, heroStats, up } from '../../systems/stats';
 import { dec, full } from '../../utils/format';
 import { Page, calc, cards, h, ic, kv, note, ol, p, table, ul, when, you } from '../types';
-import { BAD, GOOD, n, pc, plural, who, whose } from '../words';
+import { BAD, GOOD, foes, n, pc, plural, who, whose } from '../words';
 
 const sec = (v: number) => `${full(() => dec(v, 1))} s`;
 /** Sorts qui visent le groupe le plus serré, et sorts qui frappent autour de leur lanceur. */
@@ -84,15 +85,17 @@ const AIMED: SkillKind[] = [
 /** Sorts que le mode automatique garde pour un château blessé. */
 const CARE: SkillKind[] = ['heal', 'regen', 'bulwark', 'feast', 'mirror', 'aegis'];
 const ELEMENTS = Object.keys(ELEMENT) as Element[];
-const names = (l: { id: string }[]) => l.map((q) => `[[foe:${q.id}]]`).join(', ');
-/** Ennemis porteurs d'un trait, après un nom : « (Yéti, Chevalier de givre) ». */
-const deFoes = (t: Trait) => `(${names(ENEMIES.filter((e) => e.traits.includes(t)))})`;
+/** Ennemis croisés porteurs d'un trait, après un nom : « (Yéti, Chevalier de givre) ». Rien si tous sont inconnus. */
+const deFoes = (t: Trait) => {
+  const l = FOES.filter((e) => e.traits.includes(t));
+  return known(l).length ? ` (${foes(l)})` : '';
+};
 
 /** Détail d'un coup, règle par règle, dans l'ordre où le combat les applique. */
 export interface Blow {
   dmg: number;
   elem: Element;
-  foe: (typeof ENEMIES)[number];
+  foe: Pick<(typeof ENEMIES)[number], 'name' | 'traits' | 'weak' | 'resist'>;
   ward: boolean;
   frozen: boolean;
   /** armure ignorée, 0 à 1 */
@@ -103,10 +106,13 @@ export function blow(b: Blow) {
   if (b.foe.weak === b.elem) steps.push(['Faiblesse', RULES.weak]);
   if (b.foe.resist === b.elem) steps.push(['Résistance', RULES.resist]);
   if (b.foe.traits.includes('armor') && b.elem === 'physique') steps.push(['Armure', 1 - RULES.armor * (1 - b.pierce)]);
-  if (b.ward) steps.push(['Protégé par un cultiste', RULES.ward]);
+  if (b.ward) steps.push(['Protégé par un voisin', RULES.ward]);
   if (b.frozen) steps.push(['Gelé', FROZEN]);
   return { steps, total: steps.reduce((a, [, k]) => a * k, b.dmg) };
 }
+
+/** Adversaires proposés par le simulateur de coups. */
+const rivals = (): Blow['foe'][] => [{ name: 'Sans particularité', traits: [] }, ...known(ENEMIES)];
 
 export const BATTLE: Page[] = [
   {
@@ -127,7 +133,7 @@ export const BATTLE: Page[] = [
       ul(
         'Les ennemis arrivent par la droite, en groupes. La composition d’une vague est **toujours la même** : l’[[explorateur]] la montre à l’avance.',
         'Si le terrain est vide, le groupe suivant arrive sans attendre.',
-        `Une vague s’arrête vers ${WAVE_MAX} ennemis, sans compter le boss, ses renforts et les petites gelées.`,
+        `Une vague s’arrête vers ${WAVE_MAX} ennemis, sans compter le boss, ses renforts et les créatures nées d’une autre.`,
         'Un [[sec:boss|boss]] entre en scène au milieu de sa vague, annoncé par son nom.',
       ),
       h('À la fin', undefined, 'trophy'),
@@ -166,7 +172,7 @@ export const BATTLE: Page[] = [
           ],
         ]),
         p(
-          `À l’inverse, certains ennemis en brûlent : ${names(ENEMIES.filter((e) => e.traits.includes('manaBurn')))} retirent ${RULES.manaBurn} points par coup.`,
+          `À l’inverse, chaque coup de certains ennemis${deFoes('manaBurn')} vous en retire ${RULES.manaBurn} points.`,
         ),
         note(
           'Le mana ne compte pas dans la [[puissance]] affichée au camp. Une armée peut donc sembler forte et manquer de mana.',
@@ -252,11 +258,11 @@ export const BATTLE: Page[] = [
             '[[traits#armor|Armure]], coups physiques seulement',
             `−${pc(RULES.armor)}, moins la part d’[[armure|armure ignorée]]`,
           ],
-          ['[[traits#ghost|Spectre]], coups physiques seulement', `${pc(RULES.dodge)} de chances d’esquive totale`],
+          ['Ennemi [[traits#ghost|spectral]], coups physiques seulement', `${pc(RULES.dodge)} de chances d’esquive totale`],
           ['[[traits#warding|Barrière]] levée', 'Coup annulé'],
           ['[[etats#affaibli|Affaibli]] par un sort', `+${pc(SHRINK.wound)} à +${pc(MARK.k)} selon le sort`],
           ['Armée [[force-sorts|renforcée]] par un sort', 'Le bonus du sort'],
-          ['Protégé par un [[traits#shield|cultiste]] ou un archimage', `−${pc(1 - RULES.ward)}`],
+          ['[[traits#shield|Protégé]] par un voisin', `−${pc(1 - RULES.ward)}`],
           ['Cible boss', 'Votre bonus contre les boss'],
           ['Cible [[etats#gel|gelée]]', `+${pc(FROZEN - 1)}`],
           ['[[critiques|Coup critique]]', 'Dégâts critiques : ×2 au départ'],
@@ -269,7 +275,8 @@ export const BATTLE: Page[] = [
         [
           { label: 'Dégâts de base', min: 10, max: 1000, value: 100, steps: [10, 100] },
           { label: 'Élément', options: ELEMENTS.map((e) => ELEMENT[e].name), value: 0 },
-          { label: 'Ennemi', options: ENEMIES.map((e) => e.name), value: ENEMIES.findIndex((e) => e.id === 'orc') },
+          // les ennemis croisés seulement, après un ennemi sans rien de particulier
+          { label: 'Ennemi', options: rivals().map((e) => e.name), value: Math.max(0, rivals().findIndex((e) => e.traits.includes('armor'))) },
           { label: 'Armure ignorée', options: ['0 %', '30 %', '60 %', '100 %'], value: 0 },
           { label: 'État', options: ['Aucun', 'Gelé', 'Protégé', 'Gelé et protégé'], value: 0 },
         ],
@@ -277,7 +284,7 @@ export const BATTLE: Page[] = [
           const r = blow({
             dmg,
             elem: ELEMENTS[el],
-            foe: ENEMIES[fo],
+            foe: rivals()[fo],
             pierce: [0, 0.3, 0.6, 1][ar],
             frozen: et === 1 || et === 3,
             ward: et > 1,
@@ -290,7 +297,7 @@ export const BATTLE: Page[] = [
               ['Avec le hasard', `de ${n(r.total * (1 - FIGHT.spread))} à ${n(r.total * (1 + FIGHT.spread))}`],
             ]),
             ...when(
-              ENEMIES[fo].traits.includes('ghost') && ELEMENTS[el] === 'physique',
+              rivals()[fo].traits.includes('ghost') && ELEMENTS[el] === 'physique',
               note(`Un coup sur ${n(1 / RULES.dodge)} environ est esquivé : il n’inflige rien.`),
             ),
           ];
@@ -351,16 +358,16 @@ export const BATTLE: Page[] = [
       p(
         `Chaque attaque a un élément. Si l’ennemi y est **faible**, elle fait ${pc(RULES.weak - 1)} de dégâts en plus. S’il y **résiste**, elle en fait ${pc(1 - RULES.resist)} de moins.`,
       ),
-      table(
+      ...when(known(ENEMIES).length, table(
         ['Ennemi', 'Faible', 'Résiste'],
-        ENEMIES.map((e) => [
+        known(ENEMIES).map((e) => [
           `[[foe:${e.id}]]`,
           e.weak ? `[[elem:${e.weak}]]` : 'Rien',
           e.resist ? `[[elem:${e.resist}]]` : 'Rien',
         ]),
         [0.4, 0.3, 0.3],
-      ),
-      p('Ceux des boss sont sur leurs fiches : [[sec:boss]].'),
+      )),
+      p(`${known(ENEMIES).length < ENEMIES.length ? 'Seuls les ennemis que vous avez croisés sont dans ce tableau. ' : ''}Ceux des boss sont sur leurs fiches : [[sec:boss]].`),
       ul(
         'Les flèches des archers et la baliste sont **physiques**.',
         'Le canon et les mines sont de **feu**.',
@@ -382,9 +389,7 @@ export const BATTLE: Page[] = [
           `Un ennemi en armure reçoit ${pc(RULES.armor)} de dégâts **physiques** en moins. Le feu, la glace et tous les autres éléments passent à travers.`,
         ),
         p(
-          `En armure : ${ENEMIES.filter((e) => e.traits.includes('armor'))
-            .map((e) => `[[foe:${e.id}]]`)
-            .join(', ')}, et certains [[sec:boss|boss]].`,
+          `En armure : ${foes(FOES.filter((e) => e.traits.includes('armor')))}.`,
         ),
         h('Ignorer l’armure'),
         kv([
@@ -477,9 +482,9 @@ export const BATTLE: Page[] = [
       ),
       h('Ce que subissent vos héros', 'subis'),
       ul(
-        `**Toile** d’une [[foe:spider|araignée]] : ${pc(RULES.webChance)} de chances par coup, −${pc(RULES.web)} de vitesse et de cadence pendant ${sec(RULES.webTime)}.`,
-        `**Coups glacés** ${deFoes('chill')} : −${pc(RULES.chill)} de vitesse et de cadence pendant ${sec(RULES.chillTime)}.`,
-        `**Épines** ${deFoes('thorns')} : ${pc(RULES.thorns)} de la force d’un de ses coups, rendus à chaque attaque de près.`,
+        `**Toile**${deFoes('web')} : ${pc(RULES.webChance)} de chances par coup, −${pc(RULES.web)} de vitesse et de cadence pendant ${sec(RULES.webTime)}.`,
+        `**Coups glacés**${deFoes('chill')} : −${pc(RULES.chill)} de vitesse et de cadence pendant ${sec(RULES.chillTime)}.`,
+        `**Épines**${deFoes('thorns')} : ${pc(RULES.thorns)} de la force d’un de ses coups, rendus à chaque attaque de près.`,
         'Les [[boss-attaques|attaques des boss]] peuvent étourdir ou ralentir vos héros, même dans les tours.',
       ),
     ],
@@ -571,14 +576,8 @@ export const BATTLE: Page[] = [
       ]),
       h('Les ennemis volants', 'volants', 'r_plume'),
       ul(
-        `Les héros au sol ne touchent pas ce qui vole au-dessus de ${MELEE_REACH} points : ${ENEMIES.filter(
-          (e) => (e.alt ?? 0) > MELEE_REACH,
-        )
-          .map((e) => `[[foe:${e.id}]]`)
-          .join(', ')}.`,
-        `${ENEMIES.filter((e) => e.alt && e.alt <= MELEE_REACH)
-          .map((e) => `[[foe:${e.id}]]`)
-          .join(', ')} et [[foe:vharaxis]] volent plus bas : eux restent à portée.`,
+        `Les héros au sol ne touchent pas ce qui vole au-dessus de ${MELEE_REACH} points : ${foes(FOES.filter((e) => (e.alt ?? 0) > MELEE_REACH))}.`,
+        `Les autres volants passent plus bas, à leur portée : ${foes(FOES.filter((e) => e.alt && e.alt <= MELEE_REACH))}.`,
         `Les **sorts** d’attaque de vos héros au sol, eux, touchent les volants, à une exception près : le tronc de [[hero:bastien]] passe dessous. Les pièges de [[hero:colin]] ne se déclenchent pas non plus sous eux.`,
         `Les loups, les squelettes, le golem et les reflets invoqués n’atteignent pas ce qui vole au-dessus de ${MELEE_REACH} points. Les abeilles et les bobines, si.`,
         'Un ennemi volant ne déclenche pas les mines, mais l’explosion d’une mine voisine peut l’atteindre.',
@@ -652,7 +651,7 @@ export const BATTLE: Page[] = [
       p(`Ce sont ${who((d) => d.role === 'ranged')}.`),
       h('Faut-il les deux ?'),
       p(
-        'Une armée sans mêlée laisse les ennemis arriver au mur. Une armée sans tireurs n’a plus que les archers, la baliste, le canon et les sorts d’attaque contre les chauves-souris et les dragonnets. Mélangez-les.',
+        'Une armée sans mêlée laisse les ennemis arriver au mur. Une armée sans tireurs n’a plus que les archers, la baliste, le canon et les sorts d’attaque contre ce qui [[ciblage#volants|vole haut]]. Mélangez-les.',
       ),
       cards('placer', 'sec:classes', 'sec:heros'),
     ],
