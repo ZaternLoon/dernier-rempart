@@ -193,7 +193,8 @@ export class GuideMenu extends Menu {
     back.ic?.setFlipX(true);
     b.add([back, field(s, w - fw, 2, fw, 68, 'Rechercher…', () => this.find())]);
     // « Accueil › Les héros › Aldric » : chaque étape se touche, la page elle-même exceptée
-    const path = s.add.container(88, 36),
+    const room = w - fw - 88 - 20,
+      path = s.add.container(88, 36),
       step = (t: string, to?: string) => {
         const o = txt(s, path.width, 0, t, 23, { ox: 0, color: to ? '#9fdcff' : '#ffe9b8' });
         if (to)
@@ -205,19 +206,26 @@ export class GuideMenu extends Menu {
         path.add(o);
         path.setSize(path.width + o.width + 2, 40);
       };
-    if (q.id !== 'accueil') {
-      step('Accueil', 'accueil');
-      if (sec) {
-        step('›');
-        if (q.id === 'sec:' + sec.id) step(sec.name);
-        else step(sec.name, 'sec:' + sec.id);
+    const walk = (l: [name: string, to?: string][]) => {
+      path.removeAll(true).setSize(0, 40);
+      l.forEach(([t, to], i) => {
+        if (i) step('›');
+        step(t, to);
+      });
+    };
+    if (q.id === 'accueil') walk([[`${PAGES.length} pages sur tout le jeu`]]);
+    else {
+      const l: [string, string?][] = [['Accueil', 'accueil']];
+      if (sec && q.id !== 'sec:' + sec.id) l.push([sec.name, 'sec:' + sec.id]);
+      l.push([sec && q.id === 'sec:' + sec.id ? sec.name : q.name]);
+      walk(l);
+      // un chemin trop long perd son début, que le sommaire montre déjà, plutôt que de devenir illisible
+      while (l.length > 1 && path.width > room * 1.04) {
+        l.shift();
+        walk(l);
       }
-      if (sec && q.id !== 'sec:' + sec.id) {
-        step('›');
-        step(q.name);
-      }
-    } else step(`${PAGES.length} pages sur tout le jeu`);
-    path.setScale(Math.min(1, (w - fw - 88 - 20) / path.width));
+    }
+    path.setScale(Math.min(1, room / path.width));
     b.add(path);
   }
 

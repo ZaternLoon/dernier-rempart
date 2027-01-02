@@ -31,6 +31,50 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.0.4',
+    name: 'Guide du Rempart',
+    headline: 'Tout le jeu, expliqué de A à Z',
+    intro: [
+      'Le royaume a enfin son livre. Le Guide du Rempart explique tout le jeu, du premier sort lancé jusqu’au dernier héros, comme un petit site que l’on feuillette sans quitter la partie.',
+      'Ses nombres sont calculés par le jeu lui-même, avec vos améliorations, vos talents et vos équipements : ce que vous y lisez est ce qui se passe en bataille.',
+    ],
+    notes: [
+      {
+        title: 'Un livre entier dans le jeu',
+        icon: 'map',
+        items: [
+          'Une page pour chaque héros, chaque ennemi, chaque boss, chaque objet, chaque amélioration, chaque talent, chaque colonie et chaque territoire.',
+          'Des guides pas à pas : vos dix premières vagues, lancer un sort, placer ses héros, trouver des équipements, sauvegarder, jouer sans connexion.',
+          'Toutes les règles de combat enfin expliquées : dégâts, critiques, armure, faiblesses, brûlure, gel, soins, invocations.',
+          'Des questions fréquentes, vingt astuces, un lexique et un index de A à Z.',
+        ],
+      },
+      {
+        title: 'Des pages qui répondent',
+        icon: 'stats',
+        items: [
+          'Des simulateurs : choisissez un niveau, une vague ou une rareté, et lisez le résultat exact.',
+          'L’explorateur de vagues montre à l’avance tous les ennemis de chaque vague.',
+          'Comparez vos héros côte à côte.',
+          'Le conseiller lit votre partie et vous dit quoi faire maintenant, avec le bouton pour y aller.',
+          'Votre parcours coche vos grandes étapes au fil de la partie.',
+        ],
+      },
+      {
+        title: 'Toujours à portée de main',
+        icon: 'up_tome',
+        items: [
+          'Le guide s’ouvre depuis l’écran-titre, la barre du camp et la pause, ou avec la touche G.',
+          'Un « ? » en haut de chaque menu ouvre la page qui en parle.',
+          'Une recherche trouve n’importe quelle page en quelques lettres, même sans accent.',
+          'Il retient la page où vous en étiez.',
+        ],
+      },
+    ],
+    outro: ['Aucune règle du jeu ne change : votre partie, vos héros et vos chiffres sont exactement les mêmes.'],
+    cry: 'Bonne lecture, et gardez un œil sur l’horizon.',
+  },
+  {
     version: '1.0.3',
     name: 'Parole tenue',
     headline: 'Ce qui est écrit est ce qui se passe',

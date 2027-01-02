@@ -14,7 +14,8 @@ src/
   effects/             effets, particules, décor à plusieurs plans
   audio/               musique en fondu, effets avec limite de voix
   scenes/              Boot, Load, Title, Game (combat), Ui (par-dessus), Sys (sauvegarde, son)
-  ui/                  composants, affichage de combat et de camp, 10 menus, fenêtres, infobulles, tutoriel
+  ui/                  composants, affichage de combat et de camp, 11 menus, fenêtres, infobulles, tutoriel
+  guide/               contenu du guide : pages, recherche, liens (l'écran est dans ui/menus/guide.ts)
   gallery/             galerie des assets (galerie.html)
 ```
 Les systèmes communiquent par `core/events.ts`. La simulation (`combat/battle.ts`) ne connaît pas les menus : elle annonce `won`, `lost`, `boss`, `wave`, et l'interface réagit.
@@ -96,7 +97,16 @@ Un texte ne recopie jamais un nombre : il le lit là où le combat le lit.
 - Une cadence plus rapide que les images du jeu est tenue : `Fighter.swing()` compte les coups dus et les porte ensemble.
 - Les bonus d'or valent pour les ennemis, les vagues gagnées ou perdues et la garnison pendant l'absence ; ni pour les colonies, ni pour le présent, ni pour le troc.
 
-`npm test` compare chaque texte au calcul du jeu, et les scénarios `effets_des_sorts` et `promesses_en_bataille` de `npm run test:jeu` comparent les sorts, les objets, la cadence et l'or à ce qui se passe en bataille.
+`npm test` compare chaque texte au calcul du jeu, et les scénarios `effets_des_sorts` et `promesses_en_bataille` de `npm run test:jeu` comparent les sorts, les objets, la cadence et l'or à ce qui se passe en bataille. `guide_en_bataille` fait de même pour le calcul des dégâts et les attaques des boss du guide.
+
+## Guide du Rempart
+Le guide est un petit site dans le jeu : 263 pages réparties en parties, des liens, une recherche, des simulateurs. Son contenu (`src/guide/`) ne dessine rien ; son écran (`ui/menus/guide.ts`, `ui/components/sheet.ts`, `rich.ts`, `search.ts`) ne connaît aucun texte.
+- Une page (`Page`, `guide/types.ts`) a un identifiant, un nom, une image, des mots de recherche et `blocks()`, relu à chaque ouverture : il peut donc parler de la partie en cours. Les blocs sont des fonctions courtes : `p`, `h`, `ul`, `ol`, `kv`, `table`, `you` (encadré « Chez vous »), `calc` (simulateur), `cards`, `go` (bouton vers un menu), `note`.
+- Un texte peut contenir `**gras**` et des liens : `[[mana]]`, `[[hero:aldric]]`, `[[etats#gel|le gel]]`. Le lien sans texte prend le nom de la page.
+- Un héros, un ennemi, un objet, un talent, une amélioration, une colonie ou un territoire ajouté aux tables reçoit sa page tout seul. `npm test` signale ce qui manque autour : conseil, explication, icône.
+- Le guide suit la règle des statistiques annoncées : un nombre se lit là où le combat le lit. `tests/guide.mjs` refuse tout nombre écrit à la main, sauf ceux de sa liste `JUSTES`, qui vérifie chacun contre les règles du jeu.
+- `MENU_PAGE` (`guide/index.ts`) relie chaque menu à la page qu'ouvre son « ? ». Un menu peut préciser la sienne avec `topic`.
+- Ouvrir ou lire le guide n'écrit jamais dans la sauvegarde.
 
 ## Équilibrage
 Tout est dans `src/config/balance.ts`. `npm run simulation` fait jouer un joueur automatique et affiche chaque vague : résultat, durée, vie du mur, puissance, or. Serveur de développement requis, adresse dans la variable `URL`.
@@ -133,7 +143,7 @@ python tools/pack_assets.py W public/assets <sections>    assemblage final
 `pack_assets.py` signale par « EN ATTENTE » tout élément dont la version peinte manque.
 
 ## Contrôles
-- `npm test` : présence de chaque fichier cité par les données, animations complètes, cadres identiques, sol stable, règles de vagues et d'achats, sauvegarde et réparation, affichage des nombres, textes des passifs.
+- `npm test` : présence de chaque fichier cité par les données, animations complètes, cadres identiques, sol stable, règles de vagues et d'achats, sauvegarde et réparation, affichage des nombres, textes des passifs. Puis le guide (`tests/guide.mjs`) : une page par élément du jeu, liens, icônes, simulateurs et nombres, sur douze parties différentes.
 - `npm run typecheck` : typage strict.
 - `npm run test:jeu` : scénarios joués dans Chromium par de vrais clics (combat, pause, redimensionnement, coupure du réseau, sauvegardes abîmées, deux fenêtres, clavier, tactile, lisibilité des menus…). Adresse du jeu dans `URL`, navigateurs en parallèle dans `VOIES` (4 par défaut), chemin du navigateur dans `CHROMIUM` si besoin. On peut nommer un ou plusieurs scénarios :
 ```
@@ -143,7 +153,7 @@ URL=http://localhost:4173/ node tests/jeu/regression.mjs defaite_et_revanche cla
 ```
 - `npm run build && npm run test:application` : la version compilée, servie dans un sous-dossier comme en ligne. Chromium juge si elle est installable, l'installe et l'ouvre ; le jeu est relancé sans réseau, pendant une panne du serveur, après une nouvelle version et après une publication incomplète.
 - `npm run build && npm run build:essai && npm run test:essai` : le jeu public et la version de test dans un même navigateur et sur un même domaine. Jouer, tout effacer ou échanger des codes dans l'une ne change rien à la partie de l'autre ; les deux s'installent côte à côte. Pour jouer les autres scénarios sur la version de test : `CLE=dernier-rempart.essai`.
-- `npm run test:affichage` : ouvre plus de 350 états d'écran (menus, fiches, fenêtres, messages, bataille, cas extrêmes) et mesure chaque texte, bouton et image réellement peints : chevauchements, débordements de cadre, textes trop petits ou écrasés, images déformées, éléments hors de l'écran. À lancer sur le serveur de développement (`npm run dev`). Options : tailles dans `TAILLES` (`m` = tactile), captures dans `PHOTOS`, partage du travail dans `PART` :
+- `npm run test:affichage` : ouvre plus d'un millier d'états d'écran (chaque page du guide, menus, fiches, fenêtres, messages, bataille, cas extrêmes) et mesure chaque texte, bouton et image réellement peints : chevauchements, débordements de cadre, textes trop petits ou écrasés, images déformées, éléments hors de l'écran. À lancer sur le serveur de développement (`npm run dev`). Options : tailles dans `TAILLES` (`m` = tactile), captures dans `PHOTOS`, partage du travail dans `PART` :
 ```
 TAILLES=1920x1200,667x375m PHOTOS=captures node tests/jeu/affichage.mjs heros colonies
 PART=1/3 TAILLES=1280x720 npm run test:affichage

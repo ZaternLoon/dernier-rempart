@@ -230,7 +230,9 @@ function simulator(c: Ctx, q: Extract<Block, { k: 'calc' }>, w: number): Box {
         mk = (x: number, v: number) => {
           const o = new Button(s, x, y + H / 2, bw, 62, {
             color: 'gold',
-            ...('options' in p ? { icon: 'g_right', iconSize: 30 } : { label: (v < 0 ? '−' : '+') + Math.abs(v), size: 24 }),
+            ...('options' in p
+              ? { icon: 'g_right', iconSize: 30 }
+              : { label: (v < 0 ? '−' : '+') + Math.abs(v), size: phone() ? 28 : 24 }),
             hold: `guide:${key}:${i}:${v}`,
             sfx: 'page',
             cb: move(v),

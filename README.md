@@ -29,6 +29,7 @@ Votre château est la dernière défense du royaume. Les archers tirent seuls de
 - **6 territoires.** Prairie du Rempart, Bois Flamboyant, Dunes d'Ambre, Marches Gelées, Marais des Soupirs et Terres de Cendre.
 - **Un château qui grandit.** Six apparences, du petit fort de pierre à la citadelle aux toits d'or, avec des dégâts visibles au combat.
 - **Une progression continue.** Équipements à forger et à fusionner, talents, succès, et 8 colonies qui produisent même quand vous ne jouez pas.
+- **Un guide complet dans le jeu.** Plus de 260 pages sur tous les héros, ennemis, objets et règles, avec une recherche et des simulateurs.
 - **Une bande-son originale.** 5 musiques et 44 effets sonores.
 
 ## Installer le jeu sur Android
@@ -102,5 +103,6 @@ Tout se joue à la souris ou au doigt. Au clavier :
 | 1 à 9 | Compétences des héros |
 | V, A, S | Vitesse, enchaîner les vagues, sorts automatiques |
 | P, Échap | Pause, fermer |
+| G | Guide du jeu |
 
 La partie est enregistrée dans le navigateur. Un code, dans les Paramètres, permet de la transférer sur un autre appareil.
