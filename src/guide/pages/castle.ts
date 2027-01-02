@@ -60,7 +60,7 @@ const MORE: Record<string, () => Block[]> = {
     ul(`[[tal:t_mana]] et le passif ${passives('manaRegen')} multiplient le tout.`, 'Plus la bataille est longue, plus cette amélioration compte.'),
   ],
   arrow: () => [
-    p('Les dégâts de chaque flèche tirée par les [[archers]]. C’est souvent l’amélioration la plus rentable au début.'),
+    p('Les dégâts de chaque flèche tirée par les [[archers]]. Aux tout premiers niveaux, c’est l’amélioration la plus rentable. Ensuite, un [[up:archers|archer de plus]] rapporte davantage, tant que le château a la place.'),
     ul(
       'Niveau 20 : flèches plus grandes, avec une traînée. Niveau 50 : aspect de feu. Niveau 100 : aspect de glace. C’est un changement d’**aspect** : les dégâts restent physiques.',
       `S’y ajoutent [[tal:t_archer]], la [[col:caserne]] et les bonus de dégâts « pour tous » (${who((d) => d.passiveId === 'allDmg')}, [[cls:legendaire|deux légendaires]]).`,
