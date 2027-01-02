@@ -1,6 +1,6 @@
 import type { BossSkill } from './types';
 import { ENEMY } from './enemies';
-import { dec, num, pct } from '../utils/format';
+import { dec, full, num, pct } from '../utils/format';
 
 /**
  * Attaques spéciales des boss, lues par le combat (`combat/bossSkills.ts`) et par le guide.
@@ -61,7 +61,7 @@ export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string,
     name: 'Souffle ardent',
     text: () => [
       `${SKILL.breath.n} vagues de feu. Chacune inflige ${pct(SKILL.breath.ally)} de ses dégâts aux héros au sol et aux invocations, à moins de ${SKILL.breath.reach} points devant lui.`,
-      `Chacune inflige aussi ${pct(SKILL.breath.wall)} de ses dégâts au château, s’il est à moins de ${num(SKILL.breath.wallReach)} points.`,
+      `Chacune inflige aussi ${pct(SKILL.breath.wall)} de ses dégâts au château, s’il est à moins de ${full(() => num(SKILL.breath.wallReach))} points.`,
     ],
   },
   souls: {

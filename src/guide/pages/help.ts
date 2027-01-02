@@ -390,7 +390,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'Pourquoi mes guerriers ignorent-ils certains ennemis volants ?',
-    'Ils volent trop haut pour les coups des héros au sol. Leurs sorts d’attaque les touchent, sauf le tronc de [[hero:bastien]], qui passe dessous : [[ciblage#volants]].',
+    'Ils volent trop haut pour les coups des héros au sol. Leurs sorts d’attaque les touchent s’ils sont assez près, sauf le tronc de [[hero:bastien]], qui passe dessous : [[ciblage#volants]].',
   ],
   [
     'Mes gemmes, je les dépense où ?',

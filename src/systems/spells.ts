@@ -221,7 +221,7 @@ export function spellNotes(h: HeroStats): string[] {
   if (k in STUN) out.push(`Étourdit ${dec(STUN[k as keyof typeof STUN], 1)} s, sauf les boss.`);
   if (k === 'freeze' || k in FREEZES) out.push(`Un boss ne gèle que ${dec(FREEZE_BOSS, 1)} s.`);
   if (k === 'execute') out.push(`Tue net sous ${pct(EXECUTE)} de vie, sauf les boss. Ceux qui se relèvent le font quand même.`);
-  if (k === 'bulwark') out.push(`Le bouclier s’use tout seul : sans un coup, il disparaît en ${num(1 / SHIELD_FADE)} s.`);
+  if (k === 'bulwark') out.push(`Le bouclier s’use tout seul : sans un coup, il disparaît en ${Math.round(1 / SHIELD_FADE)} s.`);
   if (k in both) out.push(`${both[k as keyof typeof both]} subit ${pct(GUARD.k)} de dégâts en moins pendant ${GUARD.time} s.`);
   if (k === 'dragonBreath')
     out.push(`Brûlure en plus : ${num(h.skillDmg * BREATH_BURN.k)} dégâts par seconde, jusqu’à ${BREATH_BURN.time} s après le souffle.`);

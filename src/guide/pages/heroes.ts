@@ -332,7 +332,7 @@ export const PASSIVE: Record<PassiveId, string> = {
   poisonHit: 'Chaque attaque empoisonne l’ennemi. Deux poisons ne s’ajoutent pas : le plus fort compte.',
   bossDmg: 'Augmente les dégâts de toute l’armée contre les boss.',
   regen: 'Le château se répare pendant la bataille.',
-  armorBreak: `Les coups physiques de toute l’armée percent mieux l’armure. La baliste, qui en ignore déjà ${pc(MACHINES.bolt)}, n’y gagne rien tant que ces passifs n’atteignent pas plus à eux tous.`,
+  armorBreak: `Les coups physiques de toute l’armée percent mieux l’armure. La baliste en ignore déjà ${pc(MACHINES.bolt)} : elle n’y gagne que si ces passifs réunis font mieux.`,
   rate: 'Accélère héros, archers, machines et invocations.',
   summonPower: 'Renforce toutes les invocations, y compris celles des autres héros.',
   critDmg: 'Les coups critiques de toute l’armée font plus de dégâts. Le bonus s’ajoute aux dégâts critiques de départ.',
@@ -340,10 +340,10 @@ export const PASSIVE: Record<PassiveId, string> = {
   heroHp: 'Augmente la vie de tous les héros au sol.',
   guard: 'Tous les héros au sol encaissent moins. Le château et les invocations ne sont pas concernés.',
   manaRegen: 'La réserve de mana commune remonte plus vite.',
-  cooldown: 'Les sorts de tous vos héros demandent moins de recharge.',
+  cooldown: 'Tous vos héros en profitent, même celui qui apporte ce passif.',
   skillPower: 'Renforce les sorts de tous vos héros, dégâts et invocations. Les soins et les bonus y gagnent moins, ou rien.',
   machines: 'La baliste, le canon et les mines blessent davantage. Leur cadence ne change pas.',
-  revive: `Un héros tombé attend moins que les ${FIGHT.fallen} secondes habituelles avant de revenir.`,
+  revive: `L’attente habituelle est de ${FIGHT.fallen} secondes.`,
   healing: 'Renforce tous les soins du château et des héros, la réparation en continu et le bouclier d’Aldric.',
 };
 /** Passifs qui ne jouent qu'au moment où le héros frappe. */
@@ -542,7 +542,7 @@ const heroPage = (d: HeroDef): Page => ({
       p(
         `${
           ON_HIT.includes(d.passiveId)
-            ? `Il agit quand ce héros frappe${d.role === 'melee' ? ' : plus rien tant qu’il est à terre' : ''}. ${APART[d.skill.kind] ?? ''}`
+            ? `Il agit quand ce héros frappe${d.role === 'melee' ? ' : plus rien tant qu’il est à terre' : ''}.${d.skill.kind in APART ? ' ' + APART[d.skill.kind] : ''}`
             : `Il agit tant que ce héros est **en poste** sur le château${d.role === 'melee' ? ', même s’il tombe pendant la bataille' : ''}.`
         } ${['burn', 'poisonHit'].includes(d.passiveId) ? 'Sa part du coup ne change pas, mais elle se calcule sur les dégâts du héros : elle grandit avec son niveau et ses étoiles.' : 'Il ne dépend ni de son niveau ni de ses étoiles.'}`,
       ),

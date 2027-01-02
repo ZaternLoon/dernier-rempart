@@ -387,6 +387,25 @@ const S = {
     for (const id of ['elwyn', 'maelys', 'pyra', 'astraea']) { vrai(r[id][0] > 0, id + ' touche le sol'); pres(r[id][1] / r[id][0], 1, id + ' touche un ennemi volant', 0.15); }
     pres(r.loup, 3, 'bonus de boss des loups'); pres(r.objets, 600, 'bonus et critiques de la brûlure', 0.05); pres(r.cadence, 1, 'cadence tenue'); pres(r.ames, 0.44, 'vingt âmes'); pres(r.or, 78, 'or à la pièce près', 0.015); egal(r.compte, r.or, 'or compté'); vrai(r.mort, 'mise à mort'); pres(r.inflige, 1, 'dégâts réellement infligés'); await ferme(J);
   },
+  /** phrases du guide mesurées en bataille : qui chaque sort touche, ce qu'il pose, et ce que dit son chiffre */
+  async promesses_du_guide(b) {
+    const C = await regles(), T = ['isaure', 'tancrede', 'nadja', 'rosaline', 'voltar', 'drakonis', 'aldric', 'cendrine', 'vipere'], J = await ouvrir(b, { w: 915, h: 412, save: avancee({ best: 300, upgrades: { castle: 80, arrow: 1 }, heroes: heros(T, 30), slots: T, settings: { ...partie().settings, numbers: false, shake: false } }) }); await J.entrer(); await combattre(J);
+    const r = await J.ev(jeu(`${BANC}
+      b.win = b.lose = () => {}; const net = () => { vide(); b.zones = []; b.timers = []; b.heroes.forEach((h) => { h.x = h.home; h.hp = h.maxHp; }); }, perdu = (e, f) => { const a = e.hp; f(); return a - e.hp; }, sort = (id) => H(id).st.skillDmg;
+      o.charge = [b.W - 40, 900].map((x) => { net(); const e = cible(x), f = cible(x); pas(0.1, calme); return perdu(e, () => { lance(H('isaure')); pas(1, calme); }) > 0 && f.hp < 1e12; });
+      net(); { const e = cible(760); e.alt = 240; pas(0.1, calme); o.lances = perdu(e, () => { lance(H('tancrede')); pas(3, calme); }) > 0; }
+      net(); { const e = cible(900); pas(0.1, calme); o.marque = perdu(e, () => { lance(H('nadja')); pas(1, calme); }) / sort('nadja'); }
+      net(); { const e = cible(900); let p = 0; pas(0.1, calme); lance(H('rosaline')); pas(5, () => { calme(); p = Math.max(p, e.venoms.k); }); o.ronces = p; b.hit(e, 100, H('rosaline').st); o.fleche = e.venoms.k; }
+      net(); { const e = cible(900); let n = 0; pas(0.1, calme); const f = b.hit.bind(b); b.hit = (...q) => { n++; f(...q); }; lance(H('voltar')); pas(2, calme); o.eclairs = n; b.hit = f; }
+      for (const [id, k] of [['drakonis', 'burns'], ['cendrine', 'burns'], ['vipere', 'venoms']]) { net(); const e = cible(900); let p = 0; pas(0.1, calme); lance(H(id)); pas(3, () => { calme(); p = Math.max(p, e[k].k); }); o[id] = p / sort(id); }
+      net(); { cible(900); b.shield = 0; pas(0.1, calme); lance(H('aldric')); pas(0.5, calme); let s = 0.5; while (b.shield > 0 && s < 40) { pas(0.25, calme); s += 0.25; } o.dome = s; }
+      Math.random = alea; return o;`));
+    const { ecarts, juge } = releve(), pres = (v, w, m, e = 0.03) => juge(Math.abs(v - w) <= e * Math.max(0.01, Math.abs(w)), `${m} : ${v} au lieu de ${w}`);
+    juge(r.charge[0], 'Isaure touche un groupe au bord de l’écran'); juge(r.charge[1], 'Isaure touche un groupe proche'); juge(r.lances, 'les lances de Tancrède touchent un ennemi qui vole haut');
+    pres(r.marque, 1 + C.MARK.k, 'le coup de Nadja profite déjà de sa marque'); juge(!(r.ronces > 0), `les ronces n’empoisonnent pas : ${r.ronces}`); juge(r.fleche > 0, 'les flèches de Rosaline empoisonnent'); juge(r.eclairs === 4, `un ennemi seul reçoit quatre éclairs : ${r.eclairs}`);
+    pres(r.drakonis, C.BREATH_BURN.k, 'brûlure du souffle'); pres(r.cendrine, C.SEAR.k, 'brûlure du mur de flammes'); pres(r.vipere, C.CLOUD.dps, 'poison du nuage'); pres(r.dome, 1 / C.SHIELD_FADE, 'le dôme s’use tout seul', 0.06);
+    vrai(!ecarts.length, ecarts.join(' ; ')); await ferme(J);
+  },
   /** les 33 sorts de la 1.1.0 : chaque effet annoncé (durée, part, nombre) est celui du combat */
   async nouveaux_sorts(b) {
     const C = await regles(), T = [['tancrede', 'mahaut', 'hjalmor', 'colin', 'rosaline', 'tarek', 'selenia', 'ondine', 'horace'], ['ravenna', 'cendrine', 'bastien', 'neree', 'ushna', 'azhar', 'merle', 'nadja', 'yuki'], ['aurel', 'melusine', 'ozwald', 'maiwenn', 'liora', 'corbin', 'clotaire', 'eloise', 'ambroise'], ['ossian', 'vespera', 'ailis', 'vaelis', 'zephyrine', 'umbriel']];

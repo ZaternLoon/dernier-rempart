@@ -237,7 +237,7 @@ export const BATTLE: Page[] = [
         'Les héros sont servis dans l’ordre de leurs postes : le premier d’abord, puis le deuxième.',
         'Un héros dont le sort est trop cher pour le mana restant est sauté : un sort moins cher, plus loin dans l’ordre, peut alors passer avant lui.',
         'Rien n’est lancé tant qu’aucun ennemi n’est à l’écran, pas même un soin.',
-        'Ce réglage ne regarde pas la portée : les sorts de [[hero:godefroy]], de [[hero:brunhart]], de [[hero:koru]], de [[hero:ushna]] ou de [[hero:tancrede]] peuvent partir avant que l’ennemi soit assez près. Lancez-les plutôt vous-même.',
+        'Ce réglage ne regarde pas la portée : les sorts de [[hero:godefroy]], de [[hero:brunhart]], de [[hero:koru]], d’[[hero:ushna]] ou de [[hero:tancrede]] peuvent partir avant que l’ennemi soit assez près. Lancez-les plutôt vous-même.',
         'Vous pouvez toujours lancer un sort vous-même, même avec ce réglage activé.',
         'Le choix est gardé d’une vague à l’autre.',
       ),
@@ -855,7 +855,7 @@ export const BATTLE: Page[] = [
       ]),
       p('Détail : [[recompenses]].'),
       note(
-        `Pour gagner de l’or, cherchez dans l’[[explorateur]] la vague la mieux payée que vous gagnez à coup sûr. Une **vague de boss** donne aussi des cristaux et un objet, et sa prime compte ${BOSS.gold} fois.`,
+        `Pour gagner de l’or, cherchez dans l’[[explorateur]] la vague la mieux payée que vous gagnez à coup sûr. Une **vague de boss** donne aussi des cristaux et un objet, et sa prime est multipliée par ${BOSS.gold}.`,
         'gold',
       ),
     ],
