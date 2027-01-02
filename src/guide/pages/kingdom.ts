@@ -654,7 +654,7 @@ export const RESOURCE_PAGES: Page[] = [
         ['Ressource', 'Sert surtout à', 'Vient surtout de'],
         [
           ['[[res:gold]]', 'Améliorations, niveaux, colonies', 'Batailles, garnison, colonies'],
-          ['[[res:gems]]', 'Coffres', 'Vagues inédites, succès'],
+          ['[[res:gems]]', 'Coffres', 'Vagues gagnées pour la première fois, succès, [[present|présent du roi]]'],
           ['[[res:crystals]]', 'Sorts, étoiles', 'Boss, [[col:cristal]], recyclage'],
           ['[[res:stardust]]', 'Étoiles, légendaires', 'Boss, [[col:observatoire]]'],
         ],

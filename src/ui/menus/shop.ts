@@ -12,7 +12,7 @@ import { Menu, row } from './menu';
 
 const SRC: Record<Resource, string> = {
   gold: 'Batailles, garnison, colonies',
-  gems: 'Vagues inédites, succès, présent',
+  gems: '1re victoire, succès, présent',
   crystals: 'Boss, colonies, recyclage',
   stardust: 'Boss, recyclage, observatoire',
 };
