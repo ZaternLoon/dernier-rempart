@@ -92,14 +92,6 @@ Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de 
 - **Sans connexion,** le jeu s'ouvre avec ce qui a déjà été chargé. Ouvrez d'abord le jeu deux fois en ligne.
 - **Pour le désinstaller,** passez par les réglages du téléphone, comme pour n'importe quelle application.
 
-## Les héros
-
-![Les 66 héros](docs/planches/heros.jpg)
-
-## Les ennemis et les boss
-
-![Les ennemis et les boss](docs/planches/ennemis.jpg)
-
 ## En images
 
 | | |
