@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/captures/combat.gif" alt="Combat contre le dragon Vharaxis à la vague 60" width="100%">
+  <img src="docs/captures/combat.gif" alt="Combat de la vague 7, dans la Prairie du Rempart" width="100%">
 </p>
 
 ## Le jeu
@@ -96,8 +96,8 @@ Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de 
 
 | | |
 |---|---|
-| ![Combat de boss](docs/captures/boss.jpg) | ![Camp entre deux vagues](docs/captures/camp.jpg) |
-| **Boss** : Vharaxis, Fléau écarlate | **Camp** : préparer la vague suivante |
+| ![Bataille de la vague 9](docs/captures/bataille.jpg) | ![Camp entre deux vagues](docs/captures/camp.jpg) |
+| **Bataille** : repousser les premières vagues | **Camp** : préparer la vague suivante |
 | ![Menu des héros](docs/captures/heros.jpg) | ![Carte des colonies](docs/captures/colonies.jpg) |
 | **Héros** : recruter, améliorer, promouvoir | **Colonies** : étendre le royaume |
 | ![Équipements](docs/captures/equipements.jpg) | ![Améliorations](docs/captures/ameliorations.jpg) |
