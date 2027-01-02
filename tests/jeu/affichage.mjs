@@ -94,8 +94,8 @@ etat('chroniques_fin', fin({ stats: { ...partie().stats, kills: 9.99e8, bosses: 
 etat('bestiaire_debut', debut(), `ouvre('statistiques'); await attend(); onglet(1);`);
 for (let i = 0; i < 10; i++) etat('bestiaire_fin_' + i, fin(), `M.save.S().seen = [...M.enemies.ENEMIES, ...M.enemies.BOSSES].map((e) => e.id); ouvre('statistiques'); await attend(); onglet(1); u.menu.body.list[0].by(${-i * 620});`);
 etat('parametres', avancee(), `ouvre('parametres');`);
-for (let i = 0; i < 4; i++) etat('journal_' + i, avancee(), `ouvre('journal', { at: 0 }); await attend(); u.menu.page.by(${-i * 480});`);
-for (const at of [1, 2]) for (let i = 0; i < 4; i++) etat(`journal_ancien_${at}_${i}`, avancee(), `ouvre('journal', { at: ${at} }); await attend(); u.menu.page.by(${-i * 480});`);
+for (let i = 0; i < 7; i++) etat('journal_' + i, avancee(), `ouvre('journal', { at: 0 }); await attend(); u.menu.page.by(${-i * 480});`);
+for (const at of [1, 2, 5]) for (let i = 0; i < 4; i++) etat(`journal_ancien_${at}_${i}`, avancee(), `ouvre('journal', { at: ${at} }); await attend(); u.menu.page.by(${-i * 480});`);
 // journal bien rempli : versions inventées pour la mesure seulement
 etat('journal_long', avancee(), `const L = M.log.RELEASES, n = L.length; for (let i = 1; i < 12; i++) L.unshift({ version: '12.' + i + '.34', name: 'Équilibrage des vagues', date: '28 septembre 2031', headline: 'Une phrase d’accroche nettement plus longue que les autres, sur deux lignes', intro: ['Texte. '.repeat(60)], notes: [{ title: 'Un titre de rubrique assez long pour se serrer', icon: 'anvil', items: ['Point. '.repeat(30), 'Court.'] }] }); ouvre('journal', { at: 3 }); await attend(); u.menu.list.by(-300); L.splice(0, L.length - n);`);
 // fenêtres
@@ -115,6 +115,7 @@ for (let i = 0; i < 27; i++) etat('tresor_3_' + i, debut(), `const k = Object.ke
 for (const h of TOUS) etat('recrue_' + h, debut(), `M.assets.need(u, () => { M.assets.loadPortrait(u, '${h}'); M.assets.loadCard(u, M.heroes.HERO['${h}'].cls); }, () => u.pop(new M.popups.RecruitPopup(u, '${h}')), () => {}); await attend('popup');`);
 const bilan = (r, w, g) => `g.outcome = { wave: ${w}, gold: ${g}, reward: ${r} }; u.report(); await pas(1);`;
 etat('bilan_simple', debut(), bilan(`{ wave: 1, first: false, gold: 45, cost: {}, items: [], unlocked: [], colonies: [] }`, 1, 45));
+etat('bilan_rejoue', debut({ farm: true }), bilan(`{ wave: 1, first: false, gold: 45, cost: {}, items: [], unlocked: [], colonies: [] }`, 1, 45));
 etat('bilan_premiere', debut(), bilan(`{ wave: 10, first: true, gold: 45, cost: { gems: 28, crystals: 5, stardust: 1 }, items: [{ uid: 1, base: Object.keys(M.equip.EQUIP)[0], rarity: 'rare', lvl: 1 }], unlocked: ['ignis'], territory: 'Marais des Soupirs', colonies: [] }`, 10, 9990));
 etat('bilan_plein', debut(), bilan(`{ wave: 40, first: true, gold: 1, cost: { gems: 128, crystals: 15, stardust: 10 }, items: [{ uid: 1, base: Object.keys(M.equip.EQUIP)[0], rarity: 'rare', lvl: 1 }], unlocked: ${JSON.stringify(TOUS.slice(0, 7))}, territory: 'Marais des Soupirs', colonies: ['Observatoire des Étoiles'] }`, 140, 9.99e13));
 etat('bilan_objet', debut(), bilan(`{ wave: 13, first: true, gold: 45, cost: { gems: 3 }, items: [{ uid: 1, base: Object.keys(M.equip.EQUIP)[3], rarity: 'commun', lvl: 1 }], unlocked: [], colonies: [] }`, 13, 450));
