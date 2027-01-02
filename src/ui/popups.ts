@@ -321,16 +321,18 @@ export class ResultPopup {
     c.add(g);
     y += 138;
     if (r && extra) {
-      let x = -((extra - 1) * 120) / 2;
+      // les petits écrans grossissent les textes : deux étiquettes voisines demandent un peu plus de place
+      const gap = phone() && r.unlocked.length > 1 ? 130 : 120;
+      let x = -((extra - 1) * gap) / 2;
       r.items.forEach((i) => {
         c.add([itemSlot(s, x, y, 100, i.rarity, EQUIP[i.base].icon)]);
-        x += 120;
+        x += gap;
       });
       r.unlocked.slice(0, 5).forEach((q) => {
         const f = face(s, x, y, 100, q, HERO[q].rarity);
         f.add(txt(s, 0, 60, 'Recrutable', 17, { color: '#b6f08a' }));
         c.add(f);
-        x += 120;
+        x += gap;
       });
       y += r.unlocked.length ? 104 : 84;
     } else y -= 32;

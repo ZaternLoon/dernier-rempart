@@ -100,7 +100,10 @@ export function relever() {
     for (const b of textes.slice(i + 1)) { const [x, y] = croise(a.r, b.r); if (x > 2 && y > 2) dit('texte/texte', a.n, b.n, Math.min(x, y), a.r); }
     const cx = (a.plein[0] + a.plein[2]) / 2, cy = (a.plein[1] + a.plein[3]) / 2;
     const f = cadres.filter((c) => c.dedans && c.k < a.k && (!c.porteur || c.porteur === a.anc.at(-1)) && dans(cx, cy, c.plein)).at(-1);
-    if (f) { const d = sort(a, f); if (d > 1) dit('texte/cadre', a.n, f.n, d, a.plein); }
+    // le « ? » d'un bouton rond se juge dans son disque, même quand le bouton est posé sur la bordure d'une fenêtre
+    const disque = a.btn && images.find((q) => q.btn === a.btn && /^round/.test(q.n) && dans(cx, cy, q.plein));
+    if (disque) { const d = sort(a, { ...disque, dedans: disque.plein }); if (d > -4) dit('texte/cadre', a.n, disque.n, d, a.plein); }
+    else if (f) { const d = sort(a, f); if (d > 1) dit('texte/cadre', a.n, f.n, d, a.plein); }
     for (const q of images) { if (!voisine(a, q)) continue; const [x, y] = croise(a.r, q.r); if (x > 3 && y > 3) dit('texte/image', a.n, q.key + '/' + q.n, Math.min(x, y), a.r); }
     for (const b of boutons) if (a.btn !== b) { const [x, y] = croise(a.r, b.r); if (x > 2 && y > 2) dit('texte/bouton', a.n, b.n, Math.min(x, y), a.r); }
     if (!a.clip && (a.r[0] < 2 || a.r[1] < 2 || a.r[2] > W - 2 || a.r[3] > H - 2)) dit('hors écran', a.n, '', Math.max(-a.r[0], -a.r[1], a.r[2] - W, a.r[3] - H), a.r);
