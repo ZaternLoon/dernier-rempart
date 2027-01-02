@@ -54,7 +54,7 @@ export const RELEASES: Release[] = [
         icon: 'boss',
         items: [
           'De la vague 8 à la vague 182, un nouveau visage apparaît régulièrement. À vous de les découvrir.',
-          'Neuf pouvoirs inédits : rage, vol de vie, coups glacés, brûle-mana, siège, tambour de guerre, épines, barrière et morts-vivants qui se relèvent.',
+          'Neuf pouvoirs inédits : rage, vol de vie, coups glacés, brûle-mana, siège, tambours, épines, barrière et morts-vivants qui se relèvent.',
           'Une fois l’ennemi croisé, sa fiche du bestiaire dit ses pouvoirs, et sa page du guide la façon de le battre.',
         ],
       },
@@ -63,7 +63,7 @@ export const RELEASES: Release[] = [
         icon: 'chest',
         items: [
           'Onze armes, onze armures et onze reliques rejoignent les coffres et le butin des boss.',
-          'Parmi elles, trois objets mythiques et quatre légendaires.',
+          'Parmi eux, trois objets mythiques et quatre légendaires.',
         ],
       },
       {
