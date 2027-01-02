@@ -75,6 +75,8 @@ export const RAIN = { arrowRain: 1.5, iceRain: 1.5, fireRain: 1.6, starfall: 2.2
 export const SLOWING = { iceRain: { time: 3, k: 0.5 }, poison: { time: 0.7, k: 0.3 } };
 /** Arc en chaîne : part de force gardée à chaque bond. */
 export const BOUNCE = 0.9;
+/** L'éclair frappe deux fois chaque ennemi, et au moins ce nombre de fois en tout. */
+export const CHAIN_MIN = 4;
 /** Ennemis que traverse chaque shuriken du sort de Kage. */
 export const SHURIKEN_PIERCE = 4;
 /** Secondes d'étourdissement. */

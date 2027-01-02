@@ -25,7 +25,7 @@ import {
   equipValue,
 } from '../../data/equipment';
 import { ENVS } from '../../data/environments';
-import { HEROES, RARITY } from '../../data/heroes';
+import { RARITY } from '../../data/heroes';
 import type { Cost, Resource } from '../../data/types';
 import { TALENTS, TalentDef } from '../../data/upgrades';
 import {
@@ -46,7 +46,7 @@ import { S } from '../../systems/save';
 import { army, tal, talentPointsSpent, talentPointsTotal } from '../../systems/stats';
 import { dec, full, pct } from '../../utils/format';
 import { Block, Page, Row, calc, cards, go, h, ic, kv, note, ol, p, table, ul, when, you } from '../types';
-import { BAD, GOOD, cap, n, pc, plural, price } from '../words';
+import { BAD, GOOD, cap, n, pc, plural, price, whose } from '../words';
 
 const rar = RARITIES.map((r) => RARITY[r].name);
 const SLOT: Record<EquipSlot, [one: string, many: string]> = {
@@ -56,7 +56,7 @@ const SLOT: Record<EquipSlot, [one: string, many: string]> = {
 };
 /** Ce que fait chaque bonus d'objet, et ses limites. */
 const STAT: Record<EquipStat, string> = {
-  dmg: 'Les attaques **et** les sorts du héros frappent plus fort.',
+  dmg: 'Les attaques **et** les sorts d’attaque du héros frappent plus fort. Un soin, un bouclier ou un sort de cadence n’y gagne rien.',
   hp: 'Le héros encaisse plus. Utile seulement à ceux qui se battent au sol.',
   rate: 'Le héros attaque plus souvent. Ses sorts ne changent pas.',
   crit: `Ses coups et ses sorts ont plus de chances d’être critiques, jusqu’à ${pc(CAPS.crit)} en tout.`,
@@ -151,6 +151,7 @@ export const GEAR: Page[] = [
       h('Comment faire'),
       ol('Ouvrez le menu **Équipements**.', 'Choisissez le héros, en bas.', 'Touchez un objet, puis « Équiper ».'),
       ul(
+        'La bande du bas montre les héros du plus haut niveau au plus bas, autant qu’elle peut en contenir. Pour les autres, passez par leur fiche.',
         'Sur la fiche d’un héros, toucher un emplacement mène au même endroit.',
         'Un objet porté par un autre héros change de mains aussitôt, sans frais.',
         'L’infobulle d’un objet compare **avant et après** pour le héros choisi.',
@@ -244,18 +245,18 @@ export const GEAR: Page[] = [
       ),
       h('Ce que vous recevez'),
       ul(
-        'Un objet **au hasard**, au même emplacement que celui que vous avez choisi : une arme donne une arme.',
+        'Un objet **au hasard**, au même emplacement que celui que vous avez choisi : une arme donne une arme. Le tirage du modèle suit la règle de la page « [[obtenir]] », dans cet emplacement.',
         'Il commence au niveau 1 de forge.',
         'Un objet mythique ne peut plus être fusionné.',
       ),
       h('Lesquels disparaissent ?'),
       p(
-        'Le jeu prend d’abord les objets du même emplacement, puis les moins forgés. S’ils avaient des niveaux de forge, il les nomme et demande votre accord.',
+        'Le jeu prend d’abord les objets du même emplacement, puis les moins forgés. Si l’un des trois a été forgé, il les nomme et demande votre accord. **Sinon, la fusion part tout de suite**, même pour des objets légendaires.',
       ),
       you(
         ...RARITIES.slice(0, 4).map((r): Row => {
           const k = S().items.filter((i) => i.rarity === r && !ownerOf(i.uid)).length;
-          return [`${RARITY[r].name} libres`, `${k}, soit ${plural(Math.floor(k / 3), 'fusion')}`];
+          return [`Objets ${RARITY[r].name.toLowerCase()}s libres`, `${k}, soit ${plural(Math.floor(k / 3), 'fusion')}`];
         }),
       ),
     ],
@@ -280,7 +281,7 @@ export const GEAR: Page[] = [
         'À partir de la rareté épique, ou s’il est forgé, le jeu demande votre accord.',
       ),
       note(
-        'Trois objets communs rapportent 3 cristaux, ou un objet rare par [[fusion]]. Recyclé, celui-ci n’en vaut que 2 : ne fusionnez que pour garder.',
+        `Trois objets communs recyclés rapportent ${price({ crystals: 3 * salvageValue({ rarity: 'commun' }).crystals! })}. Fusionnés, ils donnent un objet rare, qui n’en vaut que ${salvageValue({ rarity: 'rare' }).crystals} : ne fusionnez pas des objets communs pour recycler le résultat.`,
       ),
     ],
   },
@@ -300,10 +301,10 @@ export const GEAR: Page[] = [
       ]),
       h('La rareté'),
       p(
-        'Plus la vague est haute, plus les objets rares sont fréquents. La page « [[recompenses]] » donne les chances exactes de chaque vague. La page « [[coffres|Les coffres]] » donne celles des coffres.',
+        'Plus la vague est haute, plus les objets rares sont fréquents, et un boss en donne bien plus souvent qu’une vague ordinaire. La page « [[recompenses]] » donne les chances exactes de chaque vague. La page « [[coffres|Les coffres]] » donne celles des coffres.',
       ),
       p(
-        `[[tal:t_loot]] multiplie toutes ces chances.${tal('t_loot') ? ` Chez vous : ×${full(() => dec(1 + tal('t_loot') * 0.06, 2))}.` : ''}`,
+        `[[tal:t_loot]] multiplie les chances des raretés supérieures. La plus basse diminue d’autant. Il ne change ni les ${pc(REWARD.drop)} de chances d’avoir un objet, ni la fusion.${tal('t_loot') ? ` Chez vous : ×${full(() => dec(1 + tal('t_loot') * 0.06, 2))}.` : ''}`,
       ),
       h('Le modèle'),
       p(
@@ -334,14 +335,14 @@ const TAL: Record<string, string> = {
   t_melee: 'Pour les attaques et les sorts des héros au sol.',
   t_critdmg: 'Pour toute l’armée. 200 % au départ : au niveau 10, un critique inflige le triple.',
   t_boss: 'Pour toute l’armée : héros, archers, machines, brûlures et invocations.',
-  t_skill: 'Pour les sorts de tous vos héros, soins compris, mais ceux-ci grandissent plus lentement.',
+  t_skill: `Pour tous les sorts d’attaque et les invocations. Soins, bouclier et cadence grandissent moins, et certains pas du tout : voir [[sort-niveaux]].`,
   t_mana: 'Multiplie le mana récupéré chaque seconde, pas la réserve.',
   t_cd: 'Pour tous les sorts. Se combine avec l’effet des équipements.',
-  t_summon: 'Loups, squelettes, golem et esprits-renards : plus de dégâts et plus de vie.',
+  t_summon: 'Loups, squelettes et golem : plus de dégâts et plus de vie. Esprits-renards : plus de dégâts.',
   t_gold: 'Ennemis, primes de vague et garnison pendant votre absence.',
   t_wall: 'Vie du château, donc aussi le bouclier et les soins.',
   t_colony: 'Or, cristaux et poussière d’étoile des colonies. La réserve grandit d’autant.',
-  t_loot: 'Multiplie les chances de rareté, pour les vagues comme pour les coffres.',
+  t_loot: 'Multiplie les chances des raretés supérieures, pour les vagues comme pour les coffres. Il ne donne pas plus d’objets.',
 };
 const talentPage = (t: TalentDef): Page => ({
   id: 'tal:' + t.id,
@@ -358,7 +359,7 @@ const talentPage = (t: TalentDef): Page => ({
       kv([
         ['Branche', BRANCH[t.branch][0]],
         ['Niveau maximum', String(t.max)],
-        ['S’ouvre avec', t.need ? `${t.need} points dans la branche` : 'Dès le premier point'],
+        ['S’ouvre', t.need ? `Avec ${t.need} points dans la branche` : 'Dès le début'],
       ]),
       you(
         ['Votre niveau', `${l} / ${t.max}`],
@@ -374,6 +375,13 @@ const talentPage = (t: TalentDef): Page => ({
     ];
   },
 });
+/** Première vague dont les points remplissent tous les talents. */
+function fullAt() {
+  const need = TALENTS.reduce((a, t) => a + t.max, 0);
+  let w = 1;
+  while (talentPoints(w) < need) w++;
+  return w;
+}
 export const TALENT_PAGES: Page[] = [
   {
     id: 'talents-regles',
@@ -382,7 +390,9 @@ export const TALENT_PAGES: Page[] = [
     sub: 'Des points gratuits, à répartir et à reprendre à volonté.',
     words: 'point talent arbre redistribuer réinitialiser branche',
     blocks: () => [
-      p('Les talents renforcent toute l’armée ou tout le royaume. Ils se trouvent dans le menu **Compétences**.'),
+      p(
+        'Les talents renforcent une partie de l’armée, toute l’armée ou le royaume. Ils se trouvent dans le menu **Compétences**.',
+      ),
       you(
         ['Points gagnés', n(talentPointsTotal())],
         [
@@ -395,21 +405,27 @@ export const TALENT_PAGES: Page[] = [
       ul(
         `Un point toutes les ${TALENT_STEPS[0]} vagues inédites, et un de plus toutes les ${TALENT_STEPS[1]}.`,
         `Vague 10 : ${talentPoints(10)} points. Vague 50 : ${talentPoints(50)}. Vague 100 : ${talentPoints(100)}.`,
-        `Les ${TALENTS.length} talents demandent ${TALENTS.reduce((a, t) => a + t.max, 0)} points en tout.`,
+        `Les ${TALENTS.length} talents demandent ${TALENTS.reduce((a, t) => a + t.max, 0)} points en tout : de quoi tous les remplir à la vague ${fullAt()}.`,
       ),
       h('Les trois branches'),
       table(
-        ['Talent', 'Branche', 'S’ouvre avec', 'Par niveau'],
+        ['Talent', 'Branche', 'S’ouvre', 'Par niveau'],
         TALENTS.map((t) => [
           `[[tal:${t.id}]]`,
           BRANCH[t.branch][0],
-          t.need ? `${t.need} points` : 'Ouvert',
+          t.need ? `Avec ${t.need} points dans la branche` : 'Dès le début',
           full(() => t.text(1)),
         ]),
-        [0.26, 0.15, 0.17, 0.42],
+        [0.24, 0.14, 0.24, 0.38],
       ),
       h('Changer d’avis'),
-      p('« Redistribuer » rend **tous** les points, gratuitement et autant de fois que vous voulez.'),
+      p(
+        '« Redistribuer » rend **tous** les points, gratuitement et autant de fois que vous voulez. Le bouton agit tout de suite, sans demander votre accord.',
+      ),
+      note(
+        'Récoltez vos colonies avant : sans [[tal:t_colony]], leurs réserves rétrécissent, et ce qui dépasse est perdu.',
+        'house',
+      ),
       note('Astuce : mettez tout dans Royaume pour amasser de l’or, puis redistribuez avant un boss.', 'gold'),
       go('competences', 'Ouvrir les talents'),
     ],
@@ -449,7 +465,7 @@ const colonyPage = (c: ColonyDef): Page => {
           ...((l && c.prod
             ? [
                 ['Production', `${full(() => dec(colonyRate(c.id) * 60, 1))} ${res} par heure`],
-                ['Réserve', `${n(Math.floor(S().stock[c.id] ?? 0))} / ${n(Math.floor(colonyCap(c.id)))}`],
+                ['Réserve', `${stored(S().stock[c.id] ?? 0)} / ${stored(colonyCap(c.id))}`],
               ]
             : []) as Row[]),
           ...((l && c.buff ? [['Bonus', c.buff.text(l)]] : []) as Row[]),
@@ -463,7 +479,7 @@ const colonyPage = (c: ColonyDef): Page => {
               ...((c.prod
                 ? [
                     ['Production par heure', `${full(() => dec(per(v), 1))} ${res}`],
-                    ['Réserve pleine', `${n(Math.floor(per(v) * COLONY_HOURS))} ${res}, en ${COLONY_HOURS} heures`],
+                    ['Réserve pleine', `${stored(per(v) * COLONY_HOURS)} ${res}, en ${COLONY_HOURS} heures`],
                   ]
                 : []) as Row[]),
               ...((c.buff ? [['Bonus', c.buff.text(v)]] : []) as Row[]),
@@ -478,6 +494,8 @@ const colonyPage = (c: ColonyDef): Page => {
     },
   };
 };
+/** Contenu d'une réserve : à la dizaine, la décimale compte. */
+const stored = (v: number) => (v < 10 ? full(() => dec(v, 1)) : n(Math.floor(v)));
 /** Temps que met un niveau de colonie d'or à rapporter son prix. */
 function payback(c: ColonyDef, v: number) {
   const gain = (c.prod!.perMin(v) - c.prod!.perMin(v - 1)) * colonyMult(),
@@ -493,7 +511,7 @@ export const COLONY_PAGES: Page[] = [
     id: 'colonies-regles',
     name: 'Comment marchent les colonies',
     pic: ic('house'),
-    sub: 'Elles produisent, même quand le jeu est fermé.',
+    sub: `${COLONIES.filter((c) => c.prod).length} produisent des ressources, ${COLONIES.filter((c) => !c.prod).length} donnent seulement un bonus.`,
     words: 'production passif revenu récolter réserve fonder carte',
     blocks: () => [
       p(
@@ -515,7 +533,8 @@ export const COLONY_PAGES: Page[] = [
       h('La réserve', 'reserve', 'chest'),
       ul(
         `Ce qui est produit attend dans une réserve, qui contient **${COLONY_HOURS} heures** de production. Une fois pleine, elle n’avance plus.`,
-        'Touchez la colonie pour récolter, ou « Tout récolter » pour toutes à la fois.',
+        'Touchez la colonie, puis « Récolter ». « Tout récolter » les vide toutes à la fois.',
+        'Seules les unités entières se récoltent. Le reste attend dans la réserve.',
         'Une pastille sur le menu Colonies signale une réserve presque pleine, ou une colonie que vous pouvez fonder.',
       ),
       h('Jeu fermé'),
@@ -553,7 +572,7 @@ const RESOURCE: Record<Resource, { sub: string; from: string[]; to: string[]; ti
   },
   gems: {
     sub: 'Rares, et réservées aux coffres et au troc.',
-    from: ['Chaque vague **inédite**, et beaucoup plus contre un boss', 'Les [[succes]]', 'Le [[present]]'],
+    from: ['Chaque vague **inédite**, et beaucoup plus contre un boss', 'La plupart des [[succes]]', 'Le [[present]]'],
     to: ['Les [[coffres]]', 'Le [[troc]] : or ou cristaux'],
     tip: 'Le coffre royal donne trois objets rares ou mieux : souvent le meilleur usage au début.',
   },
@@ -565,13 +584,18 @@ const RESOURCE: Record<Resource, { sub: string; from: string[]; to: string[]; ti
       'Le [[recyclage]] d’objets',
       'Certains [[succes]], le [[present]] et le [[troc]]',
     ],
-    to: ['Les [[sort-niveaux|niveaux des sorts]]', 'Les [[etoiles]]', 'Le recrutement des héros rares et plus'],
+    to: [
+      'Les [[sort-niveaux|niveaux des sorts]]',
+      'Les [[etoiles]]',
+      'Le recrutement de certains héros rares, et de tous les héros épiques ou mieux',
+      'Le [[troc]] : or ou poussière d’étoile',
+    ],
     tip: 'Montez d’abord le sort des héros que vous gardez toujours en poste.',
   },
   stardust: {
     sub: 'La plus rare de toutes.',
     from: [
-      'Chaque boss, la première fois',
+      'Chaque vague de boss, la première fois',
       'L’[[col:observatoire]]',
       'Le [[recyclage]] d’objets légendaires et mythiques',
       'Certains [[succes]] et le [[troc]]',
@@ -607,9 +631,7 @@ const resPage = (k: Resource): Page => ({
         ),
         ul(
           '[[up:gold]], [[tal:t_gold]] et le [[col:marche]].',
-          `Passifs de ${HEROES.filter((d) => d.passiveId === 'goldBonus')
-            .map((d) => `[[hero:${d.id}]]`)
-            .join(', ')}.`,
+          `Passifs ${whose((d) => d.passiveId === 'goldBonus')}.`,
           '[[item:r_anneau3]] et [[item:r_couronne]], portés par un héros en poste.',
         ),
       ),
@@ -638,7 +660,7 @@ export const RESOURCE_PAGES: Page[] = [
         ],
         [0.3, 0.35, 0.35],
       ),
-      note('Rien ne s’achète avec de l’argent réel, et rien ne se perd avec le temps.'),
+      note('Rien ne s’achète avec de l’argent réel, et ce que vous possédez ne se perd jamais.'),
       cards('coffres', 'troc', 'present', 'absence'),
     ],
   },
@@ -652,7 +674,7 @@ export const RESOURCE_PAGES: Page[] = [
     group: 'Coffres, troc et présents',
     blocks: () => [
       p(
-        'Ils s’ouvrent dans le menu **Ressources**, contre des [[res:gems|gemmes]]. Les chances s’appliquent à **chaque objet** du coffre.',
+        'Ils s’ouvrent dans le menu **Ressources**, contre des [[res:gems|gemmes]]. Les chances s’appliquent à **chaque objet** du coffre. Elles ne dépendent pas de la vague atteinte.',
       ),
       ...CHESTS.flatMap((c, i): Block[] => [
         h(c.name, c.id, CHEST_ICON[i]),
@@ -663,7 +685,10 @@ export const RESOURCE_PAGES: Page[] = [
             .filter(([, q]) => q > 0)
             .reverse()
             .map(([r, q]): Row => [RARITY[r].name, full(() => `${dec(q * 100, 1)} %`)]),
-          ['Prix par objet', `environ ${n(Math.round(c.cost.gems! / c.n))} gemmes`],
+          [
+            'Prix par objet',
+            `${Number.isInteger(c.cost.gems! / c.n) ? '' : 'environ '}${n(Math.round(c.cost.gems! / c.n))} gemmes`,
+          ],
         ]),
       ]),
       ...when(tal('t_loot'), note('Votre talent [[tal:t_loot]] est déjà compté dans ces chances.')),
@@ -725,7 +750,7 @@ export const RESOURCE_PAGES: Page[] = [
         per = b ? waveBonusGold(b) * OFFLINE_GOLD * army().gold * 60 * OFFLINE_EFFICIENCY : 0;
       return [
         p(
-          `Quand vous revenez après plus de ${OFFLINE_MIN_S / 60} minutes, le jeu vous remet ce qui a été gagné. Il compte **${OFFLINE_CAP_H} heures** au plus.`,
+          `Quand vous revenez après plus de ${OFFLINE_MIN_S / 60} minutes, le jeu vous remet ce qui a été gagné. Il compte **${OFFLINE_CAP_H} heures** au plus. Une absence plus courte ne rapporte rien.`,
         ),
         kv([
           ['Garnison', 'De l’or, d’après votre **meilleure vague** et vos bonus d’or'],

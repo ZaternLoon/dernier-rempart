@@ -193,6 +193,15 @@ const HOME: Page = {
     ];
   },
 };
+const KIND: Record<string, string> = {
+  hero: 'héros',
+  elem: 'élément',
+  cls: 'classe',
+  foe: 'ennemi',
+  item: 'objet',
+  up: 'amélioration',
+  tal: 'talent',
+};
 const ALPHA: Page = {
   id: 'index',
   name: 'L’index, de A à Z',
@@ -215,7 +224,9 @@ const ALPHA: Page = {
         end();
         c = k;
       }
-      run.push(q.id);
+      // deux pages de même nom, comme le héros et l'élément Ombre : on précise laquelle
+      const twin = l.some((o) => o !== q && o.name === q.name);
+      run.push(twin ? `${q.id}|${q.name} (${KIND[q.id.split(':')[0]] ?? sectionOf(q.id)?.name.toLowerCase()})` : q.id);
     }
     end();
     return out;
@@ -379,7 +390,7 @@ export const forget = () => (entries = undefined);
 
 /** Mots vides : ils n'aident à trouver aucune page. */
 const EMPTY = new Set(
-  'a au aux ce comment d dans de des du en est et il j je l la le les ma mes mon n ne on ou par pas pour pourquoi qu que quel quelle qui quoi s sa se ses son sur un une'.split(
+  'a ai au aux avoir c ca ce ces comment d dans de des dois du elle en est et faire faut il ils j je l la le les leur ma mes mon n ne on ont ou par pas peut peux plus pour pourquoi puis qu quand que quel quelle quelles quels qui quoi s sa se ses si son sont sur un une veut y'.split(
     ' ',
   ),
 );

@@ -29,8 +29,8 @@ export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string)
   slam: {
     name: 'Frappe titanesque',
     text: () => [
-      `Les héros au sol à moins de ${SKILL.slam.reach} points subissent ${pct(SKILL.slam.ally)} de ses dégâts et restent étourdis ${dec(SKILL.slam.stun, 1)} s.`,
-      `S’il est aussi près du mur, le château subit ${pct(SKILL.slam.wall)} de ses dégâts.`,
+      `Les héros au sol et les invocations à moins de ${SKILL.slam.reach} points subissent ${pct(SKILL.slam.ally)} de ses dégâts et restent étourdis ${dec(SKILL.slam.stun, 1)} s.`,
+      `Si le mur est lui aussi à moins de ${SKILL.slam.reach} points, le château subit ${pct(SKILL.slam.wall)} de ses dégâts.`,
     ],
   },
   summon: {
@@ -45,22 +45,22 @@ export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string)
   web: {
     name: 'Toile gluante',
     text: () => [
-      `Étourdit vos ${SKILL.web.heroes} premiers héros pendant ${dec(SKILL.web.stun, 1)} s, même dans les tours.`,
+      `Étourdit ${dec(SKILL.web.stun, 1)} s les ${SKILL.web.heroes} premiers héros encore debout, même dans les tours : les ${SKILL.web.heroes} premières cases de la barre des sorts. Ils n’attaquent plus, mais vous pouvez toujours lancer leur sort.`,
       `Le château subit ${pct(SKILL.web.wall)} de ses dégâts.`,
     ],
   },
   howl: {
     name: 'Hurlement glacial',
     text: () => [
-      `Tous vos héros attaquent et avancent ${pct(SKILL.howl.slow)} moins vite pendant ${SKILL.howl.time} s, et perdent ${SKILL.howl.wait} s avant leur prochain coup.`,
+      `Tous vos héros attaquent et avancent ${pct(SKILL.howl.slow)} moins vite pendant ${SKILL.howl.time} s, et leur prochain coup est retardé d’environ ${dec(SKILL.howl.wait / SKILL.howl.slow, 1)} s.`,
       `Ceux qui sont au sol subissent ${pct(SKILL.howl.ally)} de ses dégâts.`,
-      `Les autres ennemis accélèrent de ${pct(SKILL.howl.haste)} jusqu’à la fin du combat.`,
+      `Les autres ennemis présents marchent ${pct(SKILL.howl.haste)} plus vite jusqu’à la fin. Chaque hurlement s’ajoute, jusqu’à +${pct(SKILL.howl.hasteMax - 1)}.`,
     ],
   },
   breath: {
     name: 'Souffle ardent',
     text: () => [
-      `${SKILL.breath.n} vagues de feu. Chacune inflige ${pct(SKILL.breath.ally)} de ses dégâts aux héros au sol devant lui.`,
+      `${SKILL.breath.n} vagues de feu. Chacune inflige ${pct(SKILL.breath.ally)} de ses dégâts aux héros au sol et aux invocations devant lui.`,
       `Chacune inflige aussi ${pct(SKILL.breath.wall)} de ses dégâts au château, s’il est à portée.`,
     ],
   },
@@ -73,8 +73,8 @@ export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string)
   flames: {
     name: 'Brasier infernal',
     text: () => [
-      `${SKILL.flames.n} météores tombent au hasard, ou ${SKILL.flames.rage} quand il enrage.`,
-      `Chacun inflige ${pct(SKILL.flames.ally)} de ses dégâts aux héros au sol touchés, et ${pct(SKILL.flames.wall)} au château s’il tombe près du mur.`,
+      `${SKILL.flames.n} météores tombent au hasard entre le mur et lui, ou ${SKILL.flames.rage} quand il enrage. Chacun blesse à moins de ${SKILL.flames.radius} points.`,
+      `Chacun inflige ${pct(SKILL.flames.ally)} de ses dégâts aux héros au sol et aux invocations touchés, et ${pct(SKILL.flames.wall)} au château s’il tombe près du mur.`,
     ],
   },
   boulder: {

@@ -7,6 +7,7 @@ import {
   BOUNCE,
   BREATH_BURN,
   CALLS,
+  CHAIN_MIN,
   CLOUD,
   DRAIN_HEAL,
   EXECUTE,
@@ -239,7 +240,7 @@ const CASTS: Record<SkillKind, Cast> = {
     const v = b.visible().sort((p, q) => p.x - q.x);
     if (!v.length) return;
     b.sfx('thunder');
-    for (let i = 0; i < Math.min(BLOWS.chain.n, Math.max(4, v.length * 2)); i++) {
+    for (let i = 0; i < Math.min(BLOWS.chain.n, Math.max(CHAIN_MIN, v.length * 2)); i++) {
       const t = v[i % v.length];
       b.after(i * 0.07, () => {
         if (t.gone) return;

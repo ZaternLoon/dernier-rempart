@@ -10,14 +10,13 @@ import {
   manaRegen,
   mineCount,
 } from '../../config/balance';
-import { HEROES } from '../../data/heroes';
 import { TIER_NAMES, UPGRADES, UpgradeDef } from '../../data/upgrades';
 import { upgradeMax } from '../../systems/economy';
 import { S } from '../../systems/save';
 import { bonuses, tier, up } from '../../systems/stats';
 import { dec, full } from '../../utils/format';
 import { Block, Page, calc, cards, go, h, ic, kv, note, p, table, ul, when, you } from '../types';
-import { GOOD, n, pc, plural, price } from '../words';
+import { GOOD, n, pc, plural, price, et, who, whose } from '../words';
 
 const GROUP: Record<UpgradeDef['group'], string> = {
   chateau: 'Château',
@@ -27,11 +26,10 @@ const GROUP: Record<UpgradeDef['group'], string> = {
 };
 /** Onglet du menu Améliorations où se trouve chaque groupe. */
 const TAB: UpgradeDef['group'][] = ['chateau', 'archers', 'defenses', 'armee'];
-const passives = (k: string) =>
-  HEROES.filter((d) => d.passiveId === k)
-    .map((d) => `[[hero:${d.id}]]`)
-    .join(', ');
+const passives = (...k: string[]) => whose((d) => k.includes(d.passiveId));
 
+/** Niveaux du château qui ajoutent des postes de garde. */
+const MORE_SLOTS = TIER_LEVELS.filter((_, i) => i && TIER_SLOTS[i] > TIER_SLOTS[i - 1]);
 /** Ce que chaque amélioration fait vraiment, et ce qui s'y ajoute. */
 const MORE: Record<string, () => Block[]> = {
   castle: () => [
@@ -39,21 +37,21 @@ const MORE: Record<string, () => Block[]> = {
       'La vie du château est votre vie : à zéro, la vague est perdue. Ce niveau décide aussi de l’[[apparences|apparence du château]], donc du nombre de postes et d’archers.',
     ),
     ul(
-      `Sa vie profite aussi de [[tal:t_wall]] et des passifs de ${passives('castleHp')}.`,
+      `Sa vie profite aussi de [[tal:t_wall]] et des passifs ${passives('castleHp')}.`,
       'Le bouclier d’[[hero:aldric]] et tous les soins se calculent sur la vie maximale : un château plus solide les renforce aussi.',
     ),
   ],
   regen: () => [
     p('Les maçons réparent le mur pendant toute la bataille, sans rien demander.'),
     ul(
-      `S’y ajoutent les passifs de ${passives('regen')}, et la synergie des [[cls:guerisseur|guérisseurs]].`,
+      `S’y ajoutent les passifs ${passives('regen')}, et la synergie des [[cls:guerisseur|guérisseurs]].`,
       'La réparation est une part de la vie maximale : elle grandit avec le château.',
     ),
   ],
   mana: () => [
     p(`La réserve de mana est partagée par tous vos sorts. Chaque niveau ajoute ${n(manaMax(1) - manaMax(0))} points.`),
     ul(
-      `S’y ajoutent les passifs de ${passives('mana')}.`,
+      `S’y ajoutent les passifs ${passives('mana')}.`,
       'Comme la réserve est pleine au départ, c’est autant de sorts en plus dès le début de la vague.',
     ),
   ],
@@ -65,7 +63,7 @@ const MORE: Record<string, () => Block[]> = {
     p('Les dégâts de chaque flèche tirée par les [[archers]]. C’est souvent l’amélioration la plus rentable au début.'),
     ul(
       'Niveau 20 : flèches plus grandes, avec une traînée. Niveau 50 : aspect de feu. Niveau 100 : aspect de glace. C’est un changement d’**aspect** : les dégâts restent physiques.',
-      `S’y ajoutent [[tal:t_archer]], la [[col:caserne]] et les bonus de dégâts « pour tous » (${passives('allDmg')}, [[cls:legendaire|deux légendaires]]).`,
+      `S’y ajoutent [[tal:t_archer]], la [[col:caserne]] et les bonus de dégâts « pour tous » (${who((d) => d.passiveId === 'allDmg')}, [[cls:legendaire|deux légendaires]]).`,
     ),
   ],
   rate: () => [
@@ -73,7 +71,7 @@ const MORE: Record<string, () => Block[]> = {
       `Le nombre de tirs de chaque archer. Chaque niveau ajoute ${pc(archerRate(1) / archerRate(0) - 1)} de la cadence de départ.`,
     ),
     ul(
-      `S’y ajoutent les passifs de ${passives('archerRate')} et de ${passives('rate')}.`,
+      `S’y ajoutent les passifs ${passives('archerRate', 'rate')}.`,
       'Les héros archers ne sont pas concernés : voir [[cadence]].',
     ),
   ],
@@ -116,7 +114,7 @@ const MORE: Record<string, () => Block[]> = {
   ],
   heroDmg: () => [
     p(
-      'Un bonus pour **tous** vos héros, même ceux que vous recruterez plus tard. Il compte pour leurs attaques et pour leurs sorts.',
+      'Un bonus pour **tous** vos héros, même ceux que vous recruterez plus tard. Il compte pour leurs attaques, leurs sorts d’attaque et leurs invocations, pas pour les soins, le bouclier ni la cadence.',
     ),
   ],
   heroHp: () => [
@@ -124,7 +122,7 @@ const MORE: Record<string, () => Block[]> = {
   ],
   crit: () => [
     p(`Les chances de [[critiques|coup critique]] de toute l’armée. ${pc(critChance(1) - critChance(0))} de plus par niveau.`),
-    ul(`S’y ajoutent les passifs de ${passives('crit')}, et [[cls:assassin|deux assassins]].`),
+    ul(`S’y ajoutent les passifs ${passives('crit')}, et [[cls:assassin|deux assassins]].`),
   ],
   gold: () => [
     p('Un bonus sur l’or des ennemis, des primes de vague et de la garnison pendant votre absence. Voir [[res:gold]].'),
@@ -201,14 +199,14 @@ export const CASTLE: Page[] = [
       ),
       h('Les quinze améliorations'),
       table(
-        ['Nom', 'Ce qu’elle apporte', 'Chez vous'],
+        ['Nom', 'Effet, au niveau 1 si vous ne l’avez pas', 'Chez vous'],
         UPGRADES.map((u) => [`[[up:${u.id}]]`, full(() => u.text(Math.max(1, up(u.id)), bonuses())), `niveau ${up(u.id)}`]),
         [0.28, 0.52, 0.2],
       ),
       h('Dans quel ordre ?'),
       ul(
         '**Château** et **flèches** d’abord : ils sont les moins chers et servent toujours.',
-        'Visez le prochain [[apparences|palier du château]] : il ouvre des postes de garde, donc des héros en plus.',
+        `Visez les niveaux ${et(MORE_SLOTS.map(String))} du [[apparences|château]] : chacun ouvre des postes de garde, donc des héros en plus.`,
         '**Trésorerie** tôt : elle se rembourse pendant toute la partie.',
         '**Maîtrise des armes** dès que vos héros font plus de dégâts que vos archers.',
       ),
@@ -226,7 +224,7 @@ export const CASTLE: Page[] = [
         l = up('castle');
       return [
         p(
-          'À certains niveaux, le château change d’apparence. Il gagne alors des postes de garde pour vos héros, et de la place pour vos archers.',
+          `À certains niveaux, le château change d’apparence. Il gagne alors de la place pour vos archers et, aux niveaux ${et(MORE_SLOTS.map(String))} seulement, des postes de garde pour vos héros.`,
         ),
         { k: 'looks' },
         table(
@@ -243,7 +241,7 @@ export const CASTLE: Page[] = [
               ][])
             : ([['Prochaine apparence', 'Aucune : c’est la dernière']] as [string, string][])),
         ),
-        note('Un nouveau poste vide se remplit en touchant le château : voir [[placer]].'),
+        note('Pour remplir un nouveau poste, touchez-le au camp : voir [[placer]].'),
         cards('up:castle', 'up:archers', 'placer'),
       ];
     },

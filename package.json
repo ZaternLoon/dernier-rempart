@@ -10,7 +10,7 @@
     "build:essai": "tsc --noEmit && vite build --mode essai",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/verifier.mjs",
+    "test": "node tests/verifier.mjs && node tests/guide.mjs",
     "test:jeu": "node tests/jeu/regression.mjs",
     "test:affichage": "node tests/jeu/affichage.mjs",
     "test:application": "node tests/jeu/application.mjs",

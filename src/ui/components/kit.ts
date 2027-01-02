@@ -440,7 +440,7 @@ export class Scroll extends Phaser.GameObjects.Container {
     this.thumb = slice(s, w - 2, 0, 14, 60, 'btn_gold').setOrigin(0.5, 0);
     this.add(this.thumb);
     const pd = (p: Phaser.Input.Pointer) => {
-      if (!this.active || !this.visible || !this.inside(p)) return;
+      if (!this.active || !this.visible || !this.inside(p) || this.covered()) return;
       this.drag = true;
       kitDrag.moved = false;
       this.lastY = p.y;
@@ -464,7 +464,7 @@ export class Scroll extends Phaser.GameObjects.Container {
       });
     };
     const wh = (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
-      if (this.active && this.visible && this.inside(p)) {
+      if (this.active && this.visible && this.inside(p) && !this.covered()) {
         this.vy = 0;
         this.by(-dy * 0.7);
       }
@@ -500,6 +500,12 @@ export class Scroll extends Phaser.GameObjects.Container {
   private inside(p: Phaser.Input.Pointer) {
     const m = this.getWorldTransformMatrix();
     return p.worldX >= m.tx && p.worldX <= m.tx + this.w * m.scaleX && p.worldY >= m.ty && p.worldY <= m.ty + this.h * m.scaleY;
+  }
+  /** Une autre fenêtre est ouverte par-dessus celle-ci : la liste ne bouge plus. */
+  private covered() {
+    let o: Phaser.GameObjects.Container | undefined = this;
+    while (o && !(o instanceof Window)) o = o.parentContainer;
+    return !!o && this.scene.children.list.some((q) => q instanceof Window && q !== o && q.depth > o!.depth);
   }
   private place() {
     const m = this.getWorldTransformMatrix();

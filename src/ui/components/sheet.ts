@@ -204,7 +204,7 @@ function simulator(c: Ctx, q: Extract<Block, { k: 'calc' }>, w: number): Box {
       cw = w - lw - 36,
       x0 = lw + 18,
       steps = 'options' in p ? [1] : (p.steps ?? (max - min > 30 ? [1, 10] : [1])),
-      bw = 'options' in p ? 70 : Math.min(92, cw / (steps.length * 2 + 1.6));
+      bw = 'options' in p ? 70 : Math.min(Math.max(...steps) > 99 ? 124 : 92, cw / (steps.length * 2 + 1.6));
     vals[i] = Phaser.Math.Clamp(vals[i] ?? p.value, min, max);
     const mid = txt(s, x0 + cw / 2, y + H / 2 - 2, '', 27, { color: '#ffe9b8' }),
       show = () => {
@@ -594,10 +594,10 @@ export function render(c: Ctx, l: Block[], w: number, ink: Ink = PAPER): Make[] 
               const x = cw * (i % n) + cw / 2,
                 y = Math.floor(i / n) * (cw + 8);
               b.add(slice(s, x, y + cw / 2, cw - 8, cw - 8, i === now ? 'btn_gold' : 'plate'));
-              b.add(icon(s, x, y + cw / 2 - 4, 'castle' + i, cw * 0.72, 'faces'));
+              b.add(icon(s, x, y + cw / 2 - 18, 'castle' + i, cw * 0.62, 'faces'));
               b.add(
                 fit(
-                  txt(s, x, y + cw - 24, i === now ? 'Le vôtre' : String(i + 1), 22, {
+                  txt(s, x, y + cw - 42, i === now ? 'Le vôtre' : String(i + 1), 22, {
                     color: i === now ? '#ffe9b8' : '#c9bcd8',
                   }),
                   cw - 30,

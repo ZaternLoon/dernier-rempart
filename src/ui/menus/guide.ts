@@ -147,32 +147,32 @@ export class GuideMenu extends Menu {
       sc = this.side.clear(),
       w = sc.w - 16,
       now = sectionOf(this.view.page)?.id ?? 'accueil';
-    let at = 0;
+    let at = 0,
+      size = ROW,
+      y = 0;
     [{ id: 'accueil', name: 'Accueil', icon: 'g_home' }, ...SECTIONS].forEach((q, i) => {
       const on = q.id === now,
-        y = i * (ROW + 4),
-        c = s.add.container(0, y).setSize(w, ROW),
-        bg = slice(s, w / 2, ROW / 2, w, ROW, on ? 'btn_gold' : 'inset').setInteractive({ useHandCursor: true });
-      if (on) at = y;
+        t = txt(s, 70, 0, q.name, 22, { ox: 0, align: 'left', wrap: w - 84, spacing: -4, color: on ? '#fff3cf' : '#e6dcf2' }),
+        H = Math.max(ROW, t.height + 34), // un nom sur deux lignes, plus gros sur un téléphone, agrandit sa case
+        c = s.add.container(0, y).setSize(w, H),
+        bg = slice(s, w / 2, H / 2, w, H, on ? 'btn_gold' : 'inset').setInteractive({ useHandCursor: true });
+      if (on) {
+        at = y;
+        size = H;
+      }
+      y += H + 4;
       bg.on('pointerup', () => !kitDrag.moved && this.visit(i ? 'sec:' + q.id : 'accueil'))
         .on('pointerover', () => bg.setTint(0xffe6b0))
         .on('pointerout', () => bg.clearTint());
-      const t = txt(s, 70, ROW / 2 - 2, q.name, 22, {
-        ox: 0,
-        align: 'left',
-        wrap: w - 84,
-        spacing: -4,
-        color: on ? '#fff3cf' : '#e6dcf2',
-      });
-      c.add([bg, icon(s, 38, ROW / 2 - 2, q.icon, 44), t.height > ROW - 6 ? t.setScale((ROW - 6) / t.height) : fit(t, w - 80)]);
+      c.add([bg, icon(s, 38, H / 2 - 2, q.icon, 44), fit(t.setY(H / 2 - 2), w - 80)]);
       sc.content.add(c);
     });
-    sc.setHeight((SECTIONS.length + 1) * (ROW + 4));
+    sc.setHeight(y);
     if (first) sc.by(-this.view.side - sc.content.y);
     // la partie lue reste visible dans le sommaire
     const top = -sc.content.y;
     if (at < top) sc.by(top - at);
-    else if (at + ROW > top + sc.h) sc.by(top + sc.h - at - ROW);
+    else if (at + size > top + sc.h) sc.by(top + sc.h - at - size);
   }
   /** Barre du haut : retour, chemin de la page, recherche. */
   private top() {

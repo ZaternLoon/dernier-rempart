@@ -1,5 +1,6 @@
 /** Mots communs à toutes les pages : ressources, distances, vitesses et prix. */
-import type { Cost, Resource } from '../data/types';
+import { HEROES } from '../data/heroes';
+import type { Cost, HeroDef, Resource } from '../data/types';
 import { full, num, pct } from '../utils/format';
 
 export const GOOD = '#2f6b1e',
@@ -27,6 +28,13 @@ export const sg = (v: number) => (v < 0 ? '−' : '+') + pc(Math.abs(v));
 export const pace = (v: number) =>
   `${v < 40 ? 'Très lente' : v < 60 ? 'Lente' : v < 90 ? 'Moyenne' : v < 120 ? 'Rapide' : 'Très rapide'} (${v})`;
 export const plural = (v: number, one: string, many = one + 's') => `${n(v)} ${v >= 2 ? many : one}`;
+/** « a, b et c » */
+export const et = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
+/** Héros choisis, en liens : « Elwyn, Ragna et Fauvel ». */
+export const who = (f: (d: HeroDef) => boolean) => et(HEROES.filter(f).map((d) => `[[hero:${d.id}]]`));
+/** Les mêmes, après un nom : « d’Elwyn, de Ragna et de Fauvel ». */
+export const whose = (f: (d: HeroDef) => boolean) =>
+  et(HEROES.filter(f).map((d) => `${/^[AEIOUYÉ]/.test(d.name) ? 'd’' : 'de '}[[hero:${d.id}]]`));
 /** Première lettre en capitale. */
 export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** Numéros de vagues : « 10, 80, 150… » */

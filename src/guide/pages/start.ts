@@ -6,12 +6,14 @@ import {
   TIER_ARCHERS,
   TIER_LEVELS,
   TIER_SLOTS,
+  daily,
 } from '../../config/balance';
 import { BOSSES, ENEMIES } from '../../data/enemies';
 import { COLONIES } from '../../data/colonies';
 import { ENVS } from '../../data/environments';
 import { HERO, HEROES } from '../../data/heroes';
-import { UPGRADES } from '../../data/upgrades';
+import type { Cost } from '../../data/types';
+import { UPGRADE, UPGRADES } from '../../data/upgrades';
 import { dailyReady } from '../../systems/economy';
 import { S, fresh } from '../../systems/save';
 import { squad, synergies, talentPointsSpent, up } from '../../systems/stats';
@@ -40,10 +42,10 @@ export const milestones = (): { t: string; done: boolean }[] => {
     { t: 'Repousser la vague 1', done: best >= 1 },
     { t: 'Améliorer le [[up:castle|château]] une première fois', done: up('castle') >= 2 },
     { t: 'Améliorer les [[up:arrow|flèches des archers]] une première fois', done: up('arrow') >= 2 },
-    { t: `Recruter ${HERO.gaspard.name} : [[hero:gaspard]]`, done: !!s.heroes.gaspard },
+    { t: 'Recruter [[hero:gaspard]]', done: !!s.heroes.gaspard },
     { t: `Occuper ${TIER_SLOTS[0]} [[placer|postes de garde]]`, done: squad().length >= TIER_SLOTS[0] },
     { t: 'Activer une première [[synergies|synergie]]', done: synergies().length > 0 },
-    { t: 'Repousser la vague 3 : elle offre votre premier objet', done: best >= 3 },
+    { t: 'Repousser la vague 3 : elle offre toujours un objet', done: best >= 3 },
     { t: 'Donner un [[equip-regles|équipement]] à un héros', done: hs.some((q) => Object.keys(q.gear).length > 0) },
     { t: 'Fonder la [[col:ferme]]', done: !!s.colonies.ferme },
     { t: 'Dépenser un [[talents-regles|point de talent]]', done: talentPointsSpent() > 0 },
@@ -103,7 +105,7 @@ export const START: Page[] = [
     sub: 'Tout ce que l’on voit entre deux vagues.',
     words: 'accueil château menu barre boutons pastille rouge puissance interface',
     blocks: () => [
-      p('Le camp est l’écran où vous revenez après chaque bataille. Voici ce qu’il montre, zone par zone.'),
+      p('Le camp est l’écran où vous préparez la prochaine bataille. Voici ce qu’il montre, zone par zone.'),
       h('À gauche : votre château', undefined, 'up_tower'),
       ul(
         'Vos héros se tiennent sur leurs **postes de garde**. Touchez un poste pour choisir qui l’occupe : voir [[placer]].',
@@ -114,10 +116,10 @@ export const START: Page[] = [
       h('À droite : la prochaine vague', undefined, 'wave'),
       ul(
         'Les deux flèches changent de vague. Vous pouvez rejouer toutes celles déjà gagnées.',
-        'Sous le nom du [[sec:vagues|territoire]], les visages sont les ennemis repérés. Un **?** cache ceux que vous n’avez jamais croisés.',
+        'Sous le nom du [[sec:vagues|territoire]], les visages sont les ennemis repérés, les trois premiers seulement avant un boss. Un **?** cache ceux que vous n’avez jamais croisés.',
         'La [[puissance|Puissance]] résume la force de votre armée. Une vague de boss montre le boss à la place.',
         '**Enchaîner** et **Rejouer** : voir [[vitesse]].',
-        '**Combattre** lance la bataille.',
+        '**Combattre** lance la bataille. Il faut au moins un héros en poste.',
       ),
       h('En haut à droite : vos ressources', undefined, 'gold'),
       p(
@@ -132,9 +134,9 @@ export const START: Page[] = [
         ['Colonies', '[[sec:colonies]]'],
         ['Ressources', '[[sec:ressources]] : coffres, troc, présent du roi'],
         ['Succès', '[[succes]]'],
-        ['Statistiques', '[[statistiques]] et [[sec:bestiaire|bestiaire]]'],
-        ['Guide', 'Ce que vous lisez'],
+        ['Statistiques', '[[statistiques]]'],
         ['Paramètres', '[[parametres]]'],
+        ['Guide', 'Ce que vous lisez. Le **?** en haut de chaque menu l’ouvre à la bonne page'],
       ]),
       h('Les pastilles', 'pastilles', 'horn'),
       p('Une pastille qui bat sur un menu signale quelque chose à faire :'),
@@ -159,7 +161,10 @@ export const START: Page[] = [
       kv([
         ['Jauge verte', 'Vie du château. Un nombre ajouté après un + est votre [[soins#bouclier|bouclier]]'],
         ['Jauge bleue', '[[mana]] disponible pour vos sorts'],
-        ['Ruban bleu', 'Numéro de la vague. La barre dessous avance à chaque ennemi vaincu'],
+        [
+          'Ruban bleu',
+          'Numéro de la vague. La barre dessous avance avec les ennemis de la vague. Les renforts d’un boss et les petites gelées n’y comptent pas',
+        ],
         ['Barre rouge', 'Vie du boss, quand il arrive'],
         ['Or', 'Il monte à chaque ennemi vaincu'],
         ['Bouton rond', 'Met le jeu en pause'],
@@ -170,18 +175,26 @@ export const START: Page[] = [
         'Le nombre bleu est son prix en mana. Il rougit s’il en manque.',
         'Le nombre au centre compte les secondes avant que le sort revienne.',
         'Sous la case d’un héros au sol, sa jauge de vie. S’il tombe, le nombre compte les secondes avant son retour.',
-        'Sur ordinateur, le petit chiffre est la touche du clavier qui lance le sort.',
+        'Sur un écran qui n’est pas tactile, le petit chiffre est la touche du clavier qui lance le sort.',
       ),
       h('En bas à droite : trois réglages', undefined, 'g_fast'),
       kv([
         ['Vitesse', '×1, ×2 ou ×3'],
-        ['Enchaîner', 'La vague suivante part toute seule'],
+        ['Enchaîner', 'La bataille suivante part toute seule après une victoire'],
         ['Sorts auto', 'Vos héros lancent leurs sorts eux-mêmes : [[sorts-auto]]'],
       ]),
       h('Les couleurs des nombres'),
-      p(
-        'Chaque coup affiche les dégâts infligés. Les [[critiques]] et les coups qui touchent une [[faiblesses|faiblesse]] ont leur propre couleur. « Esquive » signale un coup qui a traversé un [[foe:wraith]]. Ces nombres se coupent dans les [[parametres]].',
-      ),
+      p('Les coups affichent leurs dégâts. Quand l’écran est très chargé, certains nombres sont omis.'),
+      kv([
+        ['Blanc', 'Un coup ordinaire'],
+        ['Jaune, plus gros, avec un « ! »', 'Un [[critiques|coup critique]], même sur une faiblesse'],
+        ['Orange', 'Un coup sur une [[faiblesses|faiblesse]]'],
+        ['Rouge', 'Un coup reçu par le château'],
+        ['Vert, avec un +', 'Un soin du château'],
+        ['Doré, avec un +', 'L’or d’un ennemi vaincu'],
+        ['« Esquive », en bleu', 'Un coup physique qui a traversé un [[foe:wraith]]'],
+      ]),
+      p('Ces nombres se coupent dans les [[parametres]], sauf ceux de l’or.'),
       h('Les alertes'),
       ul(
         'Les bords de l’écran rougissent quand le château est touché alors qu’il a perdu plus de la moitié de sa vie.',
@@ -201,6 +214,8 @@ export const START: Page[] = [
         p(
           `Vous commencez avec ${price(f.res)}, un château de niveau 1 et deux héros : [[hero:aldric]], qui se bat au sol, et [[hero:elwyn]], qui tire depuis les tours. ${FIRST_ARCHERS} archers gardent déjà le rempart.`,
         ),
+        h('Avant de commencer', undefined, 'up_sack'),
+        p(`Menu **Ressources** : prenez le [[present]], il est prêt dès le début. Il contient ${price(daily(0) as Cost)}.`),
         h('Vague 1', undefined, 'g_play'),
         p(
           'Lancez-la sans attendre. Dès que la case d’un héros brille, touchez-la : son sort part aussitôt. Le [[mana]] revient tout seul.',
@@ -208,7 +223,7 @@ export const START: Page[] = [
         h('Après la vague 1', undefined, 'helmet'),
         ul(
           `Recrutez [[hero:gaspard]] : ${price(HERO.gaspard.cost)}. C’est un archer, comme Elwyn. À deux, ils activent la synergie des [[cls:archer|archers]].`,
-          'Avec le reste, montez le [[up:castle|château]] et les [[up:arrow|flèches]], par petites touches.',
+          'Avec le reste, et l’or du présent, montez le [[up:castle|château]] et les [[up:arrow|flèches]], par petites touches.',
         ),
         h('Vague 3', undefined, 'chest'),
         ul(
@@ -219,8 +234,8 @@ export const START: Page[] = [
         ul(
           `Recrutez [[hero:ignis]] (${price(HERO.ignis.cost)}), puis [[hero:brunhart]] (${price(HERO.brunhart.cost)}) et [[hero:anselme]] (${price(HERO.anselme.cost)}).`,
           `Montez le château au niveau ${TIER_LEVELS[1]} : il change d’apparence et passe de ${TIER_SLOTS[0]} à ${TIER_SLOTS[1]} postes de garde.`,
-          'Construisez la [[up:ballista]] dès qu’elle apparaît.',
-          'Dépensez vos [[talents-regles|points de talent]] : un toutes les deux vagues inédites.',
+          `Construisez la [[up:ballista]] dès qu’elle est disponible, après la vague ${UPGRADE.ballista.unlock! - 1}.`,
+          'Dépensez vos [[talents-regles|points de talent]] : un toutes les deux vagues inédites, et un de plus toutes les dix.',
         ),
         h('Vague 10 : Gorrak', undefined, 'boss'),
         ul(
@@ -247,7 +262,7 @@ export const START: Page[] = [
         d = l.filter((q) => q.done).length;
       return [
         p(
-          'Cette liste lit votre partie : une étape se coche dès qu’elle est franchie. L’ordre est un conseil, pas une obligation.',
+          'Cette liste lit votre partie : une étape se coche dès qu’elle est franchie. Quelques-unes se décochent si vous revenez en arrière, comme une synergie défaite. L’ordre est un conseil, pas une obligation.',
         ),
         you(['Étapes franchies', `${d} / ${l.length}`], ['Meilleure vague', n(S().best)]),
         { k: 'steps', l },
@@ -274,7 +289,7 @@ export const START: Page[] = [
       }
       return [
         p(
-          'La première colonne est la vague à **repousser**. Dès qu’elle est gagnée, tout ce qui est sur la ligne devient disponible. Il reste à le payer.',
+          'La première colonne est la vague à **repousser**. Dès qu’elle est gagnée, tout ce qui est sur la ligne devient disponible. Il reste à payer les héros, les améliorations et les colonies.',
         ),
         table(['Vague gagnée', 'Ce qui devient disponible', 'Débloqué'], rows, [0.17, 0.66, 0.17]),
         h('Ce qui dépend du château'),
@@ -295,8 +310,8 @@ const KEYS: [string, string][] = [
   ['A', 'En bataille : activer ou couper Enchaîner'],
   ['S', 'En bataille : activer ou couper les sorts automatiques'],
   ['P', 'Mettre en pause, puis reprendre'],
-  ['G', 'Ouvrir ou fermer le guide, à la page du menu affiché'],
-  ['Échap', 'Fermer la fenêtre ouverte. Sans fenêtre, en bataille : pause'],
+  ['G', 'Ouvrir le guide, à la page du menu affiché ou à la dernière page lue. Le refermer'],
+  ['Échap', 'Fermer la fenêtre ouverte. Sans fenêtre, en bataille : pause, puis reprise'],
   ['Espace ou Entrée', 'Sur l’écran-titre : commencer'],
 ];
 
@@ -357,11 +372,11 @@ export const CONTROLS: Page[] = [
     words: 'abréviation million milliard bulle survol unités',
     blocks: () => [
       p(
-        'Les grands nombres sont raccourcis pour rester lisibles. **1,23K** veut dire 1 230 environ. L’infobulle donne toujours le nombre en entier.',
+        'Les grands nombres sont raccourcis pour rester lisibles. **1,23K** veut dire 1 230 environ. L’infobulle donne le nombre en entier.',
       ),
       h('Les infobulles', 'bulle'),
       ul(
-        '**À la souris** : survolez un nombre, un prix, un objet, un talent, un ennemi…',
+        '**À la souris** : survolez un nombre, un prix, un objet, un talent, un ennemi du bestiaire…',
         '**Au doigt** : touchez-le. Un nouvel appui n’importe où referme la bulle.',
         'Un bouton d’achat que vous ne pouvez pas payer explique, lui aussi, ce qu’il vous manque quand vous le touchez.',
       ),
@@ -381,6 +396,7 @@ export const CONTROLS: Page[] = [
         ],
         [0.2, 0.35, 0.45],
       ),
+      p('Au-delà, le nombre s’écrit en puissance de dix.'),
       h('Dans ce guide'),
       p(
         'Tous les nombres sont écrits en entier, et calculés par le jeu lui-même. Dans les cadres « Chez vous », ils tiennent compte de votre partie.',
@@ -400,13 +416,13 @@ export const CONTROLS: Page[] = [
         kv([
           ['Musique', `Volume de la musique. Au départ : ${st.music * 100} %`],
           ['Effets', `Volume des bruitages. Au départ : ${st.sfx * 100} %`],
-          ['Dégâts affichés', 'Montre ou cache les nombres au-dessus des ennemis'],
+          ['Dégâts affichés', 'Montre ou cache les nombres de dégâts et de soins. L’or gagné reste affiché'],
           ['Secousses de caméra', 'L’écran tremble aux explosions et aux gros impacts'],
           ['Effets complets', 'À couper si le jeu ralentit : moins d’étincelles et de particules'],
           ['Journal des mises à jour', 'Les nouveautés de chaque version'],
           ['Plein écran', '[[plein-ecran]]'],
           ['Code de sauvegarde', '[[sauvegarde]]'],
-          ['Recommencer à zéro', 'Efface la partie, après confirmation'],
+          ['Recommencer à zéro', 'Efface la partie, après confirmation. Les réglages de cette page sont gardés'],
         ]),
         p('Pendant une pause, deux boutons ronds coupent et remettent la musique et les bruitages.'),
         note('Aucun de ces réglages ne change les règles : avec ou sans effets complets, les combats sont les mêmes.'),
@@ -423,14 +439,16 @@ export const CONTROLS: Page[] = [
     blocks: () => [
       h('Sur téléphone'),
       p(
-        'Tenu debout, le téléphone affiche l’affiche du jeu. Un appui lance le plein écran et tourne l’image. Certains téléphones ne permettent pas de tourner l’image tout seuls, comme les iPhone : tournez-le alors à la main. Si rien ne bouge, activez la rotation automatique du téléphone.',
+        'Tenez le téléphone debout : l’affiche du jeu apparaît. Un appui lance le plein écran et tourne l’image. Certains téléphones ne permettent pas de tourner l’image tout seuls, comme les iPhone : tournez-le alors à la main. Si rien ne bouge, activez la rotation automatique du téléphone.',
       ),
-      p('Vous pouvez aussi choisir « Jouer sans tourner ».'),
+      p('Quand le téléphone ne peut pas tourner l’image lui-même, l’affiche propose aussi « Jouer sans tourner ».'),
       h('Sur ordinateur'),
       p(
         'Menu Paramètres, bouton **Plein écran**. Le même bouton en fait sortir. La touche Échap aussi, comme partout dans le navigateur.',
       ),
-      note('Si un combat est en cours quand vous redressez le téléphone, le jeu se met en pause.'),
+      note(
+        'Si un combat est en cours quand vous redressez le téléphone, le jeu se met en pause. Avec Enchaîner activé, le combat continue derrière l’affiche.',
+      ),
     ],
   },
   {
@@ -506,7 +524,7 @@ export const CONTROLS: Page[] = [
     words: 'internet réseau avion coupure offline arrière-plan pause quitter',
     blocks: () => [
       p(
-        'Après une première visite en ligne, le jeu s’ouvre aussi sans connexion, avec ce qu’il a déjà chargé. Un décor ou un héros jamais vu demande une connexion.',
+        'Ouvrez le jeu **deux fois** en ligne. Ensuite, il s’ouvre aussi sans connexion, avec ce qu’il a déjà chargé. Un décor ou un héros jamais vu demande une connexion.',
       ),
       h('Quitter pendant un combat'),
       ul(

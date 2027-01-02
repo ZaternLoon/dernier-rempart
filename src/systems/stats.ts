@@ -88,7 +88,7 @@ export function wearing<T>(id: string, slot: EquipSlot, uid: number | undefined,
   }
 }
 
-const PASSIVE: Partial<Record<string, Record<string, number>>> = {
+export const PASSIVE: Partial<Record<string, Record<string, number>>> = {
   castleHp: { aldric: 0.12, godefroy: 0.2, koru: 0.14, auguste: 0.18 },
   allDmg: { mirabel: 0.12, seraphine: 0.16, artheon: 0.22 },
   archerRate: { elwyn: 0.12 },

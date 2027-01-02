@@ -19,7 +19,7 @@ import {
 } from '../../config/balance';
 import { ENEMIES, SUMMONS } from '../../data/enemies';
 import { ELEMENT, HEROES } from '../../data/heroes';
-import type { Element } from '../../data/types';
+import type { Element, SkillKind } from '../../data/types';
 import {
   BREATH_BURN,
   BURN,
@@ -42,17 +42,15 @@ import {
   VENOM,
 } from '../../systems/spells';
 import { S } from '../../systems/save';
-import { army, heroStats, up } from '../../systems/stats';
+import { PASSIVE, army, heroStats, up } from '../../systems/stats';
 import { dec, full } from '../../utils/format';
 import { Page, calc, cards, h, ic, kv, note, ol, p, table, ul, when, you } from '../types';
-import { BAD, GOOD, n, pc, plural } from '../words';
+import { BAD, GOOD, n, pc, plural, who, whose } from '../words';
 
 const sec = (v: number) => `${full(() => dec(v, 1))} s`;
-/** Héros dont le passif ou le sort est d'un certain genre, en liens. */
-const who = (f: (d: (typeof HEROES)[number]) => boolean) =>
-  HEROES.filter(f)
-    .map((d) => `[[hero:${d.id}]]`)
-    .join(', ');
+/** Sorts qui visent le groupe le plus serré, et sorts qui frappent autour de leur lanceur. */
+const AIMED: SkillKind[] = ['fireball', 'arcaneBlast', 'poison', 'hammer', 'dash'],
+  NEAR: SkillKind[] = ['whirlwind', 'quake', 'taunt'];
 const ELEMENTS = Object.keys(ELEMENT) as Element[];
 
 /** Détail d'un coup, règle par règle, dans l'ordre où le combat les applique. */
@@ -94,7 +92,7 @@ export const BATTLE: Page[] = [
       ul(
         'Les ennemis arrivent par la droite, en groupes. La composition d’une vague est **toujours la même** : l’[[explorateur]] la montre à l’avance.',
         'Si le terrain est vide, le groupe suivant arrive sans attendre.',
-        `Une vague compte au plus ${WAVE_MAX} ennemis, sans le boss.`,
+        `Une vague s’arrête vers ${WAVE_MAX} ennemis, sans compter le boss, ses renforts et les petites gelées.`,
         'Un [[sec:boss|boss]] entre en scène au milieu de sa vague, annoncé par son nom.',
       ),
       h('À la fin', undefined, 'trophy'),
@@ -125,7 +123,7 @@ export const BATTLE: Page[] = [
         ),
         h('L’augmenter'),
         kv([
-          ['Réserve', `[[up:mana]], et les passifs de ${who((d) => d.passiveId === 'mana')}`],
+          ['Réserve', `[[up:mana]], et les passifs ${whose((d) => d.passiveId === 'mana')}`],
           ['Récupération', '[[up:manaRegen]] et [[tal:t_mana]]'],
           [
             'Mana rendu',
@@ -161,7 +159,7 @@ export const BATTLE: Page[] = [
       ),
       h('La visée', 'visee'),
       p(
-        'Vous n’avez rien à viser. Les sorts de zone cherchent l’endroit où les ennemis sont **les plus serrés** ; un boss y compte triple. Les averses, elles, tombent sur des ennemis tirés au hasard.',
+        `Vous n’avez rien à viser. Les sorts ${whose((d) => AIMED.includes(d.skill.kind))} cherchent l’endroit où les ennemis sont **les plus serrés**, de préférence autour d’un boss. Ceux ${whose((d) => NEAR.includes(d.skill.kind))} frappent autour d’eux ou juste devant. Les averses tombent autour d’ennemis tirés au hasard. Chaque fiche de héros dit ce que vise son sort.`,
       ),
       note('Attendez que les ennemis se regroupent devant le mur : un sort de zone les touche alors tous.', 'up_bomb'),
       cards('sorts-auto', 'sort-niveaux', 'tous-les-sorts', 'mana'),
@@ -186,7 +184,9 @@ export const BATTLE: Page[] = [
         ['[[hero:morwen|Moisson d’âmes]]', `Quand le château passe sous ${pc(FIGHT.autoDrain)} de vie`],
       ]),
       ul(
-        'Les héros sont servis dans l’ordre de leurs postes : le premier d’abord, puis le deuxième, tant qu’il reste du mana.',
+        'Les héros sont servis dans l’ordre de leurs postes : le premier d’abord, puis le deuxième.',
+        'Un héros dont le sort est trop cher pour le mana restant est sauté : un sort moins cher, plus loin dans l’ordre, peut alors passer avant lui.',
+        'Rien n’est lancé tant qu’aucun ennemi n’est à l’écran, pas même un soin.',
         'Vous pouvez toujours lancer un sort vous-même, même avec ce réglage activé.',
         'Le choix est gardé d’une vague à l’autre.',
       ),
@@ -276,14 +276,14 @@ export const BATTLE: Page[] = [
         h('Augmenter les chances'),
         ul(
           `[[up:crit]] : ${pc(critChance(0))} au départ, puis ${pc(critChance(1) - critChance(0))} de plus par niveau.`,
-          `Passifs : ${who((d) => d.passiveId === 'crit')}.`,
+          `Passifs ${whose((d) => d.passiveId === 'crit')}.`,
           `[[cls:assassin|Deux assassins]] : +${pc(SYNERGY.assassin)}.`,
           'Un équipement, pour le héros qui le porte seulement : [[bonus-equip]].',
         ),
         h('Augmenter les dégâts critiques'),
         ul(
           `[[tal:t_critdmg]].`,
-          `Passifs : ${who((d) => d.passiveId === 'critDmg')}.`,
+          `Passifs ${whose((d) => d.passiveId === 'critDmg')}.`,
           'Certains équipements, pour leur porteur.',
         ),
         h('Bon à savoir'),
@@ -342,7 +342,10 @@ export const BATTLE: Page[] = [
         ),
         h('Ignorer l’armure'),
         kv([
-          ['Toute l’armée', `Passifs de ${who((d) => d.passiveId === 'armorBreak')}. Ils s’ajoutent, jusqu’à ${pc(CAPS.armor)}`],
+          [
+            'Toute l’armée',
+            `Passifs ${whose((d) => d.passiveId === 'armorBreak')}. Ils s’ajoutent : ${pc(Object.values(PASSIVE.armorBreak!).reduce((t, v) => t + v, 0))} à eux deux`,
+          ],
           ['[[up:ballista]]', `Ses carreaux ignorent ${pc(MACHINES.bolt)} de l’armure`],
           ['Sort de [[hero:gaspard]]', 'Ignore toute l’armure'],
         ]),
@@ -379,7 +382,7 @@ export const BATTLE: Page[] = [
       ),
       h('Ralentissement', 'ralenti', 'hourglass'),
       ul(
-        `Coups de ${who((d) => d.passiveId === 'slow')} : −${pc(CHILL.k)} de vitesse pendant ${sec(CHILL.time)}.`,
+        `Coups ${whose((d) => d.passiveId === 'slow')} : −${pc(CHILL.k)} de vitesse pendant ${sec(CHILL.time)}.`,
         `Sort de [[hero:maelys]] : −${pc(SLOWING.iceRain.k)} pendant ${sec(SLOWING.iceRain.time)}.`,
         `Nuage de [[hero:vipere]] : −${pc(SLOWING.poison.k)} tant que l’ennemi reste dedans.`,
         'Un ennemi ralenti marche moins vite **et** attaque moins souvent. Les boss aussi.',
@@ -399,7 +402,7 @@ export const BATTLE: Page[] = [
       p('La cible ne bouge plus et n’attaque plus. **Rien n’étourdit un boss.**'),
       h('Provocation', 'provoc', 'cls_chevalier'),
       p(
-        `Pendant ${sec(GUARD.time)}, les ennemis à moins de ${TAUNT_REACH} points de [[hero:godefroy]] s’en prennent à lui plutôt qu’aux autres, et il subit ${pc(GUARD.k)} de dégâts en moins.`,
+        `Pendant ${sec(GUARD.time)}, les ennemis à moins de ${TAUNT_REACH} points de [[hero:godefroy]] s’en prennent à lui plutôt qu’aux autres, et il subit ${pc(GUARD.k)} de dégâts en moins. Les volants sans arme de jet l’ignorent.`,
       ),
       h('Ce que subissent vos héros', 'subis'),
       ul(
@@ -423,7 +426,7 @@ export const BATTLE: Page[] = [
           ['Dégâts subis par le château', a.reduce < 1 ? `−${pc(1 - a.reduce)}` : 'Sans réduction'],
         ),
         h('Réparation en continu'),
-        p(`[[up:regen]], et les passifs de ${who((d) => d.passiveId === 'regen')}. Elle agit pendant toute la bataille.`),
+        p(`[[up:regen]], et les passifs ${whose((d) => d.passiveId === 'regen')}. Elle agit pendant toute la bataille.`),
         h('Sorts qui soignent le château', 'sorts-soin', 'cls_guerisseur'),
         kv([
           ['[[hero:celeste]]', 'Une grande part de vie, d’un coup. Elle soigne aussi les héros au sol'],
@@ -468,12 +471,13 @@ export const BATTLE: Page[] = [
         ['Archers', 'Ils se partagent les trois ennemis les plus avancés'],
         [
           'Héros dans les tours',
-          'L’ennemi le plus avancé. Ceux qui tirent plusieurs projectiles les répartissent sur les trois premiers',
+          `L’ennemi le plus avancé. ${who((d) => d.multi === 2 && !d.pierce)} visent les deux premiers, ${who((d) => d.multi === 3 && !d.pierce)} les trois premiers`,
         ],
-        ['Héros au sol', `L’ennemi le plus proche, à moins de ${FIGHT.reach} points de leur poste`],
-        ['[[up:ballista]]', 'L’ennemi le plus avancé, puis tout ce qui est sur la ligne'],
+        ['[[hero:kage]]', 'Ses deux shurikens partent ensemble vers l’ennemi le plus avancé, et le traversent'],
+        ['Héros au sol', `L’ennemi le plus proche, à moins de ${FIGHT.reach} points de leur place devant la porte`],
+        ['[[up:ballista]]', `L’ennemi le plus avancé, puis ceux qui sont sur la ligne, ${MACHINES.pierce} au plus en tout`],
         ['[[up:cannon]]', 'Le groupe le plus serré'],
-        ['[[hero:ombre]]', 'Son sort frappe l’ennemi qui a le plus de vie'],
+        ['[[hero:ombre]]', 'Son sort frappe l’ennemi à qui il reste le plus de vie'],
       ]),
       h('Les ennemis volants', 'volants', 'r_plume'),
       ul(
@@ -485,15 +489,16 @@ export const BATTLE: Page[] = [
         `${ENEMIES.filter((e) => e.alt && e.alt <= MELEE_REACH)
           .map((e) => `[[foe:${e.id}]]`)
           .join(', ')} et [[foe:vharaxis]] volent plus bas : eux restent à portée.`,
-        'Les **sorts** de tous vos héros touchent aussi les ennemis volants, même ceux des héros au sol.',
-        'Aucune mine n’explose sous un ennemi volant.',
+        `Les **sorts** d’attaque de vos héros au sol, eux, touchent tous les volants. Trois n’y peuvent rien : ${who((d) => d.skill.kind === 'bulwark')} protège, ${who((d) => d.skill.kind === 'frenzy')} ne renforce que ses coups, et le golem ${whose((d) => d.skill.kind === 'summonGolem')} ne les atteint pas.`,
+        `Les loups et les squelettes invoqués n’atteignent pas non plus ce qui vole au-dessus de ${MELEE_REACH} points.`,
+        'Un ennemi volant ne déclenche pas les mines, mais l’explosion d’une mine voisine peut l’atteindre.',
       ),
       h('Les ennemis', undefined, 'boss'),
       ul(
         'Ils attaquent le héros ou l’invocation qui leur barre la route. Sinon, ils vont au mur.',
         'Les volants sans arme de jet ignorent vos héros et filent droit au château.',
         'Ceux qui tirent visent vos héros au sol s’ils sont à portée, sinon le château.',
-        'Vos héros dans les tours et vos archers ne peuvent pas être blessés. Seules certaines [[boss-attaques|attaques de boss]] les étourdissent ou les ralentissent.',
+        'Vos héros dans les tours et vos archers ne peuvent pas être blessés. Certaines [[boss-attaques|attaques de boss]] étourdissent ou ralentissent vos héros, même dans les tours. Vos archers, jamais.',
       ),
       note('Les distances sont en **points** : l’écran fait 1 080 points de haut.'),
     ],
@@ -516,8 +521,11 @@ export const BATTLE: Page[] = [
         ),
         h('Les renforcer'),
         kv([
-          ['Dégâts', '[[up:arrow]], [[tal:t_archer]] et la [[col:caserne]]'],
-          ['Cadence', `[[up:rate]], et les passifs de ${who((d) => d.passiveId === 'archerRate' || d.passiveId === 'rate')}`],
+          [
+            'Dégâts',
+            `[[up:arrow]], [[tal:t_archer]], la [[col:caserne]], les passifs ${whose((d) => d.passiveId === 'allDmg')}, et [[cls:legendaire|deux légendaires]]`,
+          ],
+          ['Cadence', `[[up:rate]], et les passifs ${whose((d) => d.passiveId === 'archerRate' || d.passiveId === 'rate')}`],
           ['Nombre', '[[up:archers]], dans la limite du [[apparences|château]]'],
           ['Deux flèches', '[[up:multishot]]'],
         ]),
@@ -542,7 +550,8 @@ export const BATTLE: Page[] = [
         'Ils sautent devant la porte et retiennent les ennemis. Tant qu’ils tiennent, le mur respire.',
         'Ils ont une jauge de vie, et peuvent tomber.',
         `Un héros tombé revient au bout de **${FIGHT.fallen} secondes**, avec toute sa vie. Il n’est jamais perdu.`,
-        `Ils ne s’éloignent pas à plus de ${FIGHT.reach} points de leur poste, puis y retournent.`,
+        `Ils poursuivent les ennemis jusqu’à ${FIGHT.reach} points de leur place devant la porte, puis y retournent. Les sorts d’Isaure et d’Ombre peuvent les emmener plus loin.`,
+        'Un héros tombé compte toujours pour les [[synergies]], et son passif continue d’agir.',
       ),
       p(`Ce sont ${who((d) => d.role === 'melee')}.`),
       h('Dans les tours : à distance', 'tours', 'cls_archer'),
@@ -553,7 +562,7 @@ export const BATTLE: Page[] = [
       p(`Ce sont ${who((d) => d.role === 'ranged')}.`),
       h('Faut-il les deux ?'),
       p(
-        'Une armée sans mêlée laisse les ennemis arriver au mur. Une armée sans tireurs ne touche pas les chauves-souris ni les dragonnets, sauf avec les archers. Mélangez-les.',
+        'Une armée sans mêlée laisse les ennemis arriver au mur. Une armée sans tireurs n’a plus que les archers, la baliste, le canon et les sorts d’attaque contre les chauves-souris et les dragonnets. Mélangez-les.',
       ),
       cards('placer', 'sec:classes', 'sec:heros'),
     ],
@@ -574,7 +583,7 @@ export const BATTLE: Page[] = [
           l.map(({ c, u, d }) => [name[c.kind], `[[hero:${d.id}]]`, String(c.n), sec(u.life)]),
           [0.34, 0.28, 0.18, 0.2],
         ),
-        p('Leur force au combat, pour le héros tel que vous l’avez :'),
+        p('Leur force au combat, pour le héros tel que vous l’avez, ou au niveau 1 s’il n’est pas encore recruté :'),
         table(
           ['Créature', 'Vie', 'Dégâts par coup', 'Coups par seconde'],
           l.map(({ c, u, d }) => {
@@ -592,7 +601,7 @@ export const BATTLE: Page[] = [
         ),
         h('Les renforcer'),
         p(
-          `Le niveau du sort et du héros, [[tal:t_summon]], le passif de [[hero:zahra]] et [[cls:invocateur|deux invocateurs]] (+${pc(SYNERGY.invocateur)}).`,
+          `Le niveau du sort et du héros, [[tal:t_summon]], le passif de [[hero:zahra]] et [[cls:invocateur|deux invocateurs]] (+${pc(SYNERGY.invocateur)}). Tout ce qui renforce les [[up:heroDmg|dégâts du héros]] et la [[sort-niveaux|puissance des sorts]] compte aussi.`,
         ),
       ];
     },
@@ -657,7 +666,7 @@ export const BATTLE: Page[] = [
       p('La cadence est le nombre d’attaques par seconde. Doublez-la, et vous doublez les dégâts.'),
       h('En permanence'),
       kv([
-        ['Toute l’armée', `Passifs de ${who((d) => d.passiveId === 'rate')} : héros, archers, machines et invocations`],
+        ['Toute l’armée', `Passifs ${whose((d) => d.passiveId === 'rate')} : héros, archers, machines et invocations`],
         ['Archers du rempart', `[[up:rate]] et le passif d’[[hero:elwyn]]`],
         ['Héros à distance', `[[cls:archer|Deux archers]] : +${pc(SYNERGY.archer)}`],
         ['Un seul héros', 'Un équipement qui donne de la cadence : [[bonus-equip]]'],
@@ -669,7 +678,7 @@ export const BATTLE: Page[] = [
         ['[[hero:ragna]]', `Elle seule, pendant ${sec(FRENZY_TIME)}`],
       ]),
       note(
-        'Deux sorts de cadence pour toute l’armée ne s’ajoutent pas : le plus fort l’emporte. La frénésie de Ragna, elle, s’y ajoute.',
+        'Deux sorts de cadence pour toute l’armée ne s’ajoutent pas : le plus fort l’emporte. La frénésie de Ragna, elle, se multiplie avec.',
       ),
     ],
   },
@@ -684,7 +693,7 @@ export const BATTLE: Page[] = [
       p('×1, ×2 ou ×3, pendant la bataille. Tout accélère de la même façon : le résultat ne change pas.'),
       h('Enchaîner', 'enchainer', 'g_auto'),
       ul(
-        `Après une **victoire**, la bataille suivante part toute seule au bout de ${full(() => dec(FIGHT.next, 1))} seconde.`,
+        `Après une **victoire**, la bataille suivante part toute seule, ${full(() => dec(FIGHT.next, 1))} seconde après l’apparition du bilan.`,
         'Après une défaite, le jeu s’arrête sur le bilan : à vous de choisir entre vous renforcer et réessayer.',
         'Pour reprendre la main, coupez Enchaîner pendant la bataille, ou touchez « Au château » sur le bilan.',
       ),
@@ -693,6 +702,7 @@ export const BATTLE: Page[] = [
         'Après une victoire, vous restez **sur la même vague** au lieu de passer à la suivante.',
         'Avec Enchaîner, vous gagnez de l’or en boucle sur une vague facile.',
         'Ce réglage se trouve au camp, sous la prochaine vague.',
+        'Le bouton du bilan s’appelle toujours « Vague suivante », mais il relance la même vague.',
       ),
       h('Ce que rapporte une vague rejouée'),
       kv([
@@ -702,7 +712,10 @@ export const BATTLE: Page[] = [
         ['Objet', `${pc(REWARD.drop)} de chances, à partir de la vague ${REWARD.dropFrom}. Toujours un contre un boss`],
       ]),
       p('Détail : [[recompenses]].'),
-      note('Pour avancer vite : la vague la plus haute que vous gagnez **à coup sûr** est celle qui rapporte le plus.', 'gold'),
+      note(
+        'Pour gagner de l’or, rejouez la dernière **vague de boss** que vous gagnez à coup sûr. Elle rapporte souvent plus que les vagues ordinaires qui suivent, avec des cristaux et un objet en plus.',
+        'gold',
+      ),
     ],
   },
   {
@@ -726,7 +739,9 @@ export const BATTLE: Page[] = [
         h('Les gemmes, les cristaux et les objets'),
         p('Ils dépendent de la vague, et de si c’est la première fois : voir [[recompenses]].'),
         h('Les nouveautés'),
-        p('Le bilan annonce les héros, colonies et territoires que cette victoire débloque : voir [[deblocages]].'),
+        p(
+          'Le bilan annonce les héros, les colonies et les territoires que cette victoire débloque. Il ne dit rien des nouvelles améliorations : la liste complète est dans [[deblocages]].',
+        ),
       ];
     },
   },
@@ -740,11 +755,11 @@ export const BATTLE: Page[] = [
       p('La vague est perdue quand la vie du château atteint zéro.'),
       ul(
         '**Tout ce que vous possédez est gardé**, or ramassé pendant la bataille compris.',
-        `Vous recevez aussi ${pc(REWARD.defeat)} de la prime de la vague.`,
+        `Vous recevez aussi ${pc(REWARD.defeat)} de la prime de la vague, sans la multiplication par ${BOSS.gold} des vagues de boss.`,
         'Votre meilleure vague ne change pas, et vous pouvez réessayer aussitôt.',
       ),
       h('Abandonner une vague'),
-      p('Pause, puis « Abandonner la vague ». Vous gardez l’or déjà ramassé, sans la consolation.'),
+      p('Pause, puis « Abandonner la vague ». Le bouton agit tout de suite. Vous gardez l’or déjà ramassé, sans la consolation.'),
       h('Vous êtes bloqué ?', 'bloque', 'anvil'),
       ol(
         'Ouvrez le [[conseiller]] : il lit votre partie et dit quoi améliorer.',

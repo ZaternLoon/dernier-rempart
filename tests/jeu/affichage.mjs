@@ -3,6 +3,7 @@
 //   URL=http://localhost:5173/ node tests/jeu/affichage.mjs [état…]
 //   TAILLES=1280x720,844x390m   PHOTOS=dossier (une capture par état)   RELEVE=fichier.json   VOIES=3   PART=2/3 (deuxième tiers des états)
 import fs from 'fs';
+import { build } from 'esbuild';
 import { navigateur, ouvrir, partie, avancee, heros } from './outils.mjs';
 import { relever } from './mesures.mjs';
 
@@ -133,6 +134,21 @@ for (const w of [10, 20, 30, 40, 50, 60, 70]) etat('bataille_boss_' + w, avancee
 etat('bataille_boss_message', avancee({ wave: 40, best: 99 }), bat + `M.bus.bus.emit('boss', { def: M.waves.bossForWave(40), hp: 9.99e9, maxHp: 9.99e9, dead: false }); await dort(200); u.toast('Pas assez de mana', 'mana'); await pas(0.3);`);
 etat('bataille_boss_attaque', avancee({ wave: 40, best: 99 }), bat + `const bd = M.waves.bossForWave(40); u.hud.boss({ def: bd, hp: 5e9, maxHp: 9.99e9, dead: false }); u.caption('Armée des damnés'); await pas(0.5);`);
 
+// guide : chaque page mesurée d'un bout à l'autre, au milieu d'une partie, au premier jour pour les pages qui parlent du joueur, puis avec les plus grands nombres
+const livre = await build({ stdin: { contents: "export { PAGES } from './src/guide'", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error', define: { 'import.meta.env': '{}' } });
+globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+const { PAGES } = await import('data:text/javascript;base64,' + Buffer.from(livre.outputFiles[0].text).toString('base64'));
+for (const q of PAGES) {
+  const n = q.id.replace(/\W/g, '_');
+  etat('guide_' + n, avancee(), `livre('${q.id}');`);
+  etat('guidefin_' + n, fin(), `livre('${q.id}');`);
+  if (/^(sec|item|env|res|foe)/.test(q.id) === false) etat('guidedebut_' + n, debut(), `livre('${q.id}');`);
+}
+etat('guide_defile', avancee(), `livre('comparer'); await pas(0.3); u.book.sheet.by(-700);`);
+etat('guide_sur_menu', avancee(), `ouvre('equipements'); await attend(); livre('equip-regles');`);
+etat('guide_bataille', avancee(), `await combat(); livre('ecran-bataille');`);
+etat('titre_guide', avancee(), `titre(); P('Title').guide(); await pas(0.5);`);
+
 // ------------------------------------------------------------------ exécution
 // après une modification à chaud, Vite sert un module sous une autre adresse : on reprend celle que le jeu a chargée
 const PRET = `(async () => { const urls = performance.getEntriesByType('resource').map((r) => r.name), q = (p) => import(urls.find((n) => n.includes('/src/' + p + '.ts')) ?? '/src/' + p + '.ts');
@@ -150,12 +166,15 @@ const agir = (a) => `(async () => { ${AIDES} const u = P('Ui'), g = P('Game'), b
   const ouvre = (id, o) => u.open(id, o), attend = (k = 'menu') => jusqua(() => u[k]);
   // un vrai appui sur un onglet du menu ouvert
   const onglet = (i) => { const cherche = (o) => (o.cur !== undefined && o.list?.[2 * i]?.emit ? o : (o.list ?? []).map(cherche).find(Boolean)); cherche(u.menu.win).list[2 * i].emit('pointerup'); };
+  // page du guide, tous ses blocs posés et visibles
+  const livre = (id) => { window.__entier = null; if (u.book) u.book.visit(id); else u.guide(id); };
   const combat = async () => { g.launch(); await jusqua(() => b.phase === 'fight'); await pas(1.2, 16); };
   ${a}
   if (/ouvre\\(/.test(${JSON.stringify(a)})) await attend();
-  await pas(0.5); { const w = (u?.popup ?? u?.menu)?.win ?? u?.result?.o[1]; if (w) await jusqua(() => w.alpha === 1 && Math.abs(w.scaleX - 1) < 0.001); } // fenêtre entièrement ouverte
+  await pas(0.5); { const w = (u?.book ?? u?.popup ?? u?.menu)?.win ?? u?.result?.o[1]; if (w) await jusqua(() => w.alpha === 1 && Math.abs(w.scaleX - 1) < 0.001); } // fenêtre entièrement ouverte
   if (b?.phase === 'fight') { await dort(500); if (g.scene.isActive()) { g.scene.pause(); await jusqua(() => !g.scene.isActive()); } // les animations suivent l'horloge réelle
-  u.tweens.pauseAll(); } })()`;
+  u.tweens.pauseAll(); }
+  if (u?.book) { const k = u.book; await jusqua(() => { k.build(40); return !k.queue.length; }); await jusqua(() => !u.load.isLoading()); await pas(0.2); const y = k.sheet.content.y; if (!y) { k.sheet.content.list.forEach((o) => o.setVisible(true)); window.__entier = k.sheet; } } })()`;
 
 const b = await navigateur(), releve = [], rates = [];
 const voies = [];

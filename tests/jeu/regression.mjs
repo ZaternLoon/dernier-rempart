@@ -1,5 +1,10 @@
 // Campagne sur le vrai jeu, par clics : chaque scénario rejoue un défaut déjà corrigé ou un parcours essentiel.
 // URL=http://localhost:5173/ node tests/jeu/regression.mjs [scénario…]   (VOIES=4 : navigateurs en parallèle)
+import { build } from 'esbuild';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { pathToFileURL } from 'url';
 import { navigateur, ouvrir, partie, avancee, heros, vrai, egal, CLE } from './outils.mjs';
 
 const jeu = (f) => `(() => { const j = window.jeu, g = j.scene.getScene('Game'), u = j.scene.getScene('Ui'), b = g.battle; ${f} })()`;
@@ -375,6 +380,48 @@ const S = {
   },
   async tactile(b) {
     const J = await ouvrir(b, { w: 844, h: 390, mobile: true, save: partie({ wave: 2, best: 1 }) }); await J.pause(600); let q = await J.attendreTexte('Reprendre la garde'); await J.p.touchscreen.tap(q.x, q.y); await J.scene('Ui'); await J.pause(800); q = await J.attendreTexte('Combattre'); await J.p.touchscreen.tap(q.x, q.y); await phase(J, 'fight'); await J.avancer(8); q = await J.bouton('gear'); await J.p.touchscreen.tap(...q); await J.attendreTexte('Pause'); q = await J.attendreTexte('Reprendre'); await J.p.touchscreen.tap(q.x, q.y); await J.pause(300); vrai(!(await J.etat()).pauseJeu, 'reprise au doigt'); await ferme(J);
+  },
+  /** guide : ouvert de partout, liens, retour, recherche, touches, simulateurs, boutons vers le jeu, sans toucher à la partie */
+  async guide(b) {
+    const J = await ouvrir(b, { save: avancee() }), page = () => J.ev(jeu('return u.view.page;')), ouvert = () => J.ev(jeu('return !!u.reading;')), touche = async (k) => { await J.p.keyboard.press(k); await J.pause(350); };
+    // de l'écran-titre, sans lancer la partie
+    await J.pause(600); await J.cliquer('Guide'); await J.attendreTexte('Guide du Rempart'); await J.pause(300); await touche('Space'); vrai(await J.ev(() => window.jeu.scene.isActive('Title')), 'la partie attend la fin de la lecture'); await touche('Escape'); vrai(!(await J.voit('Guide du Rempart')), 'guide du titre fermé');
+    await J.entrer(); const avant = await J.sauve(); await J.cliquer('Guide'); await J.attendreTexte('Guide du Rempart'); await J.pause(400); egal(await page(), 'accueil', 'première page');
+    // sommaire, carte, page suivante, retour
+    await J.cliquer('Les héros'); await J.pause(400); egal(await page(), 'sec:heros', 'sommaire'); await touche('ArrowRight'); await touche('ArrowRight'); const p2 = await page(); vrai(p2 !== 'sec:heros', 'page suivante'); await touche('Backspace'); await touche('Backspace'); egal(await page(), 'sec:heros', 'retour'); await touche('Home'); egal(await page(), 'accueil', 'touche Origine');
+    // recherche : Échap ne ferme qu'elle ; Entrée ouvre le premier résultat
+    await touche('r'); await J.p.keyboard.type('gorrak'); await J.pause(300); await touche('Escape'); vrai(await ouvert(), 'Échap ne ferme que la recherche'); egal(await page(), 'accueil', 'page gardée'); await touche('r'); await J.p.keyboard.press('Control+A'); await J.p.keyboard.type('etoil'); await J.pause(300); await touche('Enter'); egal(await page(), 'etoiles', 'recherche sans accent');
+    // simulateur : la valeur change, la partie non ; la page et le réglage restent après un redimensionnement
+    await J.ev(jeu("u.book.visit('up:castle');")); await J.pause(900); await J.ev(jeu("u.book.visit('up:castle', 'niveaux');")); await J.pause(700); const lu = async () => (await J.textes('Ui')).filter((t) => /points de vie$/.test(t.t)).map((t) => t.t).join('|'), v0 = await lu(), plus = (await J.textes('Ui')).filter((t) => t.t === '+10')[0]; await J.clic(plus.x, plus.y); await J.pause(300); const v1 = await lu(); vrai(v1 && v1 !== v0, `simulateur : ${v0} puis ${v1}`);
+    await J.taille(1000, 720); await J.pause(600); egal(await page(), 'up:castle', 'page gardée au redimensionnement'); vrai(await ouvert(), 'guide rouvert'); await J.taille(1280, 720); await J.pause(500);
+    // bouton vers le jeu, puis « ? » d'un menu, qui revient à ce menu
+    await J.ev(jeu("u.book.visit('sec:equipement');")); await J.ev(jeu("u.book.visit('equip-regles');")); await J.pause(600); await touche('End'); for (let i = 0; i < 6; i++) await touche('PageDown'); await J.cliquer('Ouvrir les équipements'); await J.pause(700); vrai(!(await ouvert()) && (await J.etat()).menu, 'menu ouvert à la place du guide');
+    await J.cliquer('?'); await J.pause(700); egal(await page(), 'equip-regles', 'aide du menu Équipements'); await touche('Escape'); vrai(!(await ouvert()) && (await J.etat()).menu, 'retour au menu'); await touche('Escape'); await J.quand(() => !window.jeu.scene.getScene('Ui').menu, null, 20000);
+    // la liste du menu ne défile pas sous le guide
+    await J.pause(500); await J.cliquer('Héros'); await J.quand(() => !!window.jeu.scene.getScene('Ui').menu); await J.pause(900); const bas = () => J.ev(jeu('const y = []; const f = (o) => { if (o.type === "Container") { y.push(Math.round(o.y)); o.list.forEach(f); } }; f(u.menu.win); return y.join();')), y0 = await bas(); await touche('g'); vrai(await ouvert(), 'touche G'); await J.p.mouse.move(700, 450); for (let i = 0; i < 4; i++) { await J.p.mouse.wheel(0, 300); await J.pause(60); } await J.pause(200); egal(await bas(), y0, 'menu immobile sous le guide'); await touche('g'); vrai(!(await ouvert()), 'G referme'); await touche('Escape'); await J.quand(() => !window.jeu.scene.getScene('Ui').menu, null, 20000);
+    const apres = await J.sauve(), net = (q) => JSON.stringify({ ...q, time: 0, stats: { ...q.stats, time: 0 }, stock: 0, res: { ...q.res, gold: 0 } }); egal(net(apres), net(avant), 'partie inchangée par la lecture');
+    // en bataille : la pause tient, sans bouton vers les menus
+    await combattre(J); await J.pause(500); await touche('Escape'); await J.attendreTexte('Pause'); await J.cliquer('Guide'); await J.pause(600); vrai(await ouvert(), 'guide en pause'); await J.ev(jeu("u.book.visit('equip-regles');")); await J.pause(800); vrai(!(await J.voit('Ouvrir les équipements')), 'pas de menu en bataille'); await touche('Escape'); const e = await J.etat(); vrai(!(await ouvert()) && e.pauseJeu, 'toujours en pause'); await J.cliquer('Reprendre'); await J.pause(300); vrai(!(await J.etat()).pauseJeu, 'bataille reprise'); await ferme(J);
+  },
+  /** ce que le guide promet en bataille : calcul des dégâts coup par coup, départ, chute d'un héros, soins, boss */
+  async guide_en_bataille(b) {
+    const f = path.join(os.tmpdir(), `dr-coup-${process.pid}.mjs`); await build({ stdin: { contents: "export { blow } from './src/guide/pages/battle'; export { ENEMIES, BOSSES } from './src/data/enemies'; export { RULES, FIGHT, BOSS, EDGE, SIDE_BLOW } from './src/config/balance'; export { SKILL } from './src/data/bossSkills';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: f, logLevel: 'error', define: { 'import.meta.env': '{}' } });
+    globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} }; const G = await import(pathToFileURL(f).href); fs.rmSync(f, { force: true });
+    const T = ['aldric', 'elwyn', 'voltar', 'maelys', 'pyra', 'nivea'], J = await ouvrir(b, { save: avancee({ heroes: heros(T), slots: T, settings: { ...partie().settings, numbers: false, shake: false } }) }); await J.entrer(); await combattre(J);
+    const E = ['physique', 'feu', 'glace', 'foudre', 'arcane', 'sacre', 'ombre', 'poison'];
+    const r = await J.ev(jeu(`o0 = { mana: b.mana / b.army.mana, pv: b.hp / b.army.castleHp, recharge: b.heroes.map((h) => h.skillCd / h.st.cd) }; ${BANC}
+        o.depart = o0; const L = ${JSON.stringify(G.ENEMIES)}, B = ${JSON.stringify(G.BOSSES)}, pose = (d, x) => { const e = new E(b, { ...d, id: def.id, skills: d.skills?.filter((k) => k !== 'summon') } /* dessin déjà chargé, sans renforts */, b.wave, false, x), u = e.update.bind(e); e.hp = e.maxHp = 1e12; e.speed = 0; e.update = (dt) => { u(dt); e.x = x; }; b.enemies.push(e); return e; };
+        o.coups = []; for (const d of L) { vide(); const e = pose(d, 1200); for (const elem of ${JSON.stringify(E)}) for (const pierce of [0, 0.3, 0.6, 1]) for (const et of [0, 1, 2, 3]) { e.hp = 1e12; e.freeze = et & 1 ? 1 : 0; e.warded = et & 2 ? 1 : 0; b.hurt(e, 1e6, { elem, pierce, crit: 0 }); o.coups.push([d.id, elem, pierce, et, 1e12 - e.hp]); } }
+        b.heroes.forEach((h) => { h.sort = h.skillCd; }); vide(); { const h = H('aldric'); b.hurtAlly(h, 1e12); let n = 0; while (h.dead && n < 1200) { pas(1 / 60); n++; } o.chute = n / 60; o.vie = h.hp / h.maxHp; }
+        vide(); { const c = pose(L.find((d) => d.id === 'orc_shaman'), 1300), q = pose(L.find((d) => d.id === 'goblin'), 1400); b.heroes.forEach((h) => { h.update = () => {}; }); q.hp = 5e11; let t1 = 0, t2 = 0, v = q.hp; for (let i = 0; i < 900 && !t2; i++) { pas(1 / 60); if (q.hp > v) { if (t1) t2 = i; else { t1 = i; o.soin = (q.hp - v) / q.maxHp; } v = q.hp; } } o.rythme = (t2 - t1) / 60; }
+        vide(); { const c = pose(L.find((d) => d.id === 'troll'), 1300); c.hp = 5e11; pas(1); const a = c.hp; pas(2); o.regen = (c.hp - a) / c.maxHp / 2; c.burns.add(3, 1, H('pyra').st); const z = c.hp; pas(2); o.brule = c.hp <= z; }
+        o.boss = {}; for (const d of B) { vide(); const e = pose(d, 1500); const l = []; let p = e.bossT, k = 0; b.hp = b.army.castleHp = 1e15; for (let i = 0; i < 60 * 40; i++) { pas(1 / 60); if (e.bossT > p) l.push(i / 60); p = e.bossT; [...b.enemies].forEach((q) => { if (q !== e) q.destroy(); }); b.enemies = [e]; if (i === 60 * 24) e.hp = e.maxHp * 0.3; } o.boss[d.id] = l; }
+        Math.random = alea; return o;`).replace('o0 =', 'const o0 ='));
+    const pres = (v, w, m, e = 0.02) => vrai(Math.abs(v - w) <= e * Math.max(0.001, Math.abs(w)), `${m} : ${v} au lieu de ${w}`);
+    egal(r.depart.mana, 1, 'mana plein au départ'); egal(r.depart.pv, 1, 'château intact au départ'); r.depart.recharge.forEach((q) => vrai(q <= G.FIGHT.cooldown && q > G.FIGHT.cooldown - 0.08 /* le temps de lire */, 'recharge au départ : ' + q));
+    for (const [id, elem, pierce, et, v] of r.coups) pres(v, G.blow({ dmg: 1e6, elem, foe: G.ENEMIES.find((e) => e.id === id), pierce, frozen: !!(et & 1), ward: !!(et & 2) }).total, `coup ${elem} sur ${id} (armure ignorée ${pierce}, état ${et})`, 0.001); egal(r.coups.length, G.ENEMIES.length * 128, 'coups essayés');
+    pres(r.chute, G.FIGHT.fallen, 'retour d’un héros tombé', 0.02); egal(r.vie, 1, 'revenu en pleine forme'); pres(r.soin, G.RULES.heal, 'soin du chaman'); pres(r.rythme, G.RULES.healEvery, 'rythme du chaman', 0.03); pres(r.regen, G.RULES.regen, 'régénération'); vrai(r.brule, 'la brûlure arrête la régénération');
+    for (const [id, l] of Object.entries(r.boss)) { pres(l[0], G.BOSS.first, id + ' : première attaque spéciale', 0.02); pres(l[1] - l[0], G.BOSS.every, id + ' : attente', 0.25); pres(l.at(-1) - l.at(-2), G.BOSS.rageEvery, id + ' : enragé', 0.25); } console.log('      boss', JSON.stringify(Object.fromEntries(Object.entries(r.boss).map(([k, l]) => [k, l.map((q) => +q.toFixed(1))])))); await ferme(J);
   },
 };
 

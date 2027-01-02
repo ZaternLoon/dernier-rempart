@@ -9,6 +9,8 @@
 //   proportions    une image est étirée
 //   hors écran     un texte ou un bouton sort de l'écran
 //   illisible      un texte fait moins de 9 px (arrondis) à l'écran
+//   coupé          un texte ou un bouton dépasse sur le côté de la liste qui le porte
+// `window.__entier` désigne une liste à mesurer sur toute sa longueur, comme si l'écran était assez haut (pages du guide).
 // Puis chaque infobulle accessible est ouverte et mesurée à son tour (une même bulle au même endroit ne l'est qu'une fois).
 export function relever() {
   const j = window.jeu, W = j.scale.width, H = j.scale.height, ecran = j.canvas.getBoundingClientRect().height / H;
@@ -40,7 +42,7 @@ export function relever() {
     const a = al * o.alpha, m = o.getWorldTransformMatrix(), t = o.type, k = ++ordre;
     if (o.input?.enabled && window.M?.tips.tipOf(o)) L.push({ k, g: 'aide', o, r: coupe(rect(o, m), clip), btn, anc });
     if (o.thumb && o.content) { // zone défilante
-      const z = [m.tx, m.ty, m.tx + o.w * m.scaleX, m.ty + o.h * m.scaleY];
+      const z = [m.tx, m.ty, m.tx + o.w * m.scaleX, o === window.__entier ? 1e6 : m.ty + o.h * m.scaleY];
       visite(o.content, a, z, btn, [...anc, k]); visite(o.thumb, a, clip, btn, [...anc, k]); return;
     }
     if (o.list) {
@@ -92,7 +94,7 @@ export function relever() {
   const voisine = (a, q) => a.n !== '?' && (/^(icons|faces|skills)$/.test(q.key) || /^(round|check|pin|dot|knob)/.test(q.n)) && !(porte.has(a.anc.at(-1)) && a.anc.at(-1) === q.anc.at(-1) && L.nb[a.anc.at(-1)] <= 12);
   // sur une ligne à demi défilée, seule la partie visible compte face au cadre qui entoure la liste
   const vu = (a, f) => (a.clip && f.clip !== a.clip ? a.r : a.plein);
-  const sort = (a, f) => { const r = vu(a, f); return Math.max(f.dedans[0] - r[0], f.dedans[1] - r[1], r[2] - f.dedans[2], r[3] - f.dedans[3]); };
+  const sort = (a, f) => { const r = vu(a, f); if (a.clip?.[3] === 1e6 && f.clip !== a.clip) return Math.max(f.dedans[0] - r[0], r[2] - f.dedans[2]); return Math.max(f.dedans[0] - r[0], f.dedans[1] - r[1], r[2] - f.dedans[2], r[3] - f.dedans[3]); };
   const textes = T.filter((q) => q.g === 'texte'), cadres = T.filter((q) => q.g === 'cadre'), boutons = T.filter((q) => q.g === 'bouton'), images = T.filter((q) => q.g === 'image');
   textes.forEach((a, i) => {
     for (const b of textes.slice(i + 1)) { const [x, y] = croise(a.r, b.r); if (x > 2 && y > 2) dit('texte/texte', a.n, b.n, Math.min(x, y), a.r); }
@@ -102,12 +104,14 @@ export function relever() {
     for (const q of images) { if (!voisine(a, q)) continue; const [x, y] = croise(a.r, q.r); if (x > 3 && y > 3) dit('texte/image', a.n, q.key + '/' + q.n, Math.min(x, y), a.r); }
     for (const b of boutons) if (a.btn !== b) { const [x, y] = croise(a.r, b.r); if (x > 2 && y > 2) dit('texte/bouton', a.n, b.n, Math.min(x, y), a.r); }
     if (!a.clip && (a.r[0] < 2 || a.r[1] < 2 || a.r[2] > W - 2 || a.r[3] > H - 2)) dit('hors écran', a.n, '', Math.max(-a.r[0], -a.r[1], a.r[2] - W, a.r[3] - H), a.r);
+    if (a.clip && (a.plein[0] < a.clip[0] - 2 || a.plein[2] > a.clip[2] + 2)) dit('coupé', a.n, '', Math.max(a.clip[0] - a.plein[0], a.plein[2] - a.clip[2]), a.r);
     if (a.px < 8.6) dit('illisible', a.n, '', a.px, a.r);
     if (a.serre < 0.72) dit('écrasé', a.n, '', a.serre * 100, a.r);
   });
   boutons.forEach((a, i) => {
     for (const b of boutons.slice(i + 1)) { const [x, y] = croise(a.r, b.r); if (x > 1 && y > 1) dit('boutons', a.n, b.n, Math.min(x, y), a.r); }
-    if (a.r[0] < 0 || a.r[1] < 0 || a.r[2] > W || a.r[3] > H) dit('hors écran', a.n, 'bouton', 0, a.r);
+    if (a.r[0] < 0 || a.r[1] < 0 || a.r[2] > W || (a.r[3] > H && a.clip?.[3] !== 1e6)) dit('hors écran', a.n, 'bouton', 0, a.r);
+    if (a.clip && (a.plein[0] < a.clip[0] - 2 || a.plein[2] > a.clip[2] + 2)) dit('coupé', a.n, 'bouton', 0, a.r);
   });
   const petits = [...boutons.filter((b) => !b.rond), ...cadres.filter((c) => !c.btn && /^(inset|plate|bar_back|slot|parch)/.test(c.n)), ...images.filter((q) => !q.btn && /^(slot_|check_|round_)/.test(q.n))];
   for (const a of petits) {
