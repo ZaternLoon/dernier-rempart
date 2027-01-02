@@ -24,21 +24,21 @@
 
 Votre château est la dernière défense du royaume. Les archers tirent seuls depuis les remparts. À vous de choisir les héros à poster dans les tours, de lancer leurs sorts au bon moment et de dépenser l'or gagné pour tenir une vague de plus.
 
-- **66 héros, 10 classes.** Chacun a son illustration, ses animations, son arme et sa compétence.
+- **66 héros, 10 classes.** Chacun a son illustration, ses animations, sa compétence et son passif.
 - **52 ennemis et 7 boss.** Gobelins, trolls, vampires, yétis, dragons d'os, puis des géants aux attaques dévastatrices.
 - **6 territoires.** Prairie du Rempart, Bois Flamboyant, Dunes d'Ambre, Marches Gelées, Marais des Soupirs et Terres de Cendre.
 - **Un château qui grandit.** Six apparences, du petit fort de pierre à la citadelle aux toits d'or, avec des dégâts visibles au combat. Baliste, canon et mines le défendent avec vous.
 - **81 équipements, 5 raretés.** À trouver, à forger et à fusionner. La fiche de chaque objet montre ce qu'il change pour le héros choisi, avant et après.
 - **Une progression continue.** 15 améliorations, 12 talents, des succès et 8 colonies à fonder. La garnison et les colonies travaillent aussi quand le jeu est fermé, jusqu'à 10 heures.
 - **Des chiffres clairs.** Touchez un nombre abrégé, ou passez la souris dessus, pour lire sa valeur complète. Ce qu'un sort ou un objet annonce est ce qui se passe en bataille.
-- **Un guide complet dans le jeu.** Plus de 360 pages, présentées juste en dessous.
+- **Un guide complet dans le jeu.** Plus de 360 pages en tout, présentées juste en dessous.
 - **Une bande-son originale.** 5 musiques et 44 effets sonores.
 
 ## Le Guide du Rempart
 
 Tout le jeu est expliqué dans le jeu. Le guide s'ouvre depuis l'écran-titre, le camp ou la pause, et le « ? » en haut des menus mène à la page qui en parle.
 
-- **Une page pour chaque chose.** Héros, ennemis, boss, équipements, améliorations, talents, colonies et territoires.
+- **Une page pour chaque chose.** Héros, équipements, améliorations, talents, colonies et territoires. Chaque ennemi et chaque boss a aussi la sienne : elle s'ouvre quand vous l'avez croisé.
 - **Des pas à pas pour débuter.** Les dix premières vagues, les sorts, le placement des héros, la sauvegarde.
 - **Des outils.** Un explorateur de vagues, des simulateurs, la comparaison de deux héros, et un conseiller qui lit votre partie et vous dit quoi faire.
 - **Une recherche.** Quelques lettres suffisent, même sans accent.
@@ -48,7 +48,7 @@ Tout le jeu est expliqué dans le jeu. Le guide s'ouvre depuis l'écran-titre, l
 | ![Accueil du guide](docs/captures/guide-accueil.jpg) | ![Page du guide sur Pyra](docs/captures/guide-heros.jpg) |
 | **Accueil** : tous les sujets et la recherche | **Fiche de héros** : tout savoir avant de recruter |
 | ![Explorateur de vagues](docs/captures/guide-vagues.jpg) | ![Conseiller du guide](docs/captures/guide-conseiller.jpg) |
-| **Explorateur** : les ennemis de chaque vague, à l'avance | **Conseiller** : ce que vous pouvez faire maintenant |
+| **Explorateur** : les ennemis de chaque vague, à l'avance. Ceux que vous n'avez jamais croisés restent inconnus | **Conseiller** : ce que vous pouvez faire maintenant |
 
 ## Installer le jeu sur Android
 
