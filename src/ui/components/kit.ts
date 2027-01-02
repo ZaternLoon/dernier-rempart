@@ -59,6 +59,8 @@ export const fitBox = (t: Phaser.GameObjects.Text, w: number, h: number) => {
   for (let z = parseFloat(String(t.style.fontSize)); t.height > h && z > 11; z -= 0.5) t.setFontSize(z);
   return fit(t, w);
 };
+/** Le nom commence par une capitale accentuée, plus haute que les autres : à écrire un peu plus petit et plus bas. */
+export const tall = (t: string) => /^[ÀÂÇÉÈÊËÎÏÔÛ]/.test(t);
 /** Empile des textes à partir de `y`, d'après leur hauteur réelle ; renvoie le bas du dernier. */
 export const stack = (y: number, gap: number, ...l: Phaser.GameObjects.Text[]) => {
   for (const t of l) {

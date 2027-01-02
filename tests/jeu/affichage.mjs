@@ -12,7 +12,7 @@ const filtre = process.argv.slice(2);
 const PHOTOS = process.env.PHOTOS;
 
 // ------------------------------------------------------------------ parties préparées
-const TOUS = 'aldric brunhart kenji odrak elwyn sylvan fauvel ignis nivea voltar pyra astraea godefroy gaspard ombre vipere kage koru isaure mirabel gromm anselme celeste maelys seraphine auguste zahra mortis morwen ragna sigrun artheon drakonis'.split(' ');
+const TOUS = [...fs.readFileSync('src/data/heroes.ts', 'utf8').matchAll(/^    id: '(\w+)',$/gm)].map((m) => m[1]);
 const riche = { gold: 9.99e13, gems: 999999, crystals: 888888, stardust: 777777 };
 const fin = (o = {}) => avancee({ res: riche, wave: 199, best: 198, heroes: heros(TOUS, 248, 4, 48), upgrades: { castle: 320, arrow: 320, regen: 60, mana: 60, manaRegen: 60, rate: 60, archers: 8, multishot: 30, ballista: 90, cannon: 90, bombs: 90, heroDmg: 200, heroHp: 200, crit: 40, gold: 100 }, colonies: { ferme: 49, caserne: 49, marche: 49, mine: 49, cristal: 49, academie: 49, forge: 49, observatoire: 49 }, seen: undefined, ...o });
 const debut = (o = {}) => partie({ tuto: 99, ...o });
@@ -59,7 +59,7 @@ etat('talents_milieu', avancee({ talents: { t_archer: 3, t_melee: 2, t_skill: 4,
 etat('talents_max', fin({ best: 400, talents: Object.fromEntries(TAL.map((t) => [t, 99])) }), `ouvre('competences');`);
 const sorts = `ouvre('competences'); await attend(); onglet(1);`;
 etat('sorts_debut', debut(), sorts);
-for (let i = 0; i < 6; i++) etat('sorts_fin_' + i, fin(), sorts + `u.menu.list.by(${-i * 540});`);
+for (let i = 0; i < 12; i++) etat('sorts_fin_' + i, fin(), sorts + `u.menu.list.by(${-i * 540});`);
 // améliorations
 for (let t = 0; t < 4; t++) {
   etat('ameliorations_debut_' + t, debut(), `ouvre('ameliorations', ${t});`);
@@ -69,7 +69,7 @@ for (let t = 0; t < 4; t++) {
 }
 // équipements
 etat('equipements_vide', debut(), `ouvre('equipements');`);
-for (let i = 0; i < 48; i++) {
+for (let i = 0; i < 81; i++) {
   const r = ['legendaire', 'commun', 'mythique', 'epique', 'rare'][i % 5], n = [29, 1, 30, 12, 28][i % 5];
   etat('equipements_' + i, fin(), `M.save.S().items = (${objets})('${r}', ${n}); const q = M.save.S().items[${i}]; if (${i % 2}) M.save.S().heroes.seraphine.gear[M.equip.EQUIP[q.base].slot] = q.uid; ouvre('equipements', { hero: 'seraphine' }); u.menu.sel = q.uid; u.menu.all();`);
 }
@@ -92,7 +92,7 @@ etat('succes_finis', fin(), `for (const a of M.ach.ACHIEVEMENTS) M.save.S().ach[
 etat('chroniques_debut', debut(), `ouvre('statistiques');`);
 etat('chroniques_fin', fin({ stats: { ...partie().stats, kills: 9.99e8, bosses: 99999, gold: 9.99e14, waves: 99999, defeats: 99999, skills: 9.99e8, merges: 99999, chests: 99999, crits: 9.99e9, maxHit: 9.99e14, arrows: 9.99e9, damage: 9.99e17, time: 999 * 3600 + 59 * 60 } }), `ouvre('statistiques');`);
 etat('bestiaire_debut', debut(), `ouvre('statistiques'); await attend(); onglet(1);`);
-for (let i = 0; i < 5; i++) etat('bestiaire_fin_' + i, fin(), `M.save.S().seen = [...M.enemies.ENEMIES, ...M.enemies.BOSSES].map((e) => e.id); ouvre('statistiques'); await attend(); onglet(1); u.menu.body.list[0].by(${-i * 620});`);
+for (let i = 0; i < 10; i++) etat('bestiaire_fin_' + i, fin(), `M.save.S().seen = [...M.enemies.ENEMIES, ...M.enemies.BOSSES].map((e) => e.id); ouvre('statistiques'); await attend(); onglet(1); u.menu.body.list[0].by(${-i * 620});`);
 etat('parametres', avancee(), `ouvre('parametres');`);
 for (let i = 0; i < 4; i++) etat('journal_' + i, avancee(), `ouvre('journal', { at: 0 }); await attend(); u.menu.page.by(${-i * 480});`);
 for (const at of [1, 2]) for (let i = 0; i < 4; i++) etat(`journal_ancien_${at}_${i}`, avancee(), `ouvre('journal', { at: ${at} }); await attend(); u.menu.page.by(${-i * 480});`);
@@ -111,7 +111,7 @@ etat('absence_or', debut(), `u.pop(new M.popups.OfflinePopup(u, { sec: 7384, cos
 etat('absence_tout', debut(), `u.pop(new M.popups.OfflinePopup(u, { sec: 43199, cost: { gold: 9.99e13, gems: 99, crystals: 99900, stardust: 88800 } }));`);
 etat('tresor_1', debut(), `u.pop(new M.popups.RevealPopup(u, [{ uid: 1, base: Object.keys(M.equip.EQUIP)[0], rarity: 'mythique', lvl: 1 }])); await pas(2); await dort(1100);`);
 etat('tresor_4', debut(), `const k = Object.keys(M.equip.EQUIP).slice(9, 13); u.pop(new M.popups.RevealPopup(u, k.map((base, i) => ({ uid: i + 1, base, rarity: ['epique', 'legendaire', 'epique', 'mythique'][i], lvl: 1 })))); await pas(2); await dort(1400);`);
-for (let i = 0; i < 16; i++) etat('tresor_3_' + i, debut(), `const k = Object.keys(M.equip.EQUIP).slice(${i * 3}, ${i * 3 + 3}); u.pop(new M.popups.RevealPopup(u, k.map((base, i) => ({ uid: i + 1, base, rarity: ['commun', 'legendaire', 'epique'][i], lvl: 1 })))); await pas(2); await dort(1100);`);
+for (let i = 0; i < 27; i++) etat('tresor_3_' + i, debut(), `const k = Object.keys(M.equip.EQUIP).slice(${i * 3}, ${i * 3 + 3}); u.pop(new M.popups.RevealPopup(u, k.map((base, i) => ({ uid: i + 1, base, rarity: ['commun', 'legendaire', 'epique'][i], lvl: 1 })))); await pas(2); await dort(1100);`);
 for (const h of TOUS) etat('recrue_' + h, debut(), `M.assets.need(u, () => { M.assets.loadPortrait(u, '${h}'); M.assets.loadCard(u, M.heroes.HERO['${h}'].cls); }, () => u.pop(new M.popups.RecruitPopup(u, '${h}')), () => {}); await attend('popup');`);
 const bilan = (r, w, g) => `g.outcome = { wave: ${w}, gold: ${g}, reward: ${r} }; u.report(); await pas(1);`;
 etat('bilan_simple', debut(), bilan(`{ wave: 1, first: false, gold: 45, cost: {}, items: [], unlocked: [], colonies: [] }`, 1, 45));

@@ -221,28 +221,25 @@ export class StatsMenu extends Menu {
           78,
         ),
       ];
-      if (seen)
-        t.push(
-          fitBox(
-            txt(
-              s,
-              158,
-              0,
-              [
-                e.weak ? 'Faible : ' + ELEMENT[e.weak].name : '',
-                e.resist ? 'Résiste : ' + ELEMENT[e.resist].name : '',
-                ...traitsOf(e).map((t) => t.name),
-              ]
-                .filter(Boolean)
-                .map((t) => t.replace(/ /g, '\u00a0')) // jamais de coupure au milieu d'un trait
-                .join('   '),
-              17,
-              { ox: 0, align: 'left', color: '#ffd98a', stroke: 3, wrap: phone() ? cw - 180 : undefined },
-            ),
-            cw - 180,
-            78,
-          ),
+      if (seen) {
+        const marks = txt(
+          s,
+          158,
+          0,
+          [
+            e.weak ? 'Faible : ' + ELEMENT[e.weak].name : '',
+            e.resist ? 'Résiste : ' + ELEMENT[e.resist].name : '',
+            ...traitsOf(e).map((t) => t.name),
+          ]
+            .filter(Boolean)
+            .map((t) => t.replace(/ /g, '\u00a0')) // jamais de coupure au milieu d'un trait
+            .join('   '),
+          17,
+          { ox: 0, align: 'left', color: '#ffd98a', stroke: 3, wrap: phone() ? cw - 180 : undefined },
         );
+        if (marks.width > (cw - 180) * 1.25) marks.setWordWrapWidth(cw - 180); // trop long pour se resserrer : deux lignes
+        t.push(fitBox(marks, cw - 180, 78));
+      }
       stack((rh - t.reduce((a, q) => a + q.displayHeight - 4, 4)) / 2, -4, ...t);
       c.add([f, ...t]);
       sc.content.add(c);

@@ -8,7 +8,7 @@ import { HIGH, passiveNotes } from '../../systems/spells';
 import { heroAvailable, heroStats, slotCount, synergies } from '../../systems/stats';
 import { levelHero, place, recruit, starHero } from '../../systems/economy';
 import { dec, full, num, pct } from '../../utils/format';
-import { Box, Button, fit, icon, img, itemSlot, phone, quote, slice, stack, stars, tallest, title, txt } from '../components/kit';
+import { Box, Button, fit, icon, img, itemSlot, phone, quote, slice, stack, stars, tall, tallest, title, txt } from '../components/kit';
 import { heroArt, heroCard } from '../components/hero';
 import { Line, Tip, costTip, itemTip, price, spellTip, tip, tipZone } from '../tips';
 import { Menu, kv } from './menu';
@@ -172,7 +172,8 @@ export class HeroesMenu extends Menu {
         'ribbon_' + (d.rarity === 'legendaire' || d.rarity === 'mythique' ? 'gold' : 'blue'),
       ),
     );
-    c.add(fit(title(s, W / 2, foot + 5.5, d.name, 34), W - 190));
+    const high = tall(d.name);
+    c.add(fit(title(s, W / 2, foot + (high ? 8 : 5.5), d.name, high ? 30 : 34), W - 190));
     c.add(fit(txt(s, W / 2, foot + 63, d.title, 21, { color: '#e6d8f4' }), W - 120));
     const rt = txt(s, 48, 46, RARITY[d.rarity].name, 21, { ox: 0, color: RARITY[d.rarity].css });
     const ct = txt(s, W - 84, 46, CLASS_INFO[d.cls].name, 20, { ox: 1 });

@@ -9,7 +9,9 @@ from prep import protect
 
 W, OUT = sys.argv[1], sys.argv[2]
 ENVS = dict(prairie=21, automne=3, desert=5, neige=8, marais=4, cendres=6)
-HEADS = dict(wolf=(235, 350, 190), slime=(512, 520, 440), bat=(280, 390, 250), spider=(345, 540, 240), drake=(240, 365, 215), arachnea=(370, 490, 250), fenryr=(245, 345, 200), vharaxis=(255, 355, 225))
+HEADS = dict(wolf=(235, 350, 190), slime=(512, 520, 440), bat=(280, 390, 250), spider=(345, 540, 240), drake=(240, 365, 215), arachnea=(370, 490, 250), fenryr=(245, 345, 200), vharaxis=(255, 355, 225),
+             crabe=(523, 437, 205), sanglier=(252, 367, 213), feufollet=(427, 715, 245), mimique=(405, 320, 256), oeil=(288, 448, 256), belier=(215, 565, 185), hydre=(320, 330, 245),
+             scorpion=(469, 590, 190), manticore=(245, 455, 230), dragon_os=(230, 380, 210), horreur=(405, 427, 262))
 BOSS = 'gorrak arachnea fenryr vharaxis necrothus malgorth titanoth'.split()
 NAMES = [os.path.basename(f)[:-5] for f in sorted(glob.glob(f'{W}/paint/*.json'))]
 HEROES = 'aldric isaure godefroy kenji elwyn gaspard maelys pyra ignis nivea voltar mirabel brunhart ragna koru ombre vipere kage sylvan zahra gromm celeste anselme fauvel auguste seraphine mortis morwen sigrun drakonis artheon astraea odrak'.split()
