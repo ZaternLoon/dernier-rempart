@@ -115,6 +115,7 @@ Le guide est un petit site dans le jeu : 363 pages réparties en parties, des li
 - Un héros, un ennemi, un objet, un talent, une amélioration, une colonie ou un territoire ajouté aux tables reçoit sa page tout seul. `npm test` signale ce qui manque autour : conseil, explication, icône.
 - Le guide suit la règle des statistiques annoncées : un nombre se lit là où le combat le lit. `tests/guide.mjs` refuse tout nombre écrit à la main, sauf ceux de sa liste `JUSTES`, qui vérifie chacun contre les règles du jeu.
 - `MENU_PAGE` (`guide/index.ts`) relie chaque menu à la page qu'ouvre son « ? ». Un menu peut préciser la sienne avec `topic`.
+- Un ennemi ou un boss jamais croisé reste inconnu partout, guide compris. `systems/bestiary.ts` est la seule source : `met` (l'a-t-on croisé ?), `meet` (il entre en bataille), `known` et `listFoes` (les noms que l'on peut écrire, et le nombre des autres). Une page cachée répond à `hidden()`, un passage caché à `secret()`. Un texte, un conseil ou une astuce ne nomme donc jamais un ennemi en dur : `tests/guide.mjs` relit tout le guide avec plusieurs bestiaires incomplets.
 - Ouvrir ou lire le guide n'écrit jamais dans la sauvegarde.
 
 ## Équilibrage

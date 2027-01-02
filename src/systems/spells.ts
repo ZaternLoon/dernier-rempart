@@ -220,20 +220,20 @@ export function spellNotes(h: HeroStats): string[] {
     out: string[] = [];
   if (k in STUN) out.push(`Étourdit ${dec(STUN[k as keyof typeof STUN], 1)} s, sauf les boss.`);
   if (k === 'freeze' || k in FREEZES) out.push(`Un boss ne gèle que ${dec(FREEZE_BOSS, 1)} s.`);
-  if (k === 'execute') out.push(`Tue net sous ${pct(EXECUTE)} de vie, sauf les boss.`);
-  if (k === 'bulwark') out.push(`Le bouclier perd ${pct(SHIELD_FADE)} de sa force par seconde.`);
+  if (k === 'execute') out.push(`Tue net sous ${pct(EXECUTE)} de vie, sauf les boss. Ceux qui se relèvent le font quand même.`);
+  if (k === 'bulwark') out.push(`Le bouclier s’use tout seul : sans un coup, il disparaît en ${num(1 / SHIELD_FADE)} s.`);
   if (k in both) out.push(`${both[k as keyof typeof both]} subit ${pct(GUARD.k)} de dégâts en moins pendant ${GUARD.time} s.`);
   if (k === 'dragonBreath')
-    out.push(`Puis brûlure : ${num(h.skillDmg * BREATH_BURN.k)} dégâts par seconde pendant ${BREATH_BURN.time} s.`);
+    out.push(`Brûlure en plus : ${num(h.skillDmg * BREATH_BURN.k)} dégâts par seconde, jusqu’à ${BREATH_BURN.time} s après le souffle.`);
   if (k === 'fireWall' || k === 'fireTornado')
-    out.push(`Puis brûlure : ${num(h.skillDmg * SEAR.k)} dégâts par seconde pendant ${SEAR.time} s.`);
-  if (k === 'consecrate') out.push(`Les héros au sol y regagnent ${pct(BLESS)} de vie par seconde.`);
+    out.push(`Brûlure en plus : ${num(h.skillDmg * SEAR.k)} dégâts par seconde, jusqu’à ${SEAR.time} s après en être sorti.`);
+  if (k === 'consecrate') out.push(`Les héros au sol y regagnent ${pct(BLESS * army().heal, 1)} de vie par seconde.`);
   if (k === 'timeWarp') out.push(`Un boss ne ralentit que de ${pct(WARP.boss)}.`);
-  if (k === 'shrink') out.push('Les boss sont blessés, mais gardent leur taille.');
+  if (k === 'shrink') out.push('Un boss est blessé, mais ne rapetisse pas : il n’est pas affaibli.');
   if (k === 'charm') out.push('Les boss y résistent.');
   if (k === 'fear') out.push(`Un boss ne fuit pas : il perd ${pct(FEAR.slow)} de vitesse.`);
   if (k === 'sleep') out.push(`Un endormi subit ${pct(SLEEP.wound)} de dégâts en plus. Un boss ne dort que ${dec(SLEEP.boss, 1)} s.`);
-  if (k === 'steal') out.push(`Un boss ne perd que ${pct(THEFT.boss)} de son or.`);
+  if (k === 'steal') out.push(`Sur un boss, chaque coup ne rapporte que ${pct(THEFT.boss)} de son or.`);
   if (k === 'mark') out.push('À la mort du marqué, la marque passe au plus solide des autres.');
   if (k in CALLS) out.push('Critiques et bonus contre les boss du héros comptent aussi pour ses invocations.');
   return out;
@@ -369,7 +369,8 @@ export function spellText(h: HeroStats, a = army()): string {
     case 'steal':
       return `${b!.n} coups de ${d} dégâts, ${pct(THEFT.k)} de leur or`;
     case 'mark':
-      return `${d} dégâts, puis blessures +${pct(MARK.k)} (${MARK.time} s)`;
+      // la marque est posée avant le coup, qui en profite donc déjà
+      return `${num(h.skillDmg * b!.k * (1 + MARK.k))} dégâts, blessures +${pct(MARK.k)} (${MARK.time} s)`;
     case 'swarm':
       return `${SWARM.n} abeilles, ${SWARM.stings} piqûres de ${num(callPower(h, a, SWARM.k))} dégâts`;
     case 'charm':
@@ -387,7 +388,7 @@ export function spellText(h: HeroStats, a = army()): string {
     case 'aegis':
       return `Invulnérable ${COVER.aegis.time} s, puis ${d} dégâts à tous`;
     case 'bloodPact':
-      return `Critique +${full(pact(h))} (${PACT.time} s), pour ${pct(PACT.cost)} de la vie`;
+      return `Critique +${full(pact(h))} (${PACT.time} s), pour ${pct(PACT.cost)} de la vie restante`;
     case 'fear':
       return `${d} dégâts, fuite de ${FEAR.time} s`;
     case 'dragonFly':

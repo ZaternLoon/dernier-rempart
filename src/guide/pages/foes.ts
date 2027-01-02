@@ -13,7 +13,7 @@ import { army } from '../../systems/stats';
 import { bossForWave, buildWave, foeAt } from '../../systems/waves';
 import { dec, full } from '../../utils/format';
 import { Block, Page, Row, calc, cards, go, h, ic, kv, note, ol, p, table, ul, when, you } from '../types';
-import { BAD, GOOD, foes, n, pace, pc } from '../words';
+import { BAD, GOOD, foes, n, pace, pc, whose } from '../words';
 
 const sec = (v: number) => `${full(() => dec(v, 1))} s`;
 /** Un ennemi, en lien s'il a été croisé. */
@@ -49,7 +49,7 @@ const TRAITS: Record<Exclude<Trait, 'boss'>, [name: string, icon: string, text: 
     'Explosif',
     'up_bomb',
     () => [
-      `Il n’a qu’une attaque : exploser au contact d’un héros ou du mur. Tous les héros au sol et les invocations à moins de ${RULES.blast} points sont blessés.`,
+      `Il n’a qu’une attaque : exploser au contact du mur, ou d’un héros s’il marche au sol. Tous les héros au sol et les invocations à moins de ${RULES.blast} points sont blessés.`,
       `À moins de ${RULES.blastWall} points du mur, le château encaisse aussi toute l’explosion.`,
       'Abattu avant, il n’explose pas et il rapporte son or. S’il explose de lui-même, il ne rapporte rien et ne compte pas comme vaincu.',
     ],
@@ -66,7 +66,7 @@ const TRAITS: Record<Exclude<Trait, 'boss'>, [name: string, icon: string, text: 
     'mana',
     () => [
       `Ses voisins, à moins de ${RULES.aura} points, subissent ${pc(1 - RULES.ward)} de dégâts en moins. Ils virent au mauve.`,
-      `La protection dure ${sec(RULES.wardTime)} et il la renouvelle toutes les ${RULES.wardEvery} s. Elle survit donc un instant à sa mort. Il ne se protège pas lui-même, ni les boss, mais deux protecteurs se protègent l’un l’autre.`,
+      `La protection dure ${sec(RULES.wardTime)} et il la renouvelle toutes les ${RULES.wardEvery} s. Elle peut donc durer encore quelques secondes après sa mort. Il ne se protège pas lui-même, ni les boss, mais deux protecteurs se protègent l’un l’autre.`,
     ],
   ],
   ghost: [
@@ -169,7 +169,7 @@ const TRAITS: Record<Exclude<Trait, 'boss'>, [name: string, icon: string, text: 
     'r_coeur',
     () => [
       `Une barrière arrête un coup entier, petit ou gros, puis met ${RULES.barrier} s à revenir.`,
-      'Les flèches la consomment : laissez vos archers tirer avant de lancer un gros sort. Brûlures, poisons et zones qui blessent en continu passent au travers.',
+      'Les flèches la consomment : laissez vos archers tirer avant de lancer un gros sort. Brûlures, poisons, coup de grâce d’[[hero:ombre]] et zones qui blessent en continu passent au travers, sauf le mur de lances de [[hero:tancrede]] et la tempête de [[hero:tarek]], qui l’usent comme des coups.',
     ],
   ],
 };
@@ -196,13 +196,13 @@ const HINT: Record<string, string> = {
   wraith: 'Sacré, feu, glace, peu importe : tout sauf les armes ordinaires.',
   dark_knight: 'En armure, et ses coups sont lourds. La foudre le perce.',
   troll: 'Beaucoup de vie, et elle revient. Brûlez-le, ou gardez le sort d’Ombre pour lui.',
-  golem: 'Le plus solide des ennemis ordinaires. Il est si lent que vos tireurs ont tout leur temps.',
-  drake: 'Il crache de loin et vole haut. La glace est votre meilleure arme.',
+  golem: 'Le plus lent des ennemis ordinaires, et très solide. Vos tireurs ont tout leur temps.',
+  drake: 'Il crache du feu et vole haut. La glace est votre meilleure arme.',
   rat: 'Les rats viennent en nombre, et vite. Un héros au coup large en couche plusieurs à la fois.',
   sporeux: 'Il se répare sans cesse : brûlez-le, ou achevez-le vite. Le poison lui fait peu d’effet.',
-  crabe: 'Une petite armure, très tôt dans la partie. Gaspard ou un mage en viennent à bout.',
+  crabe: 'Une armure, très tôt dans la partie. Gaspard ou un mage en viennent à bout.',
   harpie: 'Hors de portée de vos héros au sol, et rapide. Gardez des tireurs et des sorts pour elle.',
-  sanglier: 'Il charge droit sur la porte. Un gel ou un piège brisent son élan.',
+  sanglier: 'Il charge, mais un héros au sol l’arrête. Un gel ou un piège brisent son élan.',
   gnoll: 'Ne le laissez pas à moitié mort : c’est là qu’il est le plus dangereux.',
   momie: 'Attendez qu’elle se relève avant de lancer un gros sort : à terre, rien ne la blesse.',
   gargouille: 'Elle vole et porte une armure, mais assez bas pour vos héros au sol. L’arcane la brise.',
@@ -215,13 +215,13 @@ const HINT: Record<string, string> = {
   oeil: 'Il flotte haut et vide votre réserve. Une priorité pour vos tireurs et pour la foudre.',
   belier: 'Redoutable contre le mur, ordinaire contre un héros. Arrêtez-le avant la porte, et brûlez-le.',
   pyromancien: 'Fragile, mais il tire de très loin. Les sorts qui couvrent tout l’écran l’atteignent toujours.',
-  hydre: 'Elle guérit vite et encaisse longtemps. Une brûlure l’empêche de se régénérer, et le feu est sa faiblesse.',
-  scorpion: 'Une armure épaisse, mais aucune ruse. La glace le blesse et vos mages n’ont pas peur de sa carapace.',
-  tambour: 'Il ne frappe pas fort, mais tous les autres frappent mieux grâce à lui. À abattre en premier.',
-  yeti: 'Il ralentit vos héros et guérit tout seul. Le feu règle les deux problèmes.',
+  hydre: 'Elle guérit sans cesse et encaisse longtemps. Une brûlure l’empêche de se régénérer, et le feu est sa faiblesse.',
+  scorpion: 'Solide et en armure, mais sans aucune ruse. La glace le blesse et vos mages n’ont pas peur de sa carapace.',
+  tambour: 'Il ne frappe pas fort, mais ses voisins avancent et frappent mieux grâce à lui. À abattre en premier.',
+  yeti: 'Il ralentit vos héros et guérit tout seul. Une brûlure arrête sa guérison, et le feu est sa faiblesse.',
   ange_dechu: 'Il vole assez bas pour vos héros au sol. Blessé, il enrage : achevez-le d’un coup de lumière.',
-  golem_lave: 'Ses épines blessent vos héros au sol. Laissez faire la glace, les tours et les machines.',
-  rodeur: 'Très rapide, et il esquive les armes ordinaires. Le sacré le touche à chaque fois.',
+  golem_lave: 'Ses épines blessent vos héros au sol. Laissez faire la glace, les héros des tours et la baliste : il résiste au feu du canon et des mines.',
+  rodeur: 'Rapide, et il esquive parfois les armes ordinaires. Le sacré le touche à chaque fois.',
   archimage: 'Il protège ses voisins et sa barrière arrête un gros coup. Usez-la d’abord avec des flèches.',
   manticore: 'Elle fond sur le mur sans s’arrêter. Assez basse pour vos héros au sol ; la foudre la cloue.',
   dragon_os: 'Il tire de haut et revient une fois à la vie. Gardez un second sort pour son retour.',
@@ -235,9 +235,9 @@ const HINT: Record<string, string> = {
     'Son armure affaiblit les flèches. Gaspard en ignore une partie, et son sort l’ignore tout entière. Le poison le blesse davantage.',
   arachnea: 'Sa toile étourdit même les héros des tours : ils n’attaquent plus, mais leurs sorts restent à vos ordres.',
   fenryr: 'Le plus rapide des boss. Un héros solide au sol, et du feu.',
-  necrothus: 'Il reste à distance et bombarde le mur. Gardez un soin et un bouclier.',
+  necrothus: 'Il tire de loin sur vos héros au sol, et ses âmes frappent le château. Gardez un soin et un bouclier.',
   titanoth: 'Une montagne de vie, mais très lente : la glace et vos tireurs ont le temps de faire leur travail.',
-  vharaxis: 'Il vole, mais assez bas pour vos héros au sol. Son souffle les blesse tous à la fois.',
+  vharaxis: 'Il vole, mais assez bas pour vos héros au sol. Son souffle blesse tous ceux qui sont devant lui.',
   malgorth: 'Trois attaques spéciales. Auguste, Séraphine et les autres héros d’élément sacré sont faits pour lui.',
 };
 
@@ -294,7 +294,7 @@ const foePage = (e: EnemyDef | BossDef): Page => {
           ? [
               h('Ses attaques spéciales', 'attaques', 'horn'),
               p(
-                `La première arrive ${BOSS.first} s après l’entrée du boss à l’écran. Les suivantes viennent à tour de rôle, toutes les ${sec(BOSS.every)}, ou toutes les ${BOSS.rageEvery} s quand il enrage, sous ${pc(BOSS.rage)} de vie. Le temps qu’il passe à frapper ne compte pas : au contact, elles s’espacent. [[boss-regles|Toutes les règles des boss]]`,
+                `La première arrive ${BOSS.first} s après que le boss est entré tout entier à l’écran. Les suivantes viennent à tour de rôle, toutes les ${sec(BOSS.every)}, ou toutes les ${BOSS.rageEvery} s quand il enrage, sous ${pc(BOSS.rage)} de vie. Le temps qu’il passe à frapper ne compte pas : au contact, elles s’espacent. [[boss-regles|Toutes les règles des boss]]`,
               ),
               ...attacks(b),
             ]
@@ -378,22 +378,25 @@ export const FOES: Page[] = [
         ['Faible', `Cet élément lui fait ×${full(() => dec(RULES.weak, 1))} dégâts`],
         ['Résiste', `Cet élément ne lui fait que ×${full(() => dec(RULES.resist, 1))} dégâts`],
         ['Vitesse', 'En points par seconde, à 8 % près'],
-        ['Portée', 'Distance, en points, à laquelle il s’arrête pour attaquer'],
+        ['Portée', 'Distance, en points, à laquelle il s’arrête devant le mur. Il s’approche un peu plus d’un héros'],
       ]),
-      ...when(known(ENEMIES).length, table(
-        ['Ennemi', 'Dès la vague', 'Faible', 'Résiste', 'Particularités'],
-        known(ENEMIES).map((e) => [
-          `[[foe:${e.id}]]`,
-          String(e.from),
-          e.weak ? ELEMENT[e.weak].name : 'Rien',
-          e.resist ? ELEMENT[e.resist].name : 'Rien',
-          keys
-            .filter((t) => e.traits.includes(t))
-            .map((t) => `[[traits#${t}|${TRAITS[t][0]}]]`)
-            .join(', ') || 'Aucune',
-        ]),
-        [0.28, 0.14, 0.15, 0.15, 0.28],
-      )),
+      ...when(
+        known(ENEMIES).length,
+        table(
+          ['Ennemi', 'Dès la vague', 'Faible', 'Résiste', 'Particularités'],
+          known(ENEMIES).map((e) => [
+            `[[foe:${e.id}]]`,
+            String(e.from),
+            e.weak ? ELEMENT[e.weak].name : 'Rien',
+            e.resist ? ELEMENT[e.resist].name : 'Rien',
+            keys
+              .filter((t) => e.traits.includes(t))
+              .map((t) => `[[traits#${t}|${TRAITS[t][0]}]]`)
+              .join(', ') || 'Aucune',
+          ]),
+          [0.28, 0.14, 0.15, 0.15, 0.28],
+        ),
+      ),
       ...when(known(ENEMIES).length < ENEMIES.length, note(unknown(ENEMIES.length - known(ENEMIES).length), 'lock')),
       h('Ils grandissent avec les vagues', 'croissance', 'wave'),
       p('Vie, dégâts et or augmentent à chaque vague. Vitesse, portée et cadence ne changent jamais. Par rapport à la vague 1 :'),
@@ -495,12 +498,12 @@ export const BOSS_PAGES: Page[] = [
         h('Les règles des boss'),
         ul(
           'Il arrive vers le milieu de la vague. Son nom s’affiche quand il se met en route, un peu avant qu’on le voie.',
-          `Première attaque spéciale ${BOSS.first} s après son entrée à l’écran, puis toutes les ${sec(BOSS.every)}.`,
+          `Première attaque spéciale ${BOSS.first} s après qu’il est entré tout entier à l’écran, puis toutes les ${sec(BOSS.every)}.`,
           `Sous ${pc(BOSS.rage)} de vie, il **enrage** : ses attaques reviennent toutes les ${BOSS.rageEvery} s, et certaines sont plus fortes.`,
           'Le temps qu’il passe à frapper ne compte pas dans cette attente : occupé par un héros ou par le mur, il lance moins d’attaques spéciales.',
           'Rien ne l’étourdit, ne le repousse, ne l’envoûte ni ne le fait fuir. Les sorts de gel et de sommeil le retiennent à peine.',
           'Brûlures, poisons et ralentissements marchent sur lui. Les ralentissements ne retardent pas ses attaques spéciales.',
-          'Il vient avec une escorte, moins nombreuse qu’une vague ordinaire, sauf très loin dans la partie.',
+          'Il vient avec une escorte, en général moins nombreuse qu’une vague ordinaire.',
           'L’abattre ne suffit pas : la vague se gagne quand son escorte et ses renforts sont tombés aussi.',
           `À son retour, sa vie est multipliée par ${[1, 2, 3].map((i) => full(() => dec(1 + BOSS.again * i, 1))).join(', puis par ')}, et ainsi de suite, en plus de la croissance habituelle.`,
         ),
@@ -513,7 +516,7 @@ export const BOSS_PAGES: Page[] = [
         h('Se préparer'),
         ol(
           'Une fois que vous l’avez croisé, sa page dit sa faiblesse : placez les héros du bon élément.',
-          `Renforcez le bonus contre les boss : [[tal:t_boss]], [[hero:sigrun]], [[hero:odrak]] et certains [[bonus-equip|équipements]].`,
+          `Renforcez le bonus contre les boss : [[tal:t_boss]], les passifs ${whose((d) => d.passiveId === 'bossDmg')}, et certains [[bonus-equip|équipements]].`,
           'Gardez un soin ou un bouclier pour la fin du combat.',
           'N’oubliez pas l’escorte : elle se bat aussi.',
         ),
@@ -581,7 +584,7 @@ const envPage = (i: number): Page => {
         ],
         [
           'Ennemis qui y apparaissent pour la première fois',
-          foes(ENEMIES.filter((q) => q.from >= a && q.from <= a + 9)) || 'Aucun',
+          foes(ENEMIES.filter((q) => envForWave(q.from).id === e.id)) || 'Aucun',
         ],
       ]),
       you(['Territoire atteint', S().best + 1 >= a ? 'Oui' : `Pas encore : gagnez la vague ${a - 1}`]),
@@ -663,7 +666,7 @@ export const WAVES: Page[] = [
     blocks: () => [
       ul(
         `Une vague réunit une à cinq espèces, en plus du boss. Après la vague 20, il y en a presque toujours trois ou quatre ; à partir de la vague ${HORDE.from}, quatre ou cinq.`,
-        'Quand une nouvelle espèce apparaît, elle est mise à l’honneur pendant quelques vagues.',
+        'Une nouvelle espèce est mise à l’honneur jusqu’à l’arrivée de la suivante, quatre vagues au plus.',
         'Les ennemis viennent par groupes d’une même espèce. Les plus puissants viennent seuls ou presque.',
         `En général, plus la vague est haute, plus les ennemis sont nombreux, jusqu’à ${WAVE_MAX} environ. Une vague d’ennemis puissants en compte beaucoup moins.`,
         `À partir de la vague ${HORDE.from}, des troupes légères escortent toujours les grands monstres.`,
@@ -680,7 +683,7 @@ export const WAVES: Page[] = [
         [0.14, 0.16, 0.7],
       ),
       p(
-        '**Les vagues n’ont pas de fin.** Après la vague 180, tous les ennemis et tous les boss sont connus. Passé la vague 80 environ, leur nombre n’augmente plus : c’est leur force qui grandit.',
+        `**Les vagues n’ont pas de fin.** Après la vague ${Math.max(...ENEMIES.map((e) => e.from))}, plus aucune espèce ni aucun boss nouveau. Passé la vague 90 environ, le nombre d’ennemis n’augmente presque plus : c’est leur force qui grandit.`,
       ),
       cards('explorateur', 'recompenses', 'elites'),
     ],

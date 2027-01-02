@@ -170,7 +170,7 @@ export class Hero extends Fighter {
     s.tweens.add({
       targets: p,
       t: 1,
-      duration: 620,
+      duration: 620 / this.b.speed,
       ease: 'Sine.easeIn',
       onUpdate: () => {
         if (this.gone) return;

@@ -98,7 +98,7 @@ export class AchievementsMenu extends Menu {
 
 const OWN = 'Pour toute l’armée. L’équipement d’un héros s’ajoute sur sa fiche.';
 const GOLD_NOTE =
-  'Sur les ennemis, les vagues et la garnison pendant votre absence. Ni sur les colonies, ni sur le présent, ni sur le troc.';
+  'Sur les ennemis, les vagues, même perdues, et la garnison pendant votre absence. Ni sur les colonies, ni sur le présent, ni sur le troc.';
 
 /** Statistiques de la partie et bestiaire. */
 export class StatsMenu extends Menu {

@@ -65,7 +65,7 @@ import { S } from '../../systems/save';
 import { PASSIVE, army, heroStats, up } from '../../systems/stats';
 import { dec, full } from '../../utils/format';
 import { Page, calc, cards, h, ic, kv, note, ol, p, table, ul, when, you } from '../types';
-import { BAD, GOOD, foes, n, pc, plural, who, whose } from '../words';
+import { BAD, GOOD, et, foes, n, pc, plural, who, whose } from '../words';
 
 const sec = (v: number) => `${full(() => dec(v, 1))} s`;
 /** Sorts qui visent le groupe le plus serré, et sorts qui frappent autour de leur lanceur. */
@@ -85,6 +85,8 @@ const AIMED: SkillKind[] = [
 /** Sorts que le mode automatique garde pour un château blessé. */
 const CARE: SkillKind[] = ['heal', 'regen', 'bulwark', 'feast', 'mirror', 'aegis'];
 const ELEMENTS = Object.keys(ELEMENT) as Element[];
+/** Héros dont le tir unique traverse plusieurs ennemis. */
+const shots = HEROES.filter((d) => d.pierce && !d.multi);
 /** Ennemis croisés porteurs d'un trait, après un nom : « (Yéti, Chevalier de givre) ». Rien si tous sont inconnus. */
 const deFoes = (t: Trait) => {
   const l = FOES.filter((e) => e.traits.includes(t));
@@ -199,11 +201,11 @@ export const BATTLE: Page[] = [
       ul(
         'Elle commence dès que le sort est lancé, et continue même si le héros est à terre.',
         `En début de vague, il en reste ${pc(FIGHT.cooldown)} à attendre.`,
-        `Elle se raccourcit avec [[tal:t_cd]] et certains équipements. L’équipement peut en retirer ${pc(CAPS.cd)} au plus.`,
+        `Elle se raccourcit avec [[tal:t_cd]], certains équipements, les passifs ${whose((d) => d.passiveId === 'cooldown')}, et le sort d’[[hero:horace]]. L’équipement peut en retirer ${pc(CAPS.cd)} au plus.`,
       ),
       h('La visée', 'visee'),
       p(
-        `Vous n’avez rien à viser. Les sorts ${whose((d) => AIMED.includes(d.skill.kind))} cherchent l’endroit où les ennemis sont **les plus serrés**, de préférence autour d’un boss. Ceux ${whose((d) => NEAR.includes(d.skill.kind))} frappent autour d’eux ou juste devant. Les averses tombent autour d’ennemis tirés au hasard. Chaque fiche de héros dit ce que vise son sort.`,
+        `Vous n’avez rien à viser. Les sorts ${whose((d) => AIMED.includes(d.skill.kind))} cherchent l’endroit où les ennemis sont **les plus serrés**, de préférence autour d’un boss. Ceux ${whose((d) => NEAR.includes(d.skill.kind))} frappent autour d’eux ou juste devant. Les lances de [[hero:tancrede]] sortent toujours devant la porte. Les averses tombent autour d’ennemis tirés au hasard. Chaque fiche de héros dit ce que vise son sort.`,
       ),
       note('Attendez que les ennemis se regroupent devant le mur : un sort de zone les touche alors tous.', 'up_bomb'),
       cards('sorts-auto', 'sort-niveaux', 'tous-les-sorts', 'mana'),
@@ -221,20 +223,21 @@ export const BATTLE: Page[] = [
       ),
       kv([
         [
-          'Sorts d’attaque et de cadence',
-          `S’il y a au moins ${FIGHT.autoFoes} ennemis à l’écran, ou un boss, ou si tous les ennemis de la vague sont arrivés`,
-        ],
-        [
           'Soins, boucliers et protections',
           `Ceux ${whose((d) => CARE.includes(d.skill.kind))} : quand le château passe sous ${pc(FIGHT.autoHeal)} de vie`,
         ],
         ['[[hero:morwen|Moisson d’âmes]]', `Quand le château passe sous ${pc(FIGHT.autoDrain)} de vie`],
         ['[[hero:liora|Source de l’aurore]]', `Quand la réserve de mana passe sous ${pc(FIGHT.autoMana)}`],
+        [
+          'Tous les autres sorts',
+          `S’il y a au moins ${FIGHT.autoFoes} ennemis à l’écran, ou un boss, ou si tous les ennemis de la vague sont arrivés`,
+        ],
       ]),
       ul(
         'Les héros sont servis dans l’ordre de leurs postes : le premier d’abord, puis le deuxième.',
         'Un héros dont le sort est trop cher pour le mana restant est sauté : un sort moins cher, plus loin dans l’ordre, peut alors passer avant lui.',
         'Rien n’est lancé tant qu’aucun ennemi n’est à l’écran, pas même un soin.',
+        'Ce réglage ne regarde pas la portée : les sorts de [[hero:godefroy]], de [[hero:brunhart]], de [[hero:koru]], de [[hero:ushna]] ou de [[hero:tancrede]] peuvent partir avant que l’ennemi soit assez près. Lancez-les plutôt vous-même.',
         'Vous pouvez toujours lancer un sort vous-même, même avec ce réglage activé.',
         'Le choix est gardé d’une vague à l’autre.',
       ),
@@ -259,7 +262,7 @@ export const BATTLE: Page[] = [
             `−${pc(RULES.armor)}, moins la part d’[[armure|armure ignorée]]`,
           ],
           ['Ennemi [[traits#ghost|spectral]], coups physiques seulement', `${pc(RULES.dodge)} de chances d’esquive totale`],
-          ['[[traits#warding|Barrière]] levée', 'Coup annulé'],
+          ['[[traits#warding|Barrière]] levée', 'Coup annulé, sauf ce qui brûle ou empoisonne'],
           ['[[etats#affaibli|Affaibli]] par un sort', `+${pc(SHRINK.wound)} à +${pc(MARK.k)} selon le sort`],
           ['Armée [[force-sorts|renforcée]] par un sort', 'Le bonus du sort'],
           ['[[traits#shield|Protégé]] par un voisin', `−${pc(1 - RULES.ward)}`],
@@ -299,6 +302,10 @@ export const BATTLE: Page[] = [
             ...when(
               rivals()[fo].traits.includes('ghost') && ELEMENTS[el] === 'physique',
               note(`Un coup sur ${n(1 / RULES.dodge)} environ est esquivé : il n’inflige rien.`),
+            ),
+            ...when(
+              rivals()[fo].traits.includes('warding'),
+              note(`Ce calcul vaut barrière baissée. Levée, elle annule un coup entier, puis met ${RULES.barrier} s à revenir.`),
             ),
           ];
         },
@@ -435,13 +442,13 @@ export const BATTLE: Page[] = [
       ),
       h('Ralentissement', 'ralenti', 'hourglass'),
       ul(
-        `Coups ${whose((d) => d.passiveId === 'slow')} : −${pc(CHILL.k)} de vitesse pendant ${sec(CHILL.time)}.`,
+        `Coups ${whose((d) => d.passiveId === 'slow')} : −${pc(CHILL.k)} de vitesse pendant ${sec(CHILL.time)}. Ceux des reflets de [[hero:yuki]] aussi.`,
         `Sort de [[hero:maelys]] : −${pc(SLOWING.iceRain.k)} pendant ${sec(SLOWING.iceRain.time)}.`,
         `Nuage de [[hero:vipere]] : −${pc(SLOWING.poison.k)} tant que l’ennemi reste dedans.`,
         `Lances de [[hero:tancrede]] : −${pc(SLOWING.spearWall.k)}. Ronces de [[hero:rosaline]] : −${pc(SLOWING.brambles.k)}. Tempête de [[hero:tarek]] : −${pc(SLOWING.sandstorm.k)}.`,
         `Vague d’[[hero:ondine]] : −${pc(SLOWING.tidalWave.k)} pendant ${sec(SLOWING.tidalWave.time)}.`,
         `Sort d’[[hero:horace]] : −${pc(WARP.k)} pendant ${sec(WARP.time)}, −${pc(WARP.boss)} pour un boss.`,
-        'Un ennemi ralenti marche moins vite **et** attaque moins souvent. Les boss aussi.',
+        'Un ennemi ralenti marche moins vite **et** attaque moins souvent. Les boss aussi, mais leurs attaques spéciales gardent leur rythme.',
       ),
       h('Gel', 'gel', 'w_givre'),
       ul(
@@ -467,7 +474,7 @@ export const BATTLE: Page[] = [
         `**Sommeil**, par [[hero:zephyrine]] : ${sec(SLEEP.time)} sans bouger ni attaquer, et les coups ne réveillent pas. Un boss ne dort que ${sec(SLEEP.boss)}.`,
         `**Fuite**, par [[hero:ailis]] : l’ennemi s’éloigne du château pendant ${sec(FEAR.time)}. Un boss perd seulement ${pc(FEAR.slow)} de vitesse.`,
         `**Envoûtement**, par [[hero:melusine]] : ${CHARM.n} ennemis se battent pour vous pendant ${sec(CHARM.time)}. Les boss y résistent.`,
-        `**Aveuglement**, par [[hero:tarek]] : ${pc(SAND.miss)} des coups de l’ennemi se perdent tant que le sable souffle.`,
+        `**Aveuglement**, par [[hero:tarek]] : ${pc(SAND.miss)} des coups de l’ennemi se perdent tant que le sable souffle, sauf les explosions et les attaques spéciales des boss.`,
       ),
       h('Ennemis affaiblis', 'affaibli', 'up_bolt'),
       kv([
@@ -478,7 +485,7 @@ export const BATTLE: Page[] = [
       p('Ces effets profitent à toute l’armée, et se multiplient entre eux et avec le gel.'),
       h('Provocation', 'provoc', 'cls_chevalier'),
       p(
-        `Pendant ${sec(GUARD.time)}, les ennemis à moins de ${TAUNT_REACH} points de [[hero:godefroy]] s’en prennent à lui plutôt qu’aux autres, et il subit ${pc(GUARD.k)} de dégâts en moins. Les volants sans arme de jet l’ignorent.`,
+        `Pendant ${sec(GUARD.time)}, les ennemis à moins de ${TAUNT_REACH} points environ de [[hero:godefroy]] s’en prennent à lui plutôt qu’aux autres, et ceux qui tirent, d’aussi loin que leur portée. Il subit ${pc(GUARD.k)} de dégâts en moins. Les volants sans arme de jet l’ignorent, et ceux qui l’ont déjà dépassé aussi.`,
       ),
       h('Ce que subissent vos héros', 'subis'),
       ul(
@@ -568,7 +575,11 @@ export const BATTLE: Page[] = [
           '[[hero:kage]] et [[hero:yuki]]',
           'Leurs deux projectiles partent ensemble vers l’ennemi le plus avancé, et le traversent',
         ],
-        ['Héros au sol', `L’ennemi le plus proche, à moins de ${FIGHT.reach} points de leur place devant la porte`],
+        [
+          et(shots.map((d) => `[[hero:${d.id}]]`)),
+          `Leur tir part vers l’ennemi le plus avancé et traverse jusqu’à ${et(shots.map((d) => String(d.pierce)))} ennemis`,
+        ],
+        ['Héros au sol', `Un ennemi proche, de préférence du côté du mur, jusqu’à ce qu’il tombe. Toujours à moins de ${FIGHT.reach} points de leur place devant la porte`],
         ['[[up:ballista]]', `L’ennemi le plus avancé, puis ceux qui sont sur la ligne, ${MACHINES.pierce} au plus en tout`],
         ['[[up:cannon]]', 'Le groupe le plus serré'],
         ['[[hero:ombre]] et [[hero:nadja]]', 'Leur sort frappe l’ennemi à qui il reste le plus de vie'],
@@ -578,7 +589,7 @@ export const BATTLE: Page[] = [
       ul(
         `Les héros au sol ne touchent pas ce qui vole au-dessus de ${MELEE_REACH} points : ${foes(FOES.filter((e) => (e.alt ?? 0) > MELEE_REACH))}.`,
         `Les autres volants passent plus bas, à leur portée : ${foes(FOES.filter((e) => e.alt && e.alt <= MELEE_REACH))}.`,
-        `Les **sorts** d’attaque de vos héros au sol, eux, touchent les volants, à une exception près : le tronc de [[hero:bastien]] passe dessous. Les pièges de [[hero:colin]] ne se déclenchent pas non plus sous eux.`,
+        `Les **sorts** d’attaque de vos héros au sol, eux, touchent aussi les volants, s’ils sont assez près. Une exception : le tronc de [[hero:bastien]] roule au sol. Il passe sous ceux qui volent haut, et manque souvent les autres. Les pièges de [[hero:colin]] ne se déclenchent pas non plus sous eux.`,
         `Les loups, les squelettes, le golem et les reflets invoqués n’atteignent pas ce qui vole au-dessus de ${MELEE_REACH} points. Les abeilles et les bobines, si.`,
         'Un ennemi volant ne déclenche pas les mines, mais l’explosion d’une mine voisine peut l’atteindre.',
       ),
@@ -787,7 +798,7 @@ export const BATTLE: Page[] = [
       const a = army(),
         q = (id: string) => heroStats(id, a);
       return [
-        p('Ces sorts n’infligent presque rien eux-mêmes. Ils multiplient ce que font tous les autres.'),
+        p('Certains sorts valent moins par leurs propres dégâts, quand ils en ont, que par ce qu’ils ajoutent à tous les autres.'),
         h('Toute l’armée'),
         kv([
           ['[[hero:ushna]]', `+${pc(might(q('ushna')))} de dégâts pendant ${sec(WARCRY_TIME)}`],
@@ -795,8 +806,8 @@ export const BATTLE: Page[] = [
             '[[hero:eloise]]',
             `+${pc(might(q('eloise')))} de dégâts pendant ${sec(COVER.banner.time)}, et −${pc(COVER.banner.k)} de dégâts reçus`,
           ],
-          ['[[hero:vespera]]', `+${pc(Math.min(1, pact(q('vespera'))))} de chances de critique pendant ${sec(PACT.time)}`],
-          ['[[hero:horace]]', `${full(() => dec(warp(q('horace')), 2))} s de recharge en moins pour les sorts des autres héros`],
+          ['[[hero:vespera]]', `+${pc(Math.min(1, pact(q('vespera'))))} de chances de critique pendant ${sec(PACT.time)}, contre ${pc(PACT.cost)} de la vie restante du château`],
+          ['[[hero:horace]]', `${full(() => dec(warp(q('horace')), 2))} s de recharge en moins pour les sorts des autres héros debout`],
         ]),
         p(
           'Les dégâts en plus comptent pour les héros, les archers, les machines, les sorts, les brûlures, les poisons et les invocations. Ceux d’Ushna et d’Éloïse ne s’ajoutent pas entre eux : le plus fort l’emporte.',
@@ -833,7 +844,7 @@ export const BATTLE: Page[] = [
         'Après une victoire, vous restez **sur la même vague** au lieu de passer à la suivante.',
         'Avec Enchaîner, vous gagnez de l’or en boucle sur une vague facile.',
         'Ce réglage se trouve au camp, sous la prochaine vague.',
-        'Le bouton du bilan s’appelle toujours « Vague suivante », mais il relance la même vague.',
+        'Le bouton du bilan devient « Rejouer la vague ».',
       ),
       h('Ce que rapporte une vague rejouée'),
       kv([
@@ -844,7 +855,7 @@ export const BATTLE: Page[] = [
       ]),
       p('Détail : [[recompenses]].'),
       note(
-        'Pour gagner de l’or, rejouez la dernière **vague de boss** que vous gagnez à coup sûr. Elle rapporte souvent plus que les vagues ordinaires qui suivent, avec des cristaux et un objet en plus.',
+        `Pour gagner de l’or, cherchez dans l’[[explorateur]] la vague la mieux payée que vous gagnez à coup sûr. Une **vague de boss** donne aussi des cristaux et un objet, et sa prime compte ${BOSS.gold} fois.`,
         'gold',
       ),
     ],
@@ -862,7 +873,7 @@ export const BATTLE: Page[] = [
         p('La vague est gagnée quand tous les ennemis sont arrivés et vaincus.'),
         h('L’or'),
         ul(
-          'Chaque ennemi vaincu paie tout de suite.',
+          'Chaque ennemi vaincu paie tout de suite. Ceux qui explosent d’eux-mêmes ne paient rien.',
           `Une **prime de vague** s’ajoute à la fin. Elle est multipliée par ${BOSS.gold} pour une vague de boss.`,
           'Vos bonus d’[[res:gold|or en bataille]] comptent sur les deux.',
         ),

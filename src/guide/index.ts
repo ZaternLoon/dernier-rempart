@@ -44,14 +44,14 @@ const SEC: Section[] = [
     id: 'heros',
     name: 'Les héros',
     icon: 'helmet',
-    intro: 'Soixante-six héros, du premier jour à la dernière vague.',
+    intro: 'Soixante-six héros, d’Aldric à Umbriel.',
     pages: HEROES_PAGES,
   },
   {
     id: 'classes',
     name: 'Classes et synergies',
     icon: 'cls_guerrier',
-    intro: 'Dix classes, et ce que deux héros de la même apportent à toute l’armée.',
+    intro: 'Dix classes, et le bonus que donnent deux héros de la même.',
     pages: CLASS_PAGES,
   },
   {
@@ -100,14 +100,14 @@ const SEC: Section[] = [
     id: 'talents',
     name: 'Talents',
     icon: 'xp',
-    intro: 'Douze talents en trois branches, à répartir librement.',
+    intro: 'Douze talents en trois branches, à répartir et à redistribuer gratuitement.',
     pages: TALENT_PAGES,
   },
   {
     id: 'colonies',
     name: 'Colonies',
     icon: 'house',
-    intro: 'Huit colonies qui travaillent pour vous, même jeu fermé.',
+    intro: 'Huit colonies : cinq produisent, même jeu fermé, et trois renforcent votre armée.',
     pages: COLONY_PAGES,
   },
   {

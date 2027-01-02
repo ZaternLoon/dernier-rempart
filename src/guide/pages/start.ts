@@ -137,7 +137,7 @@ export const START: Page[] = [
         ['Succès', '[[succes]]'],
         ['Statistiques', '[[statistiques]]'],
         ['Paramètres', '[[parametres]]'],
-        ['Guide', 'Ce que vous lisez. Le **?** en haut de chaque menu l’ouvre à la bonne page'],
+        ['Guide', 'Ce que vous lisez. Le **?** en haut des menus l’ouvre à la bonne page'],
       ]),
       h('Les pastilles', 'pastilles', 'horn'),
       p('Une pastille qui bat sur un menu signale quelque chose à faire :'),
@@ -188,12 +188,15 @@ export const START: Page[] = [
       p('Les coups affichent leurs dégâts. Quand l’écran est très chargé, certains nombres sont omis.'),
       kv([
         ['Blanc', 'Un coup ordinaire'],
-        ['Jaune, plus gros, avec un « ! »', 'Un [[critiques|coup critique]], même sur une faiblesse'],
+        ['Jaune, plus gros, avec un « ! »', 'Un [[critiques|coup critique]], même sur une faiblesse, ou le coup de grâce d’[[hero:ombre]]'],
         ['Orange', 'Un coup sur une [[faiblesses|faiblesse]]'],
-        ['Rouge', 'Un coup reçu par le château'],
+        ['Rouge', 'La vie perdue par le château'],
         ['Vert, avec un +', 'Un soin du château'],
-        ['Doré, avec un +', 'L’or d’un ennemi vaincu'],
+        ['Doré, avec un +', 'L’or d’un ennemi vaincu, ou volé par [[hero:merle]]'],
+        ['Bleu, avec un +', 'Le mana rendu par [[hero:liora]]'],
         ['« Esquive », en bleu', 'Un coup physique qui a traversé un ennemi [[traits#ghost|spectral]]'],
+        ['« Bloqué », en bleu', 'Un coup arrêté par la [[traits#warding|barrière]] d’un ennemi'],
+        ['« Raté », en bleu', 'L’attaque d’un ennemi aveuglé par [[hero:tarek]]'],
       ]),
       p('Ces nombres se coupent dans les [[parametres]], sauf ceux de l’or.'),
       h('Les alertes'),
@@ -278,7 +281,7 @@ export const START: Page[] = [
     words: 'débloquer nouveauté calendrier liste vague',
     blocks: () => {
       const rows: string[][] = [];
-      for (let b = 0; b <= 160; b++) {
+      for (let b = 0; b < Math.max(...HEROES.map((d) => d.unlockWave)); b++) {
         const u = unlocks(b),
           t = [
             u.heroes.length && `Héros : ${links(u.heroes)}`,
@@ -305,7 +308,7 @@ export const START: Page[] = [
 ];
 
 const KEYS: [string, string][] = [
-  ['Espace', 'Au camp : lancer la vague. Sur un bilan : vague suivante, ou nouvel essai'],
+  ['Espace', 'Au camp : lancer la vague. Sur un bilan : vague suivante, ou la même avec Rejouer. Après une défaite, nouvel essai'],
   ['1 à 9', 'En bataille : lancer le sort de la case correspondante'],
   ['V', 'En bataille : changer la vitesse'],
   ['A', 'En bataille : activer ou couper Enchaîner'],

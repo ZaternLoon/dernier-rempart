@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { TIER_NAMES, UPGRADES, UpgradeDef } from '../../data/upgrades';
-import { TIER_ARCHERS, TIER_LEVELS } from '../../config/balance';
+import { TIER_ARCHERS, TIER_LEVELS, TIER_SLOTS } from '../../config/balance';
 import { S } from '../../systems/save';
 import { buyUpgrade, upgradeMax } from '../../systems/economy';
 import { bonuses, tier, up } from '../../systems/stats';
@@ -79,7 +79,7 @@ export class UpgradesMenu extends Menu {
           W - 24,
           100,
           t < 5
-            ? `Prochain aspect au niveau ${TIER_LEVELS[t + 1]}\n${[6, 9, 9, 9, 9][t]} héros, ${TIER_ARCHERS[t + 1]} archers`
+            ? `Prochain aspect au niveau ${TIER_LEVELS[t + 1]}\nJusqu’à ${TIER_SLOTS[t + 1]} héros et ${TIER_ARCHERS[t + 1]} archers`
             : 'Apparence ultime atteinte',
           19,
           { ox: 1, align: 'right', color: '#d8ccf0', stroke: 3 },

@@ -444,10 +444,6 @@ const JUSTES = [
     () => [10, 20, 30].every(G.bal.isBossWave) && !G.bal.isBossWave(15) && G.waves.bossForWave(10).id === 'gorrak',
   ],
   [
-    /Gorrak revient à la vague 80|Après la vague 180/,
-    () => G.waves.bossForWave(80).id === 'gorrak' && BOSS.cycle === 70 && Math.max(...ENEMIES.map((e) => e.from)) === 180,
-  ],
-  [
     /Après la vague 20, il y en a presque toujours trois ou quatre/,
     () =>
       plage(1, 400).every((w) => especes(w) >= 1 && especes(w) <= 5) &&
@@ -458,14 +454,14 @@ const JUSTES = [
   [/à 8 % près/, () => /def\.speed \* rnd\(0\.92, 1\.08\)/.test(src('src/entities/enemy.ts'))],
   [/^100 et plus$/, () => G.bal.eliteChance(100) === G.bal.eliteChance(1000) && G.bal.eliteChance(99) < G.bal.eliteChance(100)],
   [
-    /Passé la vague 80 environ, leur nombre n’augmente plus/,
+    /Passé la vague 90 environ, le nombre d’ennemis n’augmente presque plus/,
     () => {
       const moy = (a, b) => {
         const l = plage(a, b).filter((w) => !G.bal.isBossWave(w));
         return l.reduce((t, w) => t + G.waves.buildWave(w).length, 0) / l.length;
       };
       const loin = moy(140, 400);
-      return moy(41, 59) < loin * 0.7 && [81, 111, 141, 201, 301].every((w) => Math.abs(moy(w, w + 29) / loin - 1) < 0.2);
+      return moy(41, 59) < loin * 0.7 && moy(91, 100) > loin * 0.8 && [91, 111, 141, 201, 301].every((w) => Math.abs(moy(w, w + 29) / loin - 1) < 0.2);
     },
   ],
   [

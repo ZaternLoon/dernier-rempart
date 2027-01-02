@@ -1,6 +1,6 @@
 import type { BossSkill } from './types';
 import { ENEMY } from './enemies';
-import { dec, pct } from '../utils/format';
+import { dec, num, pct } from '../utils/format';
 
 /**
  * Attaques spéciales des boss, lues par le combat (`combat/bossSkills.ts`) et par le guide.
@@ -52,7 +52,7 @@ export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string,
   howl: {
     name: 'Hurlement glacial',
     text: () => [
-      `Tous vos héros attaquent et avancent ${pct(SKILL.howl.slow)} moins vite pendant ${SKILL.howl.time} s, et leur prochain coup est retardé d’environ ${dec(SKILL.howl.wait / SKILL.howl.slow, 1)} s.`,
+      `Tous vos héros attaquent et avancent ${pct(SKILL.howl.slow)} moins vite pendant ${SKILL.howl.time} s, et leur prochain coup est retardé d’environ ${dec(SKILL.howl.wait / SKILL.howl.slow, 1)} s. Les archers du rempart et les machines n’en souffrent pas.`,
       `Ceux qui sont au sol subissent ${pct(SKILL.howl.ally)} de ses dégâts.`,
       `Les autres ennemis présents marchent ${pct(SKILL.howl.haste)} plus vite jusqu’à la fin. Chaque hurlement s’ajoute, jusqu’à +${pct(SKILL.howl.hasteMax - 1)}.`,
     ],
@@ -60,8 +60,8 @@ export const BOSS_SKILL: Record<BossSkill, { name: string; text: (boss?: string,
   breath: {
     name: 'Souffle ardent',
     text: () => [
-      `${SKILL.breath.n} vagues de feu. Chacune inflige ${pct(SKILL.breath.ally)} de ses dégâts aux héros au sol et aux invocations devant lui.`,
-      `Chacune inflige aussi ${pct(SKILL.breath.wall)} de ses dégâts au château, s’il est à portée.`,
+      `${SKILL.breath.n} vagues de feu. Chacune inflige ${pct(SKILL.breath.ally)} de ses dégâts aux héros au sol et aux invocations, à moins de ${SKILL.breath.reach} points devant lui.`,
+      `Chacune inflige aussi ${pct(SKILL.breath.wall)} de ses dégâts au château, s’il est à moins de ${num(SKILL.breath.wallReach)} points.`,
     ],
   },
   souls: {

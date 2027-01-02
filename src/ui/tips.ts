@@ -108,30 +108,30 @@ export const TRAIT: Record<Exclude<Trait, 'boss'>, { name: string; text: (e: Ene
     name: 'Vol',
     text: (e) =>
       (e.alt ?? 0) > MELEE_REACH
-        ? 'Hors de portée des coups des héros au sol. Les mines ne le touchent pas.'
+        ? 'Hors de portée des coups des héros au sol. Les mines n’explosent pas sous lui.'
         : 'Les mines n’explosent pas sous lui.',
   },
   split: { name: 'Se divise', text: () => 'Libère deux petites créatures en mourant.' },
   explode: { name: 'Explosif', text: () => 'S’il explose de lui-même, il ne rapporte rien et ne compte pas comme vaincu.' },
-  healer: { name: 'Soigneur', text: () => `Rend ${pct(RULES.heal)} de vie à ses voisins toutes les ${RULES.healEvery} s.` },
+  healer: { name: 'Soigneur', text: () => `Rend ${pct(RULES.heal)} de vie à ses voisins et à lui-même toutes les ${RULES.healEvery} s.` },
   shield: { name: 'Protecteur', text: () => `Ses voisins subissent ${pct(1 - RULES.ward)} de dégâts en moins.` },
   ghost: { name: 'Spectral', text: () => `Esquive ${pct(RULES.dodge)} des coups physiques.` },
-  web: { name: 'Toiles', text: () => `Ralentit parfois vos héros de ${pct(1 - RULES.web)}.` },
+  web: { name: 'Toiles', text: () => `Ralentit parfois vos héros de ${pct(RULES.web)}.` },
   regen: { name: 'Régénération', text: () => `Regagne ${pct(RULES.regen, 1)} de vie par seconde, sauf s’il brûle.` },
-  charge: { name: 'Charge', text: () => `Avance ${pct(RULES.charge)} plus vite jusqu’au rempart.` },
+  charge: { name: 'Charge', text: () => `Avance ${pct(RULES.charge)} plus vite tant qu’il est loin de sa cible.` },
   ranged: { name: 'À distance', text: () => 'Attaque de loin.' },
   summoner: { name: 'Invocateur', text: () => 'Appelle des renforts.' },
-  fireBreath: { name: 'Souffle de feu', text: () => 'Son souffle balaie vos défenses.' },
+  fireBreath: { name: 'Souffle de feu', text: () => 'Son souffle blesse vos héros au sol et le château.' },
   enrage: {
     name: 'Rage',
-    text: () => `Sous ${pct(RULES.rageAt)} de vie, avance et frappe ${pct(RULES.rage)} plus fort.`,
+    text: () => `Sous ${pct(RULES.rageAt)} de vie, avance plus vite et frappe plus fort : +${pct(RULES.rage)}.`,
   },
   undying: { name: 'Mort-vivant', text: () => `Se relève une fois, avec ${pct(RULES.rise)} de sa vie.` },
   leech: { name: 'Vol de vie', text: () => `Chacun de ses coups lui rend ${pct(RULES.leech)} de vie.` },
   chill: { name: 'Coups glacés', text: () => `Ralentit le héros touché de ${pct(RULES.chill)}.` },
   manaBurn: { name: 'Brûle-mana', text: () => `Chacun de ses coups vous retire ${RULES.manaBurn} points de mana.` },
   siege: { name: 'Siège', text: () => `Ses dégâts sont multipliés par ${RULES.siege} contre le mur.` },
-  drummer: { name: 'Tambour', text: () => `Ses voisins avancent et frappent ${pct(RULES.drum)} plus fort.` },
+  drummer: { name: 'Tambour', text: () => `Ses voisins avancent plus vite et frappent plus fort : +${pct(RULES.drum)}.` },
   thorns: { name: 'Épines', text: () => `Rend ${pct(RULES.thorns)} de la force de ses coups à qui le frappe de près.` },
   warding: { name: 'Barrière', text: () => `Arrête un coup entier, puis revient en ${RULES.barrier} s.` },
 };
@@ -194,10 +194,10 @@ export const spellTip = (h: HeroStats, cost?: Cost): Tip => ({
 // ------------------------------------------------------------------ objets
 /** Ce que fait chaque bonus, en une phrase. */
 const EFFECT: Record<EquipStat, string> = {
-  dmg: 'Les attaques et les sorts du héros frappent plus fort.',
+  dmg: 'Les attaques et les sorts d’attaque du héros frappent plus fort.',
   hp: 'Le héros encaisse plus de coups avant de tomber.',
   rate: 'Le héros attaque plus souvent.',
-  crit: 'Ses coups ont plus de chances d’être critiques.',
+  crit: 'Ses coups et ses sorts ont plus de chances d’être critiques.',
   critDmg: 'Ses coups critiques font plus mal.',
   skill: 'Son sort est plus puissant.',
   cd: 'Son sort revient plus vite.',
@@ -250,7 +250,7 @@ function change(it: ItemState, hero: string): Line[] {
     };
   if (HERO[hero].role === 'ranged' && (EQUIP[it.base].stat === 'hp' || EQUIP[it.base].sub === 'hp'))
     out.push({ text: `${n} tire à l’abri des tours : la vie ne lui sert pas.`, color: BAD });
-  if (EQUIP[it.base].stat === 'gold' && !squad().includes(hero))
+  if ((EQUIP[it.base].stat === 'gold' || EQUIP[it.base].sub === 'gold') && !squad().includes(hero))
     out.push({ text: `${n} n’est pas sur le château : pas d’or en plus pour l’instant.`, color: BAD });
   return out.length ? [head, ...out] : [head, 'Aucun changement.'];
 }

@@ -11,8 +11,8 @@ import { Tip, chestTip, gains, price, resTip, tipZone } from '../tips';
 import { Menu, row } from './menu';
 
 const SRC: Record<Resource, string> = {
-  gold: 'Ennemis, vagues, colonies',
-  gems: 'Vagues inédites, boss, succès',
+  gold: 'Batailles, garnison, colonies',
+  gems: 'Vagues inédites, succès, présent',
   crystals: 'Boss, colonies, recyclage',
   stardust: 'Boss, recyclage, observatoire',
 };
@@ -87,7 +87,7 @@ export class ShopMenu extends Menu {
       'Présent du roi',
       'up_sack',
       'rare',
-      'Gemmes, cristaux et or,\nune fois par jour',
+      `Gemmes, cristaux et or,\ntoutes les ${DAILY_HOURS} heures`,
       gift,
       (x, yy, w) => {
         const q = new Button(s, x, yy, w, 92, {

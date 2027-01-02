@@ -15,7 +15,7 @@ import { ACHIEVEMENTS } from '../../data/achievements';
 import { COLONIES } from '../../data/colonies';
 import { EQUIP, RARITIES } from '../../data/equipment';
 import { CLASS_INFO, HERO, HEROES, RARITY } from '../../data/heroes';
-import type { Element, HeroClass } from '../../data/types';
+import type { Element, HeroClass, SkillKind } from '../../data/types';
 import { UPGRADE } from '../../data/upgrades';
 import { canPay, dailyReady, ownerOf, upgradeMax } from '../../systems/economy';
 import { known, met } from '../../systems/bestiary';
@@ -28,8 +28,7 @@ import {
   slotCount,
   squad,
   synergies,
-  talentPointsSpent,
-  talentPointsTotal,
+  talentPointsLeft,
   tier,
   up,
 } from '../../systems/stats';
@@ -98,6 +97,7 @@ export const PROGRESS: Page[] = [
         'L’effet réel des soins, du bouclier, de la cadence et du gel : chaque sort est compté comme s’il blessait.',
         'Les bonus contre les boss et ceux des invocations.',
         'Le nombre d’ennemis touchés à la fois, les brûlures, les poisons et l’armure ignorée.',
+        'Les coups mieux encaissés : deux [[cls:paladin|paladins]], le passif de [[hero:mahaut]] et la relève plus rapide de [[hero:maiwenn]].',
         'Les éléments : une armée puissante peut buter sur des ennemis qui lui résistent.',
       ),
       p('Avant un boss, le camp affiche le portrait du boss à la place de ce nombre.'),
@@ -128,8 +128,8 @@ export const PROGRESS: Page[] = [
       kv([
         ['Puissance de l’armée', '[[puissance|Comment elle se calcule]]'],
         ['Dégâts infligés', 'La vie réellement retirée aux ennemis'],
-        ['Plus gros coup', 'La force du coup, même si l’ennemi avait moins de vie'],
-        ['Coups critiques', 'Ceux de toute l’armée, sauf les brûlures et les poisons'],
+        ['Plus gros coup', 'La force du coup, même si l’ennemi avait moins de vie. Le coup de grâce d’[[hero:ombre]] compte pour la vie qui restait'],
+        ['Coups critiques', 'Ceux de toute l’armée, sauf les dégâts qui durent : brûlures, poisons et zones au sol'],
         ['Flèches tirées', 'Archers du rempart et héros archers'],
         ['Compétences lancées', 'À la main ou en automatique'],
         [
@@ -144,7 +144,7 @@ export const PROGRESS: Page[] = [
         ['Mana maximum, mana par seconde', 'Votre réserve, et sa vitesse de retour'],
         ['Archers en poste, dégâts par flèche', 'Ceux du rempart. Les héros archers ont leur fiche'],
         ['Tirs par seconde', 'Toutes les flèches du rempart, Double corde comprise'],
-        ['Bonus d’or', 'Ennemis, vagues et garnison. Ni colonies, ni présent, ni troc'],
+        ['Bonus d’or', 'Ennemis, vagues, même perdues, et garnison. Ni colonies, ni présent, ni troc'],
         ['Début de la garde', 'Le jour où vous avez commencé la partie'],
       ]),
       h('Bestiaire', undefined, 'boss'),
@@ -173,6 +173,9 @@ export function bestElements(w: number): [Element, number][] {
   }
   return [...m].filter(([, k]) => k > 0).sort((a, b) => b[1] - a[1]);
 }
+/** Sorts qui soignent ou protègent le château ou ceux qui le défendent ; invocations qui barrent la route. */
+const CARES: SkillKind[] = ['heal', 'regen', 'feast', 'hammer', 'drain', 'bulwark', 'mirror', 'banner', 'aegis', 'consecrate'];
+const WALKERS: SkillKind[] = ['summonWolves', 'summonDead', 'summonGolem', 'macabre', 'clones'];
 /** Ce qu'il y a d'utile à faire tout de suite, d'après la partie : chaque ligne est vraie au moment où la page s'ouvre. */
 export function advice(): Advice[] {
   const s = S(),
@@ -185,7 +188,7 @@ export function advice(): Advice[] {
   const ach = ACHIEVEMENTS.filter(achReady).length;
   if (ach)
     o.push({ icon: 'trophy', t: `${plural(ach, 'récompense')} de [[succes|succès]] à réclamer.`, menu: ['succes', 'Réclamer'] });
-  const pts = talentPointsTotal() - talentPointsSpent();
+  const pts = talentPointsLeft();
   if (pts > 0)
     o.push({
       icon: 'xp',
@@ -201,16 +204,16 @@ export function advice(): Advice[] {
         .join(', ')} ${free.length > 1 ? 'attendent' : 'attend'} une place.`,
       menu: ['heros', 'Placer un héros', free[0].id],
     });
-  const hire = HEROES.filter((d) => !s.heroes[d.id] && heroAvailable(d)),
+  const hire = HEROES.filter((d) => !s.heroes[d.id] && heroAvailable(d)).sort((a, b) => (a.cost.gold ?? 0) - (b.cost.gold ?? 0)),
     pay = hire.filter((d) => canPay(d.cost));
   if (pay.length)
     o.push({
       icon: 'helmet',
-      t: `Vous pouvez recruter ${pay.map((d) => `[[hero:${d.id}]]`).join(', ')}.`,
+      t: `Vous pouvez recruter ${pay.length > 1 ? 'l’un de ces héros : ' : ''}${pay.map((d) => `[[hero:${d.id}]]`).join(', ')}.`,
       menu: ['heros', 'Recruter', pay[0].id],
     });
   else if (hire.length)
-    o.push({ icon: 'helmet', t: `Prochain héros à recruter : [[hero:${hire[0].id}]], pour ${price(hire[0].cost)}.` });
+    o.push({ icon: 'helmet', t: `Le moins cher des héros à recruter : [[hero:${hire[0].id}]], pour ${price(hire[0].cost)}.` });
   const star = own.filter((d) => {
     const q = s.heroes[d.id];
     return q.stars < STAR_MAX && q.lvl >= (q.stars + 1) * STAR_STEP && canPay(heroStarCost(q.stars, d.rarity));
@@ -218,7 +221,7 @@ export function advice(): Advice[] {
   if (star.length)
     o.push({
       icon: 'stardust',
-      t: `Promotion possible pour ${star.map((d) => `[[hero:${d.id}]]`).join(', ')}. Voir [[etoiles]].`,
+      t: `${star.length > 1 ? 'Une promotion est possible, au choix : ' : 'Promotion possible pour '}${star.map((d) => `[[hero:${d.id}]]`).join(', ')}. Voir [[etoiles]].`,
       menu: ['heros', 'Promouvoir', star[0].id],
     });
   // un emplacement vide chez un héros en poste, et un objet libre qui lui va
@@ -254,7 +257,10 @@ export function advice(): Advice[] {
     const d = free.find((q) => q.cls === near[0])!;
     o.push({
       icon: CLASS_INFO[near[0]].icon,
-      t: `Placez [[hero:${d.id}]] pour activer la synergie [[cls:${near[0]}]] : il ne manque qu’un héros.`,
+      t:
+        on.length < slotCount()
+          ? `Placez [[hero:${d.id}]] pour activer la synergie [[cls:${near[0]}]] : il ne manque qu’un héros.`
+          : `Mettez [[hero:${d.id}]] à la place d’un héros d’une autre classe pour activer la synergie [[cls:${near[0]}]].`,
       menu: ['heros', 'Placer', d.id],
     });
   }
@@ -284,19 +290,22 @@ export function advice(): Advice[] {
   if (low && on.length > 1 && s.heroes[low.id].lvl * 2 < Math.max(...on.map((id) => s.heroes[id].lvl)))
     o.push({
       icon: 'xp',
-      t: `[[hero:${low.id}]] est loin derrière les autres, au niveau ${s.heroes[low.id].lvl}. Niveau suivant : ${price(heroCost(s.heroes[low.id].lvl, low.rarity))}.`,
+      t: `[[hero:${low.id}]] est loin derrière votre meilleur héros, au niveau ${s.heroes[low.id].lvl}. Niveau suivant : ${price(heroCost(s.heroes[low.id].lvl, low.rarity))}.`,
       menu: ['heros', 'Améliorer', low.id],
     });
   if (on.length && !on.some((id) => HERO[id].role === 'melee'))
-    o.push({ icon: 'cls_guerrier', t: 'Aucun héros au sol : rien ne retient les ennemis loin du mur. Voir [[heros-combat]].' });
-  if (on.length > 2 && !on.some((id) => ['heal', 'regen', 'bulwark', 'hammer', 'drain'].includes(HERO[id].skill.kind)))
-    o.push({ icon: 'heart', t: 'Aucun sort de [[soins|soin ou de bouclier]] parmi vos héros en poste.' });
+    o.push({
+      icon: 'cls_guerrier',
+      t: `Aucun héros au sol : ${on.some((id) => WALKERS.includes(HERO[id].skill.kind)) ? 'seules vos invocations retiennent les ennemis, et pour un temps' : 'rien ne retient les ennemis loin du mur'}. Voir [[heros-combat]].`,
+    });
+  if (on.length > 2 && !on.some((id) => CARES.includes(HERO[id].skill.kind)))
+    o.push({ icon: 'heart', t: 'Aucun sort de [[soins|soin, de bouclier ou de protection]] parmi vos héros en poste.' });
   return o;
 }
 
 const TIPS: string[] = [
   'Un sort lancé quand les ennemis sont serrés vaut plusieurs sorts lancés trop tôt.',
-  `Un héros tombé revient ${FIGHT.fallen} secondes plus tard, avec toute sa vie.`,
+  `Un héros tombé revient ${FIGHT.fallen} secondes plus tard, avec toute sa vie. Maïwenn raccourcit cette attente.`,
   'La brûlure empêche les ennemis de se régénérer.',
   'Les héros dans les tours ne peuvent pas être blessés : ne leur donnez pas d’objet qui n’ajoute que de la vie.',
   `Deux héros d’une même classe suffisent pour une synergie. Le troisième n’ajoute rien.`,
@@ -354,7 +363,7 @@ const GLOSSARY: [string, string][] = [
   ['Puissance de compétence', 'Force d’un sort. [[sort-niveaux|En savoir plus]]'],
   ['Rareté', 'De commun à mythique, pour les héros et les objets. [[raretes|En savoir plus]]'],
   ['Recharge', 'Temps avant qu’un sort soit de nouveau prêt. [[sorts-lancer#recharge|En savoir plus]]'],
-  ['Recyclage', 'Détruire un objet contre des cristaux. [[recyclage|En savoir plus]]'],
+  ['Recyclage', 'Détruire un objet contre des cristaux, et de la poussière d’étoile pour les plus rares. [[recyclage|En savoir plus]]'],
   ['Rejouer', 'Rester sur la même vague après une victoire. [[vitesse#rejouer|En savoir plus]]'],
   ['Synergie', `Bonus de ${SYNERGY_NEED} héros d’une même classe. [[synergies|En savoir plus]]`],
   ['Talent', 'Bonus permanent, payé en points gagnés avec les vagues. [[talents-regles|En savoir plus]]'],
@@ -377,11 +386,11 @@ const FAQ: [string, string][] = [
   ],
   [
     'Mes héros peuvent-ils mourir pour de bon ?',
-    `Non. Au sol, ils reviennent après ${FIGHT.fallen} secondes. Dans les tours, rien ne les blesse. Deux boss peuvent seulement les gêner, l’un en les étourdissant, l’autre en les ralentissant.`,
+    `Non. Au sol, ils reviennent après ${FIGHT.fallen} secondes, ou plus vite avec [[hero:maiwenn]]. Dans les tours, rien ne les blesse. Deux boss peuvent seulement les gêner, l’un en les étourdissant, l’autre en les ralentissant.`,
   ],
   [
     'Pourquoi mes guerriers ignorent-ils certains ennemis volants ?',
-    'Ils volent trop haut. Les sorts d’attaque de vos guerriers les touchent, pas leurs coups : [[ciblage#volants]].',
+    'Ils volent trop haut pour les coups des héros au sol. Leurs sorts d’attaque les touchent, sauf le tronc de [[hero:bastien]], qui passe dessous : [[ciblage#volants]].',
   ],
   [
     'Mes gemmes, je les dépense où ?',
@@ -420,7 +429,7 @@ export const HELP: Page[] = [
         el = bestElements(w),
         on = squad(),
         wave = waveEnemies(w).map((id) => ENEMY[id]),
-        team = el.length ? ownedHeroes().filter((d) => el.slice(0, 2).some(([e]) => e === d.element)) : [];
+        team = el.length ? ownedHeroes().filter((d) => el.slice(0, 3).some(([e]) => e === d.element)) : [];
       return [
         p('Cette page se remet à jour chaque fois que vous l’ouvrez.'),
         h('À faire maintenant', 'faire', 'g_check'),

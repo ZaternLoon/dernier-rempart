@@ -2,7 +2,7 @@
 import { HERO, HEROES } from '../data/heroes';
 import { COLONIES } from '../data/colonies';
 import { EQUIP, EquipSlot, EquipStat, equipValue } from '../data/equipment';
-import type { Bonus } from '../data/upgrades';
+import { type Bonus, TALENTS } from '../data/upgrades';
 import type { HeroDef, HeroClass } from '../data/types';
 import {
   BALLISTA_TIME,
@@ -290,3 +290,9 @@ export const armyPower = () => {
 
 export const talentPointsTotal = () => talentPoints(S().best);
 export const talentPointsSpent = () => Object.values(S().talents).reduce((a, b) => a + b, 0);
+/** Points encore à répartir : ceux que plus aucun talent ne peut recevoir ne comptent pas. */
+export const talentPointsLeft = () =>
+  Math.min(
+    talentPointsTotal() - talentPointsSpent(),
+    TALENTS.reduce((a, t) => a + t.max - tal(t.id), 0),
+  );

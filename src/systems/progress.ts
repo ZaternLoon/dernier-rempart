@@ -7,7 +7,7 @@ import { REWARD, isBossWave, waveBonusGold } from '../config/balance';
 import { bus } from '../core/events';
 import { S, ItemState } from './save';
 import { gain, makeItem, rollRarity, dailyReady, colonyCap } from './economy';
-import { army, heroAvailable, talentPointsSpent, talentPointsTotal, up } from './stats';
+import { army, heroAvailable, talentPointsLeft, up } from './stats';
 
 export interface WaveReward {
   wave: number;
@@ -91,7 +91,7 @@ export function alerts(): Record<string, boolean> {
   return {
     succes: ACHIEVEMENTS.some(achReady),
     ressources: dailyReady(),
-    competences: talentPointsTotal() > talentPointsSpent(),
+    competences: talentPointsLeft() > 0,
     equipements: s.items.some((i) => i.isNew),
     heros: HEROES.some(
       (h) => !s.heroes[h.id] && heroAvailable(h) && Object.entries(h.cost).every(([k, v]) => s.res[k as 'gold'] >= (v ?? 0)),

@@ -326,7 +326,8 @@ export class Ui extends Phaser.Scene {
         'top',
       );
       this.time.delayedCall(8000, () => t.done(3));
-    } else if (t.at === 4 && S().best >= 4) {
+    } else if (t.at === 4 && S().colonies.ferme) t.done(4);
+    else if (t.at === 4 && S().best >= 4) {
       t.show(
         4,
         'Votre première colonie attend : elle produit de l’or même quand vous n’êtes pas là.',

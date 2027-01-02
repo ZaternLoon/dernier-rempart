@@ -73,7 +73,7 @@ export class SettingsMenu extends Menu {
     tog(
       304,
       'Dégâts affichés',
-      'Nombres au-dessus des ennemis',
+      'Nombres de dégâts et de soins',
       () => st.numbers,
       (v) => {
         st.numbers = v;

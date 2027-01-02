@@ -378,7 +378,11 @@ const CASTS: Record<SkillKind, Cast> = {
   },
   dash: (b, h, d) => {
     const x0 = h.x,
-      x1 = Math.min(b.W - 160, (b.densest(260)?.x ?? x0 + 300) + 150);
+      goal = b.densest(260)?.x ?? x0 + 300,
+      x1 = Math.min(b.W - 160, goal + 150),
+      // la charge s'arrête avant le bord de l'écran, mais elle touche toujours le groupe qu'elle vise
+      from = Math.min(x0, goal) - 40,
+      to = Math.max(x1, goal) + 60;
     b.sfx('sword');
     b.sfx('wind', 0.6);
     for (let i = 0; i <= 6; i++)
@@ -390,7 +394,7 @@ const CASTS: Record<SkillKind, Cast> = {
       });
     b.after(0.3, () => {
       b.enemies.forEach((e) => {
-        if (!e.dead && e.x > x0 - 40 && e.x < x1 + 60) b.hit(e, d, h.st);
+        if (!e.dead && e.x > from && e.x < to) b.hit(e, d, h.st);
       });
     });
   },
@@ -672,7 +676,6 @@ const CASTS: Record<SkillKind, Cast> = {
       tick: F.tick,
       acc: F.tick * 0.9,
       fn: (e) => {
-        if (e.alt > 200) return;
         e.slows.add(SLOWING.spearWall.time, SLOWING.spearWall.k);
         b.hit(e, d * BLOWS.spearWall.k, h.st);
       },

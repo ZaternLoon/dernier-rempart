@@ -241,7 +241,7 @@ export const TALENTS: TalentDef[] = [
     max: 10,
     branch: 'guerre',
     need: 0,
-    text: (l) => `+${pct(l * 0.06)} de dégâts des archers`,
+    text: (l) => `+${pct(l * 0.06)} de dégâts des archers du rempart`,
   },
   {
     id: 't_melee',

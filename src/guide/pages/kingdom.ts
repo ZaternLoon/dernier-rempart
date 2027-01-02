@@ -46,7 +46,7 @@ import { S } from '../../systems/save';
 import { army, tal, talentPointsSpent, talentPointsTotal } from '../../systems/stats';
 import { dec, full, pct } from '../../utils/format';
 import { Block, Page, Row, calc, cards, go, h, ic, kv, note, ol, p, table, ul, when, you } from '../types';
-import { BAD, GOOD, cap, n, pc, plural, price, whose } from '../words';
+import { BAD, GOOD, cap, et, n, pc, plural, price, whose } from '../words';
 
 const rar = RARITIES.map((r) => RARITY[r].name);
 const SLOT: Record<EquipSlot, [one: string, many: string]> = {
@@ -56,10 +56,10 @@ const SLOT: Record<EquipSlot, [one: string, many: string]> = {
 };
 /** Ce que fait chaque bonus d'objet, et ses limites. */
 const STAT: Record<EquipStat, string> = {
-  dmg: 'Les attaques **et** les sorts d’attaque du héros frappent plus fort. Un soin, un bouclier ou un sort de cadence n’y gagne rien.',
+  dmg: 'Les attaques **et** les sorts d’attaque du héros frappent plus fort. Un sort qui ne blesse pas n’y gagne rien.',
   hp: 'Le héros encaisse plus. Utile seulement à ceux qui se battent au sol.',
   rate: 'Le héros attaque plus souvent. Ses sorts ne changent pas.',
-  crit: `Ses coups et ses sorts ont plus de chances d’être critiques, jusqu’à ${pc(CAPS.crit)} en tout.`,
+  crit: `Ses coups et ses sorts ont plus de chances d’être critiques, jusqu’à ${pc(CAPS.crit)} en tout, hors sort de [[hero:vespera]].`,
   critDmg: 'Ses coups critiques font plus mal.',
   skill: 'Son sort est plus puissant.',
   cd: `Son sort revient plus vite. L’équipement peut retirer ${pc(CAPS.cd)} de la recharge au plus.`,
@@ -304,7 +304,7 @@ export const GEAR: Page[] = [
         'Plus la vague est haute, plus les objets rares sont fréquents, et un boss en donne bien plus souvent qu’une vague ordinaire. La page « [[recompenses]] » donne les chances exactes de chaque vague. La page « [[coffres|Les coffres]] » donne celles des coffres.',
       ),
       p(
-        `[[tal:t_loot]] multiplie les chances des raretés supérieures. La plus basse diminue d’autant. Il ne change ni les ${pc(REWARD.drop)} de chances d’avoir un objet, ni la fusion.${tal('t_loot') ? ` Chez vous : ×${full(() => dec(1 + tal('t_loot') * 0.06, 2))}.` : ''}`,
+        `[[tal:t_loot]] multiplie les chances des raretés supérieures. Les plus basses diminuent d’autant. Il ne change ni les ${pc(REWARD.drop)} de chances d’avoir un objet, ni la fusion.${tal('t_loot') ? ` Chez vous : ×${full(() => dec(1 + tal('t_loot') * 0.06, 2))}.` : ''}`,
       ),
       h('Le modèle'),
       p(
@@ -338,8 +338,8 @@ const TAL: Record<string, string> = {
   t_skill: `Pour tous les sorts d’attaque et les invocations. Soins, bouclier et cadence grandissent moins, et certains pas du tout : voir [[sort-niveaux]].`,
   t_mana: 'Multiplie le mana récupéré chaque seconde, pas la réserve.',
   t_cd: 'Pour tous les sorts. Se combine avec l’effet des équipements.',
-  t_summon: 'Loups, squelettes et golem : plus de dégâts et plus de vie. Esprits-renards : plus de dégâts.',
-  t_gold: 'Ennemis, primes de vague et garnison pendant votre absence.',
+  t_summon: 'Loups, squelettes, golem et reflets : plus de dégâts et plus de vie. Esprits-renards, abeilles, bobines et ennemis envoûtés : plus de dégâts.',
+  t_gold: 'Ennemis, primes de vague, même après une défaite, et garnison pendant votre absence.',
   t_wall: 'Vie du château, donc aussi le bouclier et les soins.',
   t_colony: 'Or, cristaux et poussière d’étoile des colonies. La réserve grandit d’autant.',
   t_loot: 'Multiplie les chances des raretés supérieures, pour les vagues comme pour les coffres. Il ne donne pas plus d’objets.',
@@ -485,7 +485,7 @@ const colonyPage = (c: ColonyDef): Page => {
               ...((c.buff ? [['Bonus', c.buff.text(v)]] : []) as Row[]),
               ['Prix de ce niveau', price(c.cost(v - 1))],
               ...((v > l ? [['Total depuis votre niveau', `${n(g)} or`]] : []) as Row[]),
-              ...((c.prod?.res === 'gold' ? [['Ce niveau se rembourse en', payback(c, v)]] : []) as Row[]),
+              ...((c.prod?.res === 'gold' ? [['Sa production le rembourse en', payback(c, v)]] : []) as Row[]),
             ]),
           ];
         }),
@@ -539,7 +539,7 @@ export const COLONY_PAGES: Page[] = [
       ),
       h('Jeu fermé'),
       p(
-        `La production continue jusqu’à ${OFFLINE_CAP_H} heures, **sans passer par la réserve** : tout vous est remis au retour. Voir [[absence]].`,
+        `La production continue jusqu’à ${OFFLINE_CAP_H} heures, **sans passer par la réserve** : elle vous est remise au retour, en unités entières. Voir [[absence]].`,
       ),
       h('L’augmenter'),
       p('Le niveau de chaque colonie, et [[tal:t_colony]]. Les bonus d’or en bataille ne comptent pas.'),
@@ -627,12 +627,12 @@ const resPage = (k: Resource): Page => ({
         k === 'gold',
         h('L’or en bataille', 'bonus', 'up_sack'),
         p(
-          'Ces bonus comptent sur les ennemis, les primes de vague et la garnison. Ni sur les colonies, ni sur le présent, ni sur le troc.',
+          'Ces bonus comptent sur les ennemis, le vol de [[hero:merle]], les primes de vague, même après une défaite, et la garnison. Ni sur les colonies, ni sur le présent, ni sur le troc.',
         ),
         ul(
           '[[up:gold]], [[tal:t_gold]] et le [[col:marche]].',
           `Passifs ${whose((d) => d.passiveId === 'goldBonus')}.`,
-          '[[item:r_anneau3]] et [[item:r_couronne]], portés par un héros en poste.',
+          `${et(EQUIPMENT.filter((q) => q.stat === 'gold' || q.sub === 'gold').map((q) => `[[item:${q.id}]]`))}, portés par un héros en poste.`,
         ),
       ),
       note(r.tip),
@@ -653,10 +653,10 @@ export const RESOURCE_PAGES: Page[] = [
       table(
         ['Ressource', 'Sert surtout à', 'Vient surtout de'],
         [
-          ['[[res:gold]]', 'Améliorations, niveaux, colonies', 'Batailles, colonies'],
+          ['[[res:gold]]', 'Améliorations, niveaux, colonies', 'Batailles, garnison, colonies'],
           ['[[res:gems]]', 'Coffres', 'Vagues inédites, succès'],
-          ['[[res:crystals]]', 'Sorts, étoiles', 'Boss, recyclage'],
-          ['[[res:stardust]]', 'Étoiles, légendaires', 'Boss'],
+          ['[[res:crystals]]', 'Sorts, étoiles', 'Boss, [[col:cristal]], recyclage'],
+          ['[[res:stardust]]', 'Étoiles, légendaires', 'Boss, [[col:observatoire]]'],
         ],
         [0.3, 0.35, 0.35],
       ),
@@ -754,7 +754,7 @@ export const RESOURCE_PAGES: Page[] = [
         ),
         kv([
           ['Garnison', 'De l’or, d’après votre **meilleure vague** et vos bonus d’or'],
-          ['Colonies', 'Toute leur production : or, cristaux et poussière d’étoile'],
+          ['Colonies', 'Leur production, en unités entières : or, cristaux et poussière d’étoile. Le reste est perdu'],
         ]),
         h('Combien ?'),
         calc([{ label: 'Heures d’absence', min: 1, max: 24, value: 8 }], ([t]) => {

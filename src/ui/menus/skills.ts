@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { TALENTS, TalentDef } from '../../data/upgrades';
 import { skillCost } from '../../config/balance';
 import { S, save } from '../../systems/save';
-import { heroStats, ownedHeroes, tal, talentPointsSpent, talentPointsTotal } from '../../systems/stats';
+import { heroStats, ownedHeroes, tal, talentPointsLeft, talentPointsSpent, talentPointsTotal } from '../../systems/stats';
 import { levelSkill } from '../../systems/economy';
 import { spellText } from '../../systems/spells';
 import { bus } from '../../core/events';
@@ -53,10 +53,11 @@ export class SkillsMenu extends Menu {
 
   private talents() {
     const s = this.s,
-      left = talentPointsTotal() - talentPointsSpent();
+      left = talentPointsLeft(),
+      full = TALENTS.every((t) => tal(t.id) >= t.max);
     this.body.add([
       icon(s, this.R - 330, this.T + 30, 'xp', 52),
-      txt(s, this.R - 296, this.T + 30, `${left} point${left > 1 ? 's' : ''} à répartir`, 25, {
+      txt(s, this.R - 296, this.T + 30, full ? 'Talents au maximum' : `${left} point${left > 1 ? 's' : ''} à répartir`, 25, {
         ox: 0,
         color: left ? '#b6f08a' : '#c9bcd8',
       }),

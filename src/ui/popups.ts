@@ -341,7 +341,7 @@ export class ResultPopup {
     if (r)
       c.add([
         new Button(s, -190, by, 330, 92, { color: 'blue', label: 'Au château', size: 27, cb: () => this.close(false) }),
-        new Button(s, 190, by, 330, 92, { color: 'green', label: 'Vague suivante', size: 27, cb: () => this.close(true) }),
+        new Button(s, 190, by, 330, 92, { color: 'green', label: S().farm ? 'Rejouer la vague' : 'Vague suivante', size: 27, cb: () => this.close(true) }),
       ]);
     else
       c.add([

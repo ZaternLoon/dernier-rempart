@@ -15,8 +15,10 @@ const LOW = 196;
 const STOCK = 54;
 const LINE = 66;
 
-/** Production par minute : deux décimales quand elle est faible. */
-const rate = (v: number) => (v < 10 ? dec(v, 2) : num(v));
+/** Production par minute : deux décimales quand elle est faible, trois quand elle l'est encore plus. */
+const rate = (v: number) => (v < 10 ? dec(v, v < 0.1 ? 3 : 2) : num(v));
+/** Contenance d'une réserve : on ne récolte que des unités entières, jamais l'arrondi du dessus. */
+const room = (v: number) => (v < 10 ? full(() => dec(v, 2)) : num(Math.floor(v)));
 
 /** Carte du royaume : huit colonies à fonder, développer et récolter. */
 export class ColoniesMenu extends Menu {
@@ -50,7 +52,7 @@ export class ColoniesMenu extends Menu {
       sub: 'En réserve',
       big: full(() => num(v)),
       lines: [
-        ['Réserve pleine', full(() => num(Math.round(colonyCap(q.id))))],
+        ['Réserve pleine', full(() => room(colonyCap(q.id)))],
         ['Par minute', full(() => rate(colonyRate(q.id)))],
       ],
     };
@@ -162,7 +164,7 @@ export class ColoniesMenu extends Menu {
     if (this.stock?.active && q.prod) {
       const v = S().stock[q.id] ?? 0,
         m = colonyCap(q.id);
-      this.stock.set(v / m, `${num(Math.floor(v))} / ${num(Math.round(m))}`);
+      this.stock.set(v / m, `${num(Math.floor(v))} / ${room(m)}`);
     }
   }
   private detail() {

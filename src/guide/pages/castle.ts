@@ -38,13 +38,13 @@ const MORE: Record<string, () => Block[]> = {
     ),
     ul(
       `Sa vie profite aussi de [[tal:t_wall]] et des passifs ${passives('castleHp')}.`,
-      'Le bouclier d’[[hero:aldric]] et tous les soins se calculent sur la vie maximale : un château plus solide les renforce aussi.',
+      'Le bouclier d’[[hero:aldric]] et tous les soins du château se calculent sur la vie maximale : un château plus solide les renforce aussi.',
     ),
   ],
   regen: () => [
     p('Les maçons réparent le mur pendant toute la bataille, sans rien demander.'),
     ul(
-      `S’y ajoutent les passifs ${passives('regen')}, et la synergie des [[cls:guerisseur|guérisseurs]].`,
+      `S’y ajoutent les passifs ${passives('regen')}. La synergie des [[cls:guerisseur|guérisseurs]] et le passif ${passives('healing')} renforcent le tout.`,
       'La réparation est une part de la vie maximale : elle grandit avec le château.',
     ),
   ],
@@ -57,7 +57,7 @@ const MORE: Record<string, () => Block[]> = {
   ],
   manaRegen: () => [
     p(`Le mana revient en continu. Chaque niveau ajoute ${full(() => dec(manaRegen(1) - manaRegen(0), 2))} point par seconde.`),
-    ul('[[tal:t_mana]] multiplie le tout.', 'Plus la bataille est longue, plus cette amélioration compte.'),
+    ul(`[[tal:t_mana]] et le passif ${passives('manaRegen')} multiplient le tout.`, 'Plus la bataille est longue, plus cette amélioration compte.'),
   ],
   arrow: () => [
     p('Les dégâts de chaque flèche tirée par les [[archers]]. C’est souvent l’amélioration la plus rentable au début.'),
@@ -96,12 +96,12 @@ const MORE: Record<string, () => Block[]> = {
     p('Une machine de siège qui transperce les ennemis alignés. Elle tire seule : voir [[machines]].'),
     ul(
       `Ses dégâts sont physiques, mais ignorent ${pc(MACHINES.bolt)} de l’armure.`,
-      'La première construction la fait apparaître sur le rempart.',
+      'La première construction la fait apparaître au pied du rempart.',
     ),
   ],
   cannon: () => [
     p('Il vise le groupe le plus serré et explose au milieu. Voir [[machines]].'),
-    ul('Ses dégâts sont de **feu** : l’[[armure]] ne les arrête pas.', 'Il est lent, mais imbattable contre les foules.'),
+    ul('Ses dégâts sont de **feu** : l’[[armure]] ne les arrête pas.', 'Il est lent, mais très utile contre les foules.'),
   ],
   bombs: () => [
     p('Elles attendent sous terre et explosent sous le premier ennemi **au sol** qui marche dessus. Voir [[machines]].'),

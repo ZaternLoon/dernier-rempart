@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://zaternloon.github.io/dernier-rempart/"><img src="docs/captures/jouer.png" alt="Jouer dans le navigateur" width="380"></a><br>
-  <sub>Gratuit, sans compte. Sur téléphone, un appui lance le jeu en plein écran.</sub><br>
+  <sub>Gratuit, sans compte. Sur un téléphone Android, un appui lance le jeu en plein écran.</sub><br>
   <a href="#installer-le-jeu-sur-android"><b>Installer sur Android</b></a>
 </p>
 
@@ -89,7 +89,7 @@ Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de 
 - **Votre partie vous suit.** Le jeu installé depuis Chrome reprend la partie commencée dans Chrome.
 - **Gardez votre code de sauvegarde.** Effacer les données de Chrome efface aussi la partie. Copiez le code à l'avance, dans les Paramètres du jeu : il permet de la retrouver.
 - **Les mises à jour sont automatiques.** Il suffit d'ouvrir le jeu avec une connexion. Votre partie est conservée.
-- **Sans connexion,** le jeu s'ouvre avec ce qui a déjà été chargé. Jouez d'abord une fois en ligne.
+- **Sans connexion,** le jeu s'ouvre avec ce qui a déjà été chargé. Ouvrez d'abord le jeu deux fois en ligne.
 - **Pour le désinstaller,** passez par les réglages du téléphone, comme pour n'importe quelle application.
 
 ## Les héros
@@ -113,7 +113,7 @@ Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de 
 
 ## Commandes
 
-Tout se joue à la souris ou au doigt. Gardez le doigt sur un bouton d'achat pour acheter en série. Au clavier :
+Tout se joue à la souris ou au doigt. Gardez le doigt sur un bouton d'amélioration pour acheter plusieurs niveaux de suite. Au clavier :
 
 | Touche | Action |
 |---|---|

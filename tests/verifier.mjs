@@ -190,6 +190,18 @@ for (const q of [null, 12, [], {}, { res: {} }, 'x']) { let no = false; try { D.
   check(taille('public/icones/apple-touch-icon.png') === '180x180', 'icône pour iPhone et iPad');
 }
 
+// la première vague annoncée pour chaque ennemi et chaque boss est celle où il se montre vraiment
+{
+  const vue = {}; for (let w = 1; w <= 1000; w++) for (const e of D.waveEnemies(w)) vue[e] ??= w;
+  for (const e of [...D.ENEMIES, ...D.BOSSES]) check(vue[e.id] === e.from, `${e.name} : annoncé vague ${e.from}, vu vague ${vue[e.id]}`);
+}
+// points de talent : aucun n'est annoncé à répartir quand plus aucun talent ne peut le recevoir
+{
+  const plein = D.TALENTS.reduce((a, t) => a + t.max, 0);
+  D.save.data = D.fresh(); D.save.data.best = 100000; check(D.talentPointsLeft() === plein, 'talents : jamais plus de points que de places');
+  for (const t of D.TALENTS) D.save.data.talents[t.id] = t.max; check(D.talentPointsLeft() === 0, 'talents : tous au maximum, plus rien à répartir');
+  D.save.data = D.fresh(); D.save.data.best = 10; check(D.talentPointsLeft() === D.talentPointsTotal() && D.talentPointsLeft() > 0, 'talents : au début, tous les points sont à répartir');
+}
 // colonies : le niveau maximal est le même à l'achat, à l'affichage et à la relecture
 D.save.data = D.fresh(); D.save.data.best = 99; D.save.data.res.gold = 1e300; let tours = 0; while (D.eco.buyColony('ferme') && tours++ < 200); check(D.save.data.colonies.ferme === D.COLONY_MAX, 'colonie : niveau maximal');
 fs.rmSync(out, { force: true });

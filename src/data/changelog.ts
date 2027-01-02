@@ -43,19 +43,19 @@ export const RELEASES: Release[] = [
         title: 'Trente-trois nouveaux héros',
         icon: 'helmet',
         items: [
-          'Le royaume compte désormais 66 héros, dans les dix classes. Les premiers vous rejoignent dès la vague 3, le dernier après la vague 199.',
+          'Le royaume compte désormais 66 héros, dans les dix classes. Les premiers vous rejoignent après la vague 2, le dernier après la vague 199.',
           'Trente-trois sorts inédits : une lame de fond, un mur de flammes, des bobines de foudre, un trou noir, un dragon qui survole le champ de bataille…',
           'De nouvelles façons de gagner : envoûter l’ennemi, l’endormir, le marquer, le rapetisser, le faire fuir, ou relever les vaincus dans votre camp.',
-          'De nouveaux passifs pour toute l’armée : sorts plus rapides ou plus puissants, mana, machines, soins, héros au sol plus solides.',
+          'De nouveaux passifs pour toute l’armée : recharge plus courte, sorts plus puissants, mana, machines, soins, héros au sol plus solides.',
         ],
       },
       {
         title: 'Trente-trois nouveaux ennemis',
         icon: 'boss',
         items: [
-          'De la vague 8 à la vague 180, un nouveau visage apparaît régulièrement : harpie, minotaure, vampire, hydre, yéti, dragon d’os, cyclope…',
+          'De la vague 8 à la vague 182, un nouveau visage apparaît régulièrement. À vous de les découvrir.',
           'Neuf pouvoirs inédits : rage, vol de vie, coups glacés, brûle-mana, siège, tambour de guerre, épines, barrière et morts-vivants qui se relèvent.',
-          'Chaque fiche du bestiaire explique le pouvoir de l’ennemi et la façon de le battre.',
+          'Une fois l’ennemi croisé, sa fiche du bestiaire dit ses pouvoirs, et sa page du guide la façon de le battre.',
         ],
       },
       {
@@ -72,6 +72,38 @@ export const RELEASES: Release[] = [
         items: [
           'Une page du guide pour chaque nouveauté, et une page de plus sur les sorts qui renforcent l’armée.',
           'Le succès « Recruteur » a une marche de plus : réunir les 66 héros.',
+        ],
+      },
+      {
+        title: 'Le guide garde ses secrets',
+        icon: 'map',
+        items: [
+          'Un ennemi ou un boss que vous n’avez jamais croisé reste inconnu dans tout le guide, exactement comme au bestiaire.',
+          'Ni son nom ni son image n’apparaissent : sa page, la recherche, l’index, les listes, l’explorateur de vagues et les conseils le taisent.',
+          'Croisez-le en bataille, et tout ce qui le concerne s’ouvre aussitôt.',
+        ],
+      },
+      {
+        title: 'Des informations vérifiées',
+        icon: 'stats',
+        items: [
+          'Le guide, les fiches, les infobulles et les menus ont été relus ligne par ligne, puis comparés aux vraies règles du jeu. Tout ce qui était faux, flou ou trompeur a été réécrit.',
+          'Héros : les sorts et les passifs disent mieux qui ils touchent, ce qu’ils ne font pas, et leurs exceptions.',
+          'Ennemis et boss : leurs pouvoirs, leurs vagues d’arrivée et les conseils pour les battre ont été corrigés.',
+          'Royaume : or, butin, forge, colonies, temps d’absence et talents sont décrits tels qu’ils fonctionnent.',
+          'Talents : le jeu n’annonce plus de points à répartir quand plus aucun talent ne peut les recevoir.',
+          'Colonies : une très petite production et une petite réserve s’affichent à leur juste valeur.',
+          'Quand vous rejouez une vague, le bouton du bilan dit « Rejouer la vague ».',
+        ],
+      },
+      {
+        title: 'En bataille, la promesse tenue',
+        icon: 'arms',
+        items: [
+          'Isaure : sa charge touche toujours le groupe qu’elle vise, même au bord de l’écran.',
+          'Tancrède : ses lances atteignent aussi les ennemis qui volent haut.',
+          'En vitesse ×2 et ×3, les héros au sol rejoignent leur place aussi vite que le reste de la bataille.',
+          'Le tutoriel ne demande plus de fonder une ferme déjà fondée.',
         ],
       },
       {
@@ -120,7 +152,7 @@ export const RELEASES: Release[] = [
         icon: 'up_tome',
         items: [
           'Le guide s’ouvre depuis l’écran-titre, la barre du camp et la pause, ou avec la touche G.',
-          'Un « ? » en haut de chaque menu ouvre la page qui en parle.',
+          'Un « ? » en haut des menus ouvre la page qui en parle.',
           'Une recherche trouve n’importe quelle page en quelques lettres, même sans accent.',
           'Il retient la page où vous en étiez.',
         ],
@@ -266,7 +298,7 @@ export const RELEASES: Release[] = [
     cover: true,
     intro: [
       'Aujourd’hui marque une étape importante : Dernier Rempart ouvre officiellement ses portes !',
-      'La horde approche. Gobelins, trolls, spectres et dragons viendront, vague après vague, éprouver vos murailles, et le château compte désormais sur vous. Postez vos héros dans les tours, renforcez vos archers, libérez vos sorts au bon moment et tenez bon. Chaque instant compte : le dernier rempart du château, c’est vous !',
+      'La horde approche. Elle viendra, vague après vague, éprouver vos murailles, et le château compte désormais sur vous. Postez vos héros dans les tours, renforcez vos archers, libérez vos sorts au bon moment et tenez bon. Chaque instant compte : le dernier rempart du château, c’est vous !',
       'Cette version 1.0.0 marque le lancement officiel de l’aventure et pose les premières pierres de Dernier Rempart.',
     ],
     notes: [
@@ -275,11 +307,11 @@ export const RELEASES: Release[] = [
         icon: 'up_tower',
         items: [
           '33 héros de 10 classes à rallier, chacun avec son arme, ses animations et sa compétence.',
-          'Des vagues sans fin, menées par 19 créatures et 7 boss redoutables, de Gorrak à Malgorth.',
+          'Des vagues sans fin, menées par 19 créatures et 7 boss redoutables.',
           '6 territoires à défendre, de la Prairie du Rempart aux Terres de Cendre.',
           'Un château qui grandit avec vous, du petit fort de pierre à la citadelle aux toits d’or.',
           'Des équipements à forger et à fusionner, des talents à maîtriser et des succès à décrocher.',
-          '8 colonies qui travaillent pour vous, même pendant votre absence.',
+          '8 colonies à fonder : les unes produisent pour vous, même pendant votre absence, les autres renforcent votre armée.',
         ],
       },
     ],

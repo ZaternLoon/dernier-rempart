@@ -76,7 +76,7 @@ export const ENEMIES: EnemyDef[] = [
     projectile: 'goblinArrow',
     w: 54,
     h: 112,
-    desc: 'Vise mal, mais vise souvent.',
+    desc: 'Vise bien, mais prend son temps.',
   },
   {
     id: 'rat',
@@ -173,7 +173,7 @@ export const ENEMIES: EnemyDef[] = [
     resist: 'poison',
     w: 76,
     h: 96,
-    desc: 'Repousse aussi vite qu’on le coupe.',
+    desc: 'On le coupe, il repousse.',
   },
   {
     id: 'spider',
@@ -312,7 +312,7 @@ export const ENEMIES: EnemyDef[] = [
     weak: 'glace',
     w: 130,
     h: 104,
-    desc: 'On l’a dressé à ne pas s’arrêter.',
+    desc: 'On l’a dressé à foncer.',
   },
   {
     id: 'orc_shaman',
@@ -432,7 +432,7 @@ export const ENEMIES: EnemyDef[] = [
     resist: 'physique',
     w: 74,
     h: 160,
-    desc: 'Les armes ordinaires le traversent souvent.',
+    desc: 'Les armes ordinaires le traversent parfois.',
   },
   {
     id: 'gargouille',
@@ -512,7 +512,7 @@ export const ENEMIES: EnemyDef[] = [
     weak: 'feu',
     w: 130,
     h: 240,
-    desc: 'Repousse plus vite qu’on ne le coupe.',
+    desc: 'Ce qu’on lui coupe finit par repousser.',
   },
   {
     id: 'minotaure',
@@ -695,7 +695,7 @@ export const ENEMIES: EnemyDef[] = [
     resist: 'physique',
     w: 190,
     h: 130,
-    desc: 'Trois orcs, un tronc, une seule idée.',
+    desc: 'Quatre roues, un tronc, une seule idée.',
   },
   {
     id: 'pyromancien',
@@ -1033,7 +1033,7 @@ export const ENEMIES: EnemyDef[] = [
     gold: 160,
     scale: 0.95,
     traits: ['ghost', 'manaBurn', 'regen'],
-    from: 180,
+    from: 182,
     weight: 4,
     cost: 26,
     weak: 'sacre',
@@ -1108,7 +1108,7 @@ export const BOSSES: BossDef[] = [
     resist: 'glace',
     w: 240,
     h: 200,
-    desc: 'Son hurlement gèle le sang et les flèches.',
+    desc: 'Son hurlement gèle le sang des héros.',
   },
   {
     id: 'necrothus',
