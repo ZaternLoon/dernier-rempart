@@ -2,7 +2,10 @@ import Phaser from 'phaser';
 import { loadCastle, loadEnv, loadUnit, need, release } from '../core/assets';
 import { bus } from '../core/events';
 import { envForWave } from '../data/environments';
+import { HERO } from '../data/heroes';
+import type { SkillKind } from '../data/types';
 import { Battle } from '../combat/battle';
+import { DRAGON } from '../combat/skills';
 import { Backdrop } from '../effects/backdrop';
 import { Fx } from '../effects/fx';
 import { CastleView } from '../entities/castle';
@@ -19,12 +22,14 @@ import type { WaveReward } from '../systems/progress';
 /** Personnages nécessaires à une vague : garnison, ennemis, créatures invoquées par un héros ou par un boss. */
 const cast = (w: number) => {
   const heroes = S().slots.filter((h): h is string => !!h);
-  const summons = isBossWave(w) || heroes.some((h) => ['sylvan', 'mortis', 'gromm'].includes(h));
+  const spell = (...k: SkillKind[]) => heroes.some((h) => k.includes(HERO[h].skill.kind));
+  const summons = isBossWave(w) || spell('summonWolves', 'summonDead', 'summonGolem', 'macabre');
   return new Set([
     ...['guard1', 'guard2', 'guard3'],
     ...heroes,
     ...waveEnemies(w),
     ...(summons ? ['wolf', 'skeleton', 'golem', 'goblin', 'spider', 'imp'] : []),
+    ...(spell('dragonFly') ? [DRAGON] : []),
   ]);
 };
 

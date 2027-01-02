@@ -13,6 +13,9 @@ HEADS = dict(wolf=(235, 350, 190), slime=(512, 520, 440), bat=(280, 390, 250), s
 BOSS = 'gorrak arachnea fenryr vharaxis necrothus malgorth titanoth'.split()
 NAMES = [os.path.basename(f)[:-5] for f in sorted(glob.glob(f'{W}/paint/*.json'))]
 HEROES = 'aldric isaure godefroy kenji elwyn gaspard maelys pyra ignis nivea voltar mirabel brunhart ragna koru ombre vipere kage sylvan zahra gromm celeste anselme fauvel auguste seraphine mortis morwen sigrun drakonis artheon astraea odrak'.split()
+# Version 1.1.0 : rangée dans ui/icons2, ui/faces2 et ui/skills2. Les premiers atlas ne sont jamais réécrits : leurs images ne perdent rien.
+HEROES2 = 'tancrede mahaut hjalmor colin rosaline tarek selenia ondine horace ravenna cendrine bastien neree ushna azhar merle nadja yuki aurel melusine ozwald maiwenn liora corbin clotaire eloise ambroise ossian vespera ailis vaelis zephyrine umbriel'.split()
+FOES2 = 'rat sporeux crabe harpie sanglier gnoll momie gargouille naga minotaure feufollet mimique vampire chevalier_givre oeil belier pyromancien hydre scorpion tambour yeti ange_dechu golem_lave rodeur archimage manticore dragon_os bourreau colosse_cristal elementaire cyclope garde_demon horreur'.split()
 missing = []
 
 
@@ -64,11 +67,20 @@ def ui():
 
 
 def icons():
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/blender'); names = json.load(open(f'{W}/items/names.json')); fr = {}
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/blender'); names = json.load(open(f'{W}/items/names.json'))
+    icon_atlas({sh: ns for sh, ns in names.items() if not sh.endswith('2')}, 'ui/icons')
+
+
+def icons2():
+    names = json.load(open(f'{W}/items/names.json')); icon_atlas({sh: ns for sh, ns in names.items() if sh.endswith('2')}, 'ui/icons2')
+
+
+def icon_atlas(names, path):
+    fr = {}
     for sh, ns in names.items():
         b, p = f'{W}/items/{sh}.base.png', f'{W}/items/{sh}.paint.png'; a = painted(b, p, 4) if os.path.exists(p) else bleed(arr(b))
         for i, n in enumerate(ns): r, c = divmod(i, 4); fr[n] = fitsq(a[r * 256:r * 256 + 256, c * 256:c * 256 + 256], 168)
-    atlas(fr, 'ui/icons', 2048, 3, 90)
+    atlas(fr, path, 2048, 3, 90)
 
 
 # ------------------------------------------------------------------ personnages
@@ -76,22 +88,33 @@ def full(n): b, p = f'{W}/paint/{n}.base.png', f'paint/{n}.paint.png'; return pa
 
 
 def faces():
-    H = json.load(open(f'{W}/heads.json')); fr = {}
-    for n in NAMES:
-        if n.startswith('guard'): continue
-        x, y, r = H.get(n) or HEADS[n]; r *= 1.0 if n in HEADS else 1.24; y += 0 if n in HEADS else r * .02; a = img(full(n)); k = 128 / (2 * r); sz = 136; s = sz / k; im = a.crop((round(x - s / 2), round(y - s / 2), round(x + s / 2), round(y + s / 2))).resize((sz, sz), Image.LANCZOS)
-        m = np.asarray(im).astype(np.float32) / 255; yy, xx = np.mgrid[0:sz, 0:sz]; q = np.maximum(np.abs(xx - sz / 2 + .5), np.abs(yy - sz / 2 + .5)); rr = np.hypot(np.maximum(np.abs(xx - sz / 2 + .5) - 46, 0), np.maximum(np.abs(yy - sz / 2 + .5) - 46, 0)); m[..., 3] *= np.clip((22 - rr) / 1.2, 0, 1); fr[n] = img(m)
+    fr = face_frames([n for n in NAMES if not n.startswith('guard') and n not in HEROES2 + FOES2])
     for t in range(6): fr[f'castle{t}'] = fitsq(castle_img(t), 136, .98)
     atlas(fr, 'ui/faces', 2048, 3, 90)
 
 
-def skills():
+def faces2(): atlas(face_frames(HEROES2 + FOES2), 'ui/faces2', 2048, 3, 90)
+
+
+def face_frames(names):
+    H = json.load(open(f'{W}/heads.json')); fr = {}
+    for n in names:
+        x, y, r = H.get(n) or HEADS[n]; r *= 1.0 if n in HEADS else 1.24; y += 0 if n in HEADS else r * .02; a = img(full(n)); k = 128 / (2 * r); sz = 136; s = sz / k; im = a.crop((round(x - s / 2), round(y - s / 2), round(x + s / 2), round(y + s / 2))).resize((sz, sz), Image.LANCZOS)
+        m = np.asarray(im).astype(np.float32) / 255; yy, xx = np.mgrid[0:sz, 0:sz]; q = np.maximum(np.abs(xx - sz / 2 + .5), np.abs(yy - sz / 2 + .5)); rr = np.hypot(np.maximum(np.abs(xx - sz / 2 + .5) - 46, 0), np.maximum(np.abs(yy - sz / 2 + .5) - 46, 0)); m[..., 3] *= np.clip((22 - rr) / 1.2, 0, 1); fr[n] = img(m)
+    return fr
+
+
+def skills(): skill_atlas(HEROES, 'ui/skills')
+def skills2(): skill_atlas(HEROES2, 'ui/skills2')
+
+
+def skill_atlas(names, path):
     fr = {}; sz = 184; yy, xx = np.mgrid[0:sz, 0:sz]; r = np.hypot(np.maximum(np.abs(xx - sz / 2 + .5) - sz / 2 + 24, 0), np.maximum(np.abs(yy - sz / 2 + .5) - sz / 2 + 24, 0)); al = np.clip((24 - r) / 1.3, 0, 1)
-    for n in HEROES:
+    for n in names:
         if have(f'skills/{n}.png'): a = np.asarray(Image.open(f'{W}/skills/{n}.png').convert('RGB').crop((20, 20, 620, 620)).resize((sz, sz), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 60, 2))).astype(np.float32) / 255
         else: a = np.ones((sz, sz, 3), np.float32) * np.array([.25, .18, .35])
         fr[n] = img(np.dstack([a, al]))
-    atlas(fr, 'ui/skills', 2048, 4, 88, trim=False)
+    atlas(fr, path, 2048, 4, 88, trim=False)
 
 
 def units():
@@ -106,8 +129,11 @@ def units():
         else: missing.append(f'atlas/{n}')
 
 
-def portraits():
-    for n in HEROES + ['gorrak', 'vharaxis']:  # les deux boss servent à l'écran-titre
+def portraits2(): portraits(HEROES2)
+
+
+def portraits(names=HEROES + ['gorrak', 'vharaxis']):
+    for n in names:  # les deux boss servent à l'écran-titre
         im = img(full(n)); bb = im.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox(); im = im.crop(bb); k = min(1, 620 / im.height, 620 / im.width); webp(im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS), f'portraits/{n}.webp', 88)
 
 

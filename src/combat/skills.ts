@@ -1,38 +1,68 @@
 import { CASTLE_X, DEPTH, GROUND_Y, LANE_BOTTOM, LANE_TOP, WALL_X } from '../config/layout';
 import type { Element, SkillKind } from '../data/types';
 import { Hero, Summon } from '../entities/allies';
+import type { Enemy } from '../entities/enemy';
+import { unitAnims } from '../core/assets';
 import {
   AREA,
+  BLESS,
   BLOWS,
   BOUNCE,
   BREATH_BURN,
   CALLS,
   CHAIN_MIN,
+  CHARM,
   CLOUD,
+  COILS,
+  COVER,
   DRAIN_HEAL,
   EXECUTE,
+  FEAR,
+  FIELD,
+  FREEZES,
   FREEZE_BOSS,
   FREEZE_TIME,
   FRENZY_TIME,
   GUARD,
   HAMMER_HEAL,
   HASTE_TIME,
+  HOLE,
   LITANY,
+  MACABRE,
+  MARK,
+  PACT,
+  PLAGUE,
   RAIN,
   RALLY,
+  SAND,
+  SEAR,
+  SHRINK,
   SHURIKEN_PIERCE,
+  SLEEP,
   SLOWING,
   SPIRITS,
+  SPRING_TIME,
   STUN,
+  SWARM,
   TAUNT_HEAL,
+  THEFT,
+  TRAP_TIME,
+  WARCRY_TIME,
+  WARP,
   bonusOf,
   bulwark,
   callPower,
+  feast,
   frenzy,
   haste,
   litany,
   mend,
+  might,
+  pact,
+  spring,
+  warp,
 } from '../systems/spells';
+import type { HeroStats } from '../systems/stats';
 import { pick, rnd } from '../utils/format';
 import type { Battle } from './battle';
 import { arrow, straight } from './projectiles';
@@ -112,6 +142,13 @@ function rain(
       );
     });
 }
+/** Fait jaillir le fantôme d'une créature : fumée, éclats, puis elle se bat. */
+const PUFF: Record<string, [string, string]> = {
+  skeleton: ['shadowburst', 'bone'],
+  golem: ['shock', 'stone'],
+  wolf: ['hit_ice', 'leaf'],
+  reflet: ['ice', 'snow'],
+};
 function summon(b: Battle, h: Hero, { kind, n, k }: { kind: string; n: number; k: number }) {
   const base = callPower(h.st, b.army, k);
   for (let i = 0; i < n; i++)
@@ -119,16 +156,52 @@ function summon(b: Battle, h: Hero, { kind, n, k }: { kind: string; n: number; k
       const x = WALL_X + 50 + i * 54,
         y = LANE_TOP + 10 + ((i * 41) % 84);
       b.fx.play(
-        kind === 'skeleton' ? 'shadowburst' : kind === 'golem' ? 'shock' : 'hit_ice',
+        PUFF[kind][0],
         x,
         y - (kind === 'golem' ? 0 : 50),
         { scale: kind === 'golem' ? 0.9 : 0.8 },
       );
-      b.fx.burst(kind === 'golem' ? 'stone' : kind === 'skeleton' ? 'bone' : 'leaf', x, y - 30, 12);
+      b.fx.burst(PUFF[kind][1] as 'bone', x, y - 30, 12);
       b.allies.push(new Summon(b, kind, x, y, base, h.st));
     });
   b.sfx('summon');
 }
+
+/** Morsure d'une zone : ni étourdit, ni ne fait broncher ; les bonus du héros comptent. */
+const sting = (b: Battle, h: Hero, e: Enemy, dmg: number) =>
+  b.hurt(e, dmg, { elem: h.st.def.element, dot: true, ...bonusOf(h.st) });
+/** Gel posé par un sort : un boss y résiste mieux. */
+const chill = (e: Enemy, t: number) => {
+  e.freeze = Math.max(e.freeze, e.boss ? FREEZE_BOSS : t);
+};
+const daze = (e: Enemy, t: number) => {
+  if (!e.boss) e.stun = Math.max(e.stun, t);
+};
+/** Bouffée de lumière sur chaque défenseur debout. */
+const bless = (b: Battle, k: string, tint?: number) =>
+  b.heroes.forEach(
+    (q) => q.dead || b.fx.play(k, q.x, q.y + 8, { oy: 0.86, scale: 0.75, tint, depth: q.melee ? undefined : 24 }),
+  );
+/** La foudre du miroir répond à l'auteur d'un coup. */
+export function riposte(b: Battle, e: Enemy, m: { dmg: number; by: HeroStats }) {
+  if (e.dead) return;
+  zap(b, WALL_X - 30, 700, e.x, e.cy);
+  b.fx.burst('elec', e.x, e.cy, 6);
+  b.sfx('thunder', 0.25, 1.4);
+  b.hit(e, m.dmg, m.by);
+}
+/** Un ennemi vaincu se relève dans le camp du château. */
+export function riseAgain(b: Battle, x: number, y: number, m: { base: number; by: HeroStats; n: number }) {
+  b.after(0.45, () => {
+    const s = new Summon(b, CALLS.macabre.kind, Math.max(WALL_X + 40, Math.min(b.W - 80, x)), Math.min(LANE_BOTTOM, Math.max(LANE_TOP, y)), m.base, m.by);
+    s.home = WALL_X + 60 + (m.n % 6) * 62;
+    b.fx.play('shadowburst', s.x, s.y - 40, { scale: 0.8 });
+    b.fx.burst('bone', s.x, s.y - 30, 10);
+    b.allies.push(s);
+  });
+}
+/** Dragon de Vaelis : le modèle d'un grand dragon, retourné et doré, qui traverse le ciel. */
+export const DRAGON = 'vharaxis';
 
 type Cast = (b: Battle, h: Hero, dmg: number) => void;
 const melee = (b: Battle, h: Hero, r: number) => b.visible().filter((e) => Math.abs(e.x - h.x) < r + e.w * 0.4);
@@ -578,6 +651,734 @@ const CASTS: Record<SkillKind, Cast> = {
     });
     b.fx.flash(0xa8d8ff, 200, 0.35);
     b.fx.shake(0.007, 200);
+  },
+  // ---------------------------------------------------------------- version 1.1.0
+  spearWall: (b, h, d) => {
+    const F = FIELD.spearWall,
+      x = WALL_X + 150;
+    b.sfx('hammer', 0.7);
+    for (let i = 0; i < 7; i++) {
+      const px = x - 108 + i * 36,
+        y = LANE_TOP + 20 + ((i * 47) % 86);
+      b.after(i * 0.05, () => {
+        b.prop('p_spear', px, y, F.time - i * 0.05, { size: 150, angle: 42, oy: 0.5, depth: DEPTH.units + y - 780 });
+        b.fx.burst('dust', px - 30, y + 20, 3);
+      });
+    }
+    b.zones.push({
+      x,
+      w: F.w,
+      t: F.time,
+      tick: F.tick,
+      acc: F.tick * 0.9,
+      fn: (e) => {
+        if (e.alt > 200) return;
+        e.slows.add(SLOWING.spearWall.time, SLOWING.spearWall.k);
+        b.hit(e, d * BLOWS.spearWall.k, h.st);
+      },
+    });
+  },
+  mirror: (b, h, d) => {
+    b.cover.add(COVER.mirror.time, COVER.mirror.k);
+    b.mirror = { t: COVER.mirror.time, dmg: d * BLOWS.mirror.k, by: h.st };
+    b.sfx('thunder', 0.6);
+    b.sfx('holy', 0.6);
+    bless(b, 'buff', 0x9ab8ff);
+    b.fx.play('lightning', h.x, h.y + 16, { oy: 0.945, sx: 1, sy: 1.1 });
+    b.fx.flash(0xa8c0ff, 260, 0.35);
+    for (let i = 0; i < COVER.mirror.time; i++)
+      b.after(i, () => b.fx.burst('elec', WALL_X - 20, rnd(520, 820), 6));
+  },
+  glacier: (b, h, d) => {
+    const n = BLOWS.glacier.n,
+      x0 = WALL_X + 40,
+      step = (b.W - x0) / n;
+    b.sfx('quake', 0.6);
+    for (let i = 0; i < n; i++)
+      b.after(0.1 + i * 0.13, () => {
+        const x = x0 + step * (i + 0.5);
+        for (const [dx, dy, s] of [
+          [-step * 0.3, -26, 0.9],
+          [step * 0.22, 14, 1.15],
+        ])
+          b.fx.play('ice', x + dx, GY + dy, { oy: 0.86, scale: s, depth: DEPTH.units + GY + dy - 780 });
+        b.fx.play('cracks', x, GY, { scale: 0.7, life: 1, depth: DEPTH.units - 2, tint: 0xbfe8ff });
+        b.fx.burst('snow', x, GY - 30, 9);
+        b.fx.shake(0.005, 120);
+        if (i % 2 === 0) b.sfx('ice', 0.6);
+        b.enemies.forEach((e) => {
+          if (e.dead || Math.abs(e.x - x) > step * 0.55 + e.w * 0.3) return;
+          chill(e, FREEZES.glacier);
+          b.hit(e, d * BLOWS.glacier.k, h.st);
+        });
+      });
+  },
+  traps: (b, h, d) => {
+    const n = BLOWS.traps.n,
+      x0 = WALL_X + 130,
+      step = Math.min(150, (b.W - x0 - 60) / n);
+    b.sfx('equip', 0.6);
+    for (let i = 0; i < n; i++)
+      b.after(i * 0.09, () => {
+        const x = x0 + step * (i + 0.5),
+          y = LANE_TOP + 22 + ((i * 53) % 78);
+        const p = b.prop('p_trap', x, y, TRAP_TIME, { size: 88, oy: 0.72, depth: DEPTH.units + y - 790 });
+        let armed = true;
+        const z = {
+          x,
+          w: 50,
+          t: TRAP_TIME,
+          tick: 0.05,
+          acc: 0,
+          fn: (e: Enemy) => {
+            if (!armed || e.alt >= 40) return;
+            armed = false;
+            z.t = 0;
+            p.t = 0.5;
+            b.scene.tweens.add({ targets: p.o, scaleX: p.o.scaleX * 0.55, scaleY: p.o.scaleY * 1.25, duration: 90, yoyo: true });
+            b.fx.play('hit', x, y - 30, { scale: 0.7 });
+            b.fx.burst('spark', x, y - 20, 10);
+            b.sfx('hammer', 0.7, 1.4);
+            daze(e, STUN.traps);
+            b.hit(e, d * BLOWS.traps.k, h.st);
+          },
+        };
+        b.zones.push(z);
+      });
+  },
+  brambles: (b, h, d) => {
+    const F = FIELD.brambles,
+      p = spot(b, 210);
+    b.sfx('splat');
+    b.fx.burst('leaf', p.x, GY - 30, 24);
+    for (const [dx, dy, s] of [
+      [-90, -30, 0.78],
+      [70, 4, 0.9],
+      [-20, 34, 0.86],
+    ])
+      b.fx.play('brambles', p.x + dx, GY + dy, { oy: 0.97, scale: s, life: F.time - 0.2, depth: DEPTH.units + GY + dy - 776 });
+    b.visible().forEach((e) => Math.abs(e.x - p.x) < F.w / 2 + e.w * 0.3 && daze(e, STUN.brambles));
+    b.zones.push({
+      x: p.x,
+      w: F.w,
+      t: F.time,
+      tick: F.tick,
+      acc: F.tick * 0.9,
+      each: () => b.fx.burst('petal', p.x + rnd(-180, 180), GY - rnd(20, 90), 2),
+      fn: (e) => {
+        e.slows.add(SLOWING.brambles.time, SLOWING.brambles.k);
+        sting(b, h, e, d * BLOWS.brambles.k);
+      },
+    });
+  },
+  sandstorm: (b, h, d) => {
+    b.sfx('wind');
+    b.sfx('wind', 0.6, 0.7);
+    b.fx.flash(0xe8b860, 500, 0.3);
+    for (let i = 0; i < SAND.time * 7; i++)
+      b.after(i / 7, () => {
+        const y = rnd(300, GY + 40);
+        b.place(b.scene.add.image(WALL_X - rnd(120, 420), y, 'pt', i % 3 ? 'puff' : 'wisp').setScale(rnd(2.2, 4.4), rnd(1.1, 2)), (b.W - WALL_X + 500) / 980, {
+          depth: DEPTH.fx - 2,
+          tint: i % 2 ? 0xe8bc6a : 0xc8924a,
+          alpha: 0.5,
+          vx: rnd(900, 1250),
+          vy: rnd(-30, 30),
+          spin: rnd(-50, 50),
+        });
+      });
+    for (let i = 0; i < BLOWS.sandstorm.n; i++)
+      b.after(0.15 + i * SAND.every, () =>
+        b.visible().forEach((e) => {
+          e.blind = Math.max(e.blind, SAND.every + 0.4);
+          e.slows.add(SLOWING.sandstorm.time, SLOWING.sandstorm.k);
+          b.hit(e, d * BLOWS.sandstorm.k, h.st);
+        }),
+      );
+  },
+  moonbeam: (b, h, d) => {
+    const x0 = WALL_X + 20,
+      x1 = b.W + 20,
+      T = 0.95;
+    b.fx.flash(0x7a90ff, 900, 0.3);
+    b.sfx('star');
+    b.sfx('ice', 0.6);
+    for (let w = 0; w < BLOWS.moonbeam.n; w++)
+      b.after(w * T, () => {
+        const from = w % 2 ? x1 : x0,
+          v = ((w % 2 ? -1 : 1) * (x1 - x0)) / T;
+        // le rayon : une longue lueur dressée, et son cœur
+        for (const [sy, a, c] of [
+          [7, 0.55, 0x8fb0ff],
+          [2.6, 0.95, 0xffffff],
+        ])
+          b.place(b.scene.add.image(from, 430, 'pt', 'streak').setScale(22, sy), T, {
+            angle: 90,
+            vx: v,
+            alpha: a,
+            tint: c,
+            add: true,
+            depth: DEPTH.fx,
+          });
+        b.place(b.scene.add.image(from, GY + 6, 'pt', 'glow').setScale(4.4, 1), T, { vx: v, tint: 0xcfe0ff, add: true, depth: DEPTH.units - 1 });
+        const seen = new Set<Enemy>();
+        b.zones.push({
+          x: from,
+          w: 120,
+          t: T,
+          tick: 0.03,
+          acc: 0,
+          v,
+          fn: (e) => {
+            if (seen.has(e)) return;
+            seen.add(e);
+            b.fx.play('hit_ice', e.x, e.cy, { scale: 0.7 });
+            chill(e, FREEZES.moonbeam);
+            b.hit(e, d * BLOWS.moonbeam.k, h.st);
+          },
+        });
+      });
+  },
+  tidalWave: (b, h, d) => {
+    const F = FIELD.tidalWave,
+      x = WALL_X - 120,
+      seen = new Set<Enemy>();
+    b.sfx('wind');
+    b.sfx('splat', 0.8, 0.6);
+    b.fx.shake(0.006, 900);
+    b.zones.push({
+      x,
+      w: F.w,
+      t: (b.W - x + 160) / F.v,
+      tick: F.tick,
+      acc: 0,
+      v: F.v,
+      spr: b.fx.play('wave', x, GY + 50, { ox: 0.72, oy: 1, scale: 1.05, depth: DEPTH.units + 170 }),
+      fn: (e) => {
+        if (seen.has(e)) return;
+        seen.add(e);
+        b.fx.burst('snow', e.x, e.cy, 8);
+        b.hit(e, d * BLOWS.tidalWave.k, h.st);
+        e.slows.add(SLOWING.tidalWave.time, SLOWING.tidalWave.k);
+        if (!e.boss) e.vxKnock = 1000;
+      },
+    });
+  },
+  timeWarp: (b, h) => {
+    b.sfx('arcane');
+    b.sfx('lute', 0.5, 0.6);
+    b.fx.flash(0xffe0a0, 600, 0.35);
+    const x = (WALL_X + b.W) / 2;
+    b.prop('p_gear', x - 60, 470, WARP.time, { size: 520, oy: 0.5, alpha: 0.34, spin: -40, depth: DEPTH.units - 3 });
+    b.prop('p_gear', x + 270, 330, WARP.time, { size: 320, oy: 0.5, alpha: 0.34, spin: 66, depth: DEPTH.units - 3 });
+    b.visible().forEach((e) => {
+      e.slows.add(WARP.time, e.boss ? WARP.boss : WARP.k);
+      b.fx.play('circle', e.x, e.y + 2, { sx: 0.32, sy: 0.1, tint: 0xffd070, add: true, life: 0.8, depth: DEPTH.units - 1 });
+    });
+    const s = warp(h.st);
+    b.heroes.forEach((q) => {
+      if (q === h || q.dead) return;
+      q.skillCd = Math.max(0, q.skillCd - s);
+      b.fx.burst('holy', q.x, q.y - 80, 8);
+    });
+  },
+  shrink: (b, h, d) => {
+    const p = spot(b, AREA.shrink);
+    b.sfx('poison');
+    b.sfx('arcane', 0.6, 1.5);
+    b.fx.play('arcane', p.x, GY - 90, { scale: 1.9, tint: 0xb8ff8a });
+    b.fx.burst('poison', p.x, GY - 70, 26);
+    b.visible().forEach((e) => {
+      if (Math.abs(e.x - p.x) > AREA.shrink + e.w * 0.3) return;
+      b.hit(e, d * BLOWS.shrink.k, h.st);
+      if (e.boss || e.dead) return;
+      e.small = SHRINK.time;
+      b.fx.burst('dust', e.x, e.y - 20, 4);
+    });
+  },
+  fireWall: (b, h, d) => {
+    const F = FIELD.fireWall,
+      x = spot(b, 120).x;
+    b.sfx('fire');
+    b.fx.flash(0xff9a3a, 260, 0.3);
+    for (let i = 0; i < 6; i++) {
+      const y = LANE_TOP - 4 + i * 20;
+      b.after(i * 0.05, () =>
+        b.fx.play('flame', x + (i % 2 ? 26 : -26), y, { oy: 0.96, scale: rnd(1.25, 1.6), life: F.time - 0.3, depth: DEPTH.units + y - 780 }),
+      );
+    }
+    b.zones.push({
+      x,
+      w: F.w,
+      t: F.time,
+      tick: F.tick,
+      acc: F.tick * 0.9,
+      each: () => b.fx.burst('ember', x + rnd(-40, 40), GY - 40, 4),
+      fn: (e) => {
+        sting(b, h, e, d * BLOWS.fireWall.k);
+        e.burns.add(SEAR.time, d * SEAR.k, h.st);
+      },
+    });
+  },
+  log: (b, h, d) => {
+    b.sfx('hammer');
+    b.sfx('quake', 0.5);
+    b.fx.shake(0.005, 1000);
+    const p = straight(b, 'p_log', h.x + 50, GY - 34, 640, {
+      dmg: d * BLOWS.log.k,
+      scale: 0.86,
+      spin: 7,
+      st: h.st,
+      band: 90,
+      aimY: GY - 34,
+      trail: 'wood',
+      pass: (e) => {
+        daze(e, STUN.log);
+        if (!e.boss) e.vxKnock = 620;
+        b.fx.burst('wood', e.x, e.cy, 8);
+        b.sfx('hammer', 0.4);
+      },
+    });
+    p.spr.setDepth(DEPTH.units + GY - 776);
+  },
+  harpoon: (b, h, d) => {
+    b.visible()
+      .filter((e) => e.x < b.W - 20)
+      .sort((p, q) => q.x - p.x)
+      .slice(0, BLOWS.harpoon.n)
+      .forEach((t, i) =>
+        b.after(i * 0.12, () => {
+          if (t.gone) return;
+          b.sfx('ballista', 0.6);
+          arrow(b, 'p_harpoon', h.x + 40, h.y - 80, t, {
+            arc: 30,
+            speed: 1700,
+            scale: 0.62,
+            trail: 'streak',
+            hit: (x, y, e) => {
+              b.fx.play('hit', x, y, { scale: 0.7 });
+              b.sfx('sword2', 0.6);
+              if (!e) return;
+              b.hit(e, d * BLOWS.harpoon.k, h.st);
+              if (e.boss || e.dead) return;
+              daze(e, STUN.harpoon);
+              const to = h.x + 80 + i * 46,
+                from = e.x;
+              if (to >= from) return;
+              for (let k = 1; k <= 12; k++)
+                b.after(k * 0.03, () => {
+                  if (e.dead) return;
+                  e.x = Math.min(e.x, from + (to - from) * (k / 12));
+                  if (k % 3 === 0) b.fx.burst('dust', e.x, e.y, 2);
+                });
+            },
+          });
+        }),
+      );
+  },
+  warcry: (b, h) => {
+    b.might.add(WARCRY_TIME, might(h.st));
+    b.fx.shake(0.008, 500);
+    for (let i = 0; i < 3; i++)
+      b.after(i * 0.24, () => {
+        b.sfx('hammer', 0.9, 0.6);
+        b.fx.play('shock', h.x + 20, h.y + 4, { scale: 1 + i * 0.45, depth: DEPTH.units - 1, tint: 0xb8a0ff });
+        b.fx.burst('elec', h.x + 30, h.y - 60, 8);
+      });
+    b.sfx('roar', 0.6);
+    b.visible().forEach((e) => Math.abs(e.x - h.x) < AREA.warcry + e.w * 0.3 && daze(e, STUN.warcry));
+    bless(b, 'buff', 0xffa070);
+  },
+  fireTornado: (b, h, d) => {
+    const F = FIELD.fireTornado,
+      x = h.x + 60,
+      t = Math.min(8, (b.W - x + 140) / F.v);
+    b.sfx('wind');
+    b.sfx('fire');
+    b.fx.flash(0xff9a3a, 320, 0.3);
+    const spr = b.fx.play('tornado', x, GY + 20, { oy: 0.95, scale: 1.25, tint: 0xff9a4a, life: t, depth: DEPTH.units + 172 });
+    b.zones.push({
+      x,
+      w: F.w,
+      t,
+      tick: F.tick,
+      acc: F.tick * 0.9,
+      v: F.v,
+      spr,
+      each: () => {
+        b.fx.burst('ember', spr.x, GY - rnd(20, 220), 7);
+        if (Math.random() < 0.3) b.fx.play('flame', spr.x - 50, GY + rnd(-20, 30), { oy: 0.96, scale: 0.8, life: 0.7 });
+      },
+      fn: (e) => {
+        sting(b, h, e, d * BLOWS.fireTornado.k);
+        e.burns.add(SEAR.time, d * SEAR.k, h.st);
+      },
+    });
+  },
+  steal: (b, h, d) => {
+    for (let i = 0; i < BLOWS.steal.n; i++)
+      b.after(i * 0.16, () => {
+        const v = b.visible().filter((e) => e.x < b.W - 60);
+        if (!v.length) return;
+        const t = v.sort((p, q) => p.x - q.x)[i % v.length];
+        b.fx.burst('shadow', h.x, h.y - 60, 8);
+        h.x = Math.max(WALL_X, t.x - t.w * 0.45 - 22);
+        b.fx.play('slash', t.x, t.cy, { scale: 0.8, angle: rnd(-60, 60) });
+        b.sfx('sword2', 0.5, 1.3);
+        b.loot(t, t.boss ? THEFT.boss : THEFT.k, 2);
+        b.hit(t, d * BLOWS.steal.k, h.st);
+      });
+  },
+  mark: (b, h, d) => {
+    const t = b.strongest();
+    if (!t) return;
+    b.fx.burst('shadow', h.x, h.y - 60, 12);
+    h.x = Math.max(WALL_X, t.x - t.w * 0.5 - 20);
+    b.sfx('poison');
+    b.after(0.1, () => {
+      b.fx.play('slash', t.x, t.cy, { scale: 1.2, angle: -40, tint: 0xc8ff8a });
+      b.fx.play('circle', t.x, t.y + 4, { sx: 0.7, sy: 0.2, tint: 0xffb83a, add: true, life: 1.4, depth: DEPTH.units - 1 });
+      b.fx.burst('poison', t.x, t.cy, 20);
+      b.sfx('sword');
+      t.mark.add(MARK.time, MARK.k);
+      b.hit(t, d * BLOWS.mark.k, h.st);
+    });
+  },
+  clones: (b, h) => {
+    summon(b, h, CALLS.clones);
+    b.sfx('ice', 0.6);
+  },
+  swarm: (b, h) => {
+    const dmg = callPower(h.st, b.army, SWARM.k);
+    b.sfx('summon', 0.7, 1.5);
+    const fly = (x: number, y: number, left: number, last?: Enemy) => {
+      const v = b.visible(),
+        near = v.filter((e) => e !== last && Math.hypot(e.x - x, e.cy - y) < 520),
+        t = last ? (near.length ? pick(near) : last.dead ? pick(v) : last) : randomFoe(b);
+      if (!t) return;
+      arrow(b, 'p_bee', x, y, t, {
+        arc: rnd(40, 170),
+        speed: 560,
+        scale: 0.27,
+        spin: 0.01,
+        wob: 15,
+        hit: (px, py, e) => {
+          b.fx.play('hit', px, py, { scale: 0.34, tint: 0xffe08a });
+          b.sfx('arrowhit', 0.2, 1.7);
+          if (e) b.hit(e, dmg, h.st);
+          if (left > 1) fly(px, py, left - 1, e ?? t);
+        },
+      });
+    };
+    for (let i = 0; i < SWARM.n; i++) b.after(i * 0.09, () => fly(h.x + rnd(-10, 40), h.y - rnd(70, 130), SWARM.stings));
+  },
+  charm: (b, h) => {
+    const dmg = callPower(h.st, b.army, CHARM.k);
+    b.sfx('lute');
+    b.sfx('arcane', 0.5);
+    for (let i = 0; i < 4; i++) b.after(i * 0.12, () => b.fx.burst('petal', h.x + 30, h.y - 90, 8));
+    b.visible()
+      .filter((e) => !e.boss && !e.charm)
+      .sort((p, q) => q.hp - p.hp)
+      .slice(0, CHARM.n)
+      .forEach((e, i) =>
+        arrow(b, 'p_note', h.x + 30, h.y - 90, e, {
+          arc: 120 + i * 50,
+          speed: 800,
+          scale: 0.32,
+          spin: 0.01,
+          wob: 12,
+          trail: 'arcane',
+          hit: (x, y, t) => {
+            b.fx.burst('petal', x, y, 14);
+            if (!t) return;
+            t.charm = { t: CHARM.time, dmg, by: h.st };
+            b.fx.play('circle', t.x, t.y + 4, { sx: 0.5, sy: 0.15, tint: 0xff8ad0, add: true, life: 1.2, depth: DEPTH.units - 1 });
+          },
+        }),
+      );
+  },
+  turrets: (b, h) => {
+    const dmg = callPower(h.st, b.army, COILS.k);
+    b.sfx('hammer', 0.6);
+    for (let i = 0; i < COILS.n; i++) {
+      const x = WALL_X + 190 + i * 300,
+        y = LANE_TOP + 24 + i * 46;
+      b.prop('p_coil', x, y, COILS.time, { size: 168, oy: 0.9 });
+      b.fx.burst('dust', x, y, 8);
+      for (let k = 0; k * COILS.every < COILS.time - 0.3; k++)
+        b.after(0.35 + i * 0.4 + k * COILS.every, () => {
+          const v = b
+            .visible()
+            .filter((e) => Math.abs(e.x - x) < COILS.reach)
+            .sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))
+            .slice(0, COILS.targets);
+          if (!v.length) return;
+          b.sfx('thunder', 0.16, 1.7);
+          b.fx.burst('elec', x, y - 132, 5);
+          v.forEach((e) => {
+            zap(b, x, y - 132, e.x, e.cy);
+            b.hit(e, dmg, h.st);
+          });
+        });
+    }
+  },
+  feast: (b, h) => {
+    const k = feast(h.st),
+      up = b.heroes.filter((q) => q.dead);
+    b.prop('p_cauldron', WALL_X + 6, LANE_TOP + 24, 3.2, { size: 128 });
+    b.sfx('heal');
+    b.sfx('lute', 0.5);
+    up.forEach((q) => q.revive());
+    b.healCastle(k.castle);
+    b.fx.play('heal', CASTLE_X, GROUND_Y, { oy: 0.86, sx: 2, sy: 2, depth: 26 });
+    b.heroes.forEach((q) => {
+      if (!q.melee || q.dead) return;
+      q.hp = Math.min(q.maxHp, q.hp + q.maxHp * k.hero * b.army.heal);
+      b.fx.play('heal', q.x, q.y + 8, { oy: 0.86, scale: 0.8 });
+    });
+  },
+  manaSpring: (b, h) => {
+    const v = b.army.mana * spring(h.st);
+    b.spring = { t: SPRING_TIME, v: v / SPRING_TIME };
+    b.sfx('heal', 0.8, 1.2);
+    b.sfx('star', 0.5);
+    b.fx.number(CASTLE_X, GROUND_Y - 400, v, 'mana');
+    for (let i = 0; i < SPRING_TIME / 2; i++)
+      b.after(i * 2, () =>
+        b.fx.play('heal', CASTLE_X + rnd(-80, 80), GROUND_Y - rnd(0, 100), { oy: 0.86, scale: 1.5, depth: 26, tint: 0x8ac4ff }),
+      );
+  },
+  plague: (b, h, d) => {
+    const ill = new Set<Enemy>();
+    const catchIt = (e: Enemy) => {
+      if (ill.has(e) || e.dead) return;
+      ill.add(e);
+      e.venoms.add(PLAGUE.time, d * PLAGUE.k, h.st);
+      b.fx.burst('poison', e.x, e.cy, 12);
+      b.fx.play('hit_magic', e.x, e.cy, { scale: 0.6, tint: 0xb8ff6a });
+      // tant que le mal dure, il passe aux voisins
+      for (let k = 1; k * PLAGUE.wait < PLAGUE.time; k++)
+        b.after(k * PLAGUE.wait, () => {
+          if (!e.dead) b.visible().forEach((q) => Math.abs(q.x - e.x) < PLAGUE.reach && catchIt(q));
+        });
+    };
+    b.sfx('poison');
+    const v = b.visible(),
+      c = spot(b, PLAGUE.reach).x;
+    v.sort((p, q) => Math.abs(p.x - c) - Math.abs(q.x - c))
+      .slice(0, PLAGUE.n)
+      .forEach((e, i) =>
+        arrow(b, 'p_flask', h.x + 30, h.y - 90, e, {
+          arc: 180 + i * 50,
+          speed: 800,
+          scale: 0.3,
+          spin: 9,
+          trail: 'poison',
+          hit: (x, y, t) => {
+            b.fx.burst('poison', x, y, 10);
+            b.sfx('splat', 0.4);
+            if (t) catchIt(t);
+          },
+        }),
+      );
+  },
+  consecrate: (b, h) => {
+    const F = FIELD.consecrate,
+      d = h.st.skillDmg,
+      x = Math.max(WALL_X + F.w / 2 - 40, h.x + 110);
+    b.sfx('holy');
+    b.fx.play('circle', x, GY, { sx: 1.35, sy: 0.3, tint: 0xffd070, add: true, life: F.time - 0.2, depth: DEPTH.units - 2 });
+    b.fx.play('circle', x, GY, { sx: 1, sy: 0.22, tint: 0xffa04a, add: true, life: F.time - 0.2, depth: DEPTH.units - 2 });
+    let k = 0;
+    b.zones.push({
+      x,
+      w: F.w,
+      t: F.time,
+      tick: F.tick,
+      acc: F.tick * 0.9,
+      each: () => {
+        b.fx.burst('holy', x + rnd(-200, 200), GY + rnd(-30, 30), 5);
+        if (k++ % 3 === 0) b.fx.play('holy', x + rnd(-170, 170), GY + 14, { oy: 0.965, scale: 0.6, alpha: 0.7 });
+        b.heroes.forEach((q) => {
+          if (q.melee && !q.dead && Math.abs(q.x - x) < F.w / 2 + 40)
+            q.hp = Math.min(q.maxHp, q.hp + q.maxHp * BLESS * F.tick * b.army.heal);
+        });
+      },
+      fn: (e) => sting(b, h, e, d * BLOWS.consecrate.k),
+    });
+  },
+  banner: (b, h) => {
+    const C = COVER.banner;
+    b.might.add(C.time, might(h.st));
+    b.cover.add(C.time, C.k);
+    b.prop('p_banner', h.x + 56, h.y + 2, C.time, { size: 210, oy: 0.95 });
+    b.fx.play('holy', h.x + 56, h.y + 12, { oy: 0.965, scale: 0.8 });
+    b.sfx('horn');
+    bless(b, 'buff', 0xffe08a);
+  },
+  aegis: (b, h, d) => {
+    const t = COVER.aegis.time;
+    b.cover.add(t, 1);
+    b.castle.dome(1);
+    b.sfx('holy');
+    b.fx.flash(0xfff0b8, 360, 0.35);
+    bless(b, 'buff', 0xfff0b0);
+    for (let i = 1; i < t; i++)
+      b.after(i, () => {
+        b.castle.dome(1, true);
+        bless(b, 'hit_ice', 0xffe9a0);
+      });
+    b.after(t, () => {
+      if (b.shield <= 0) b.castle.dome(0);
+      b.fx.flash(0xfff0b8, 420, 0.5);
+      b.fx.shake(0.01, 400);
+      b.sfx('holy');
+      const v = b.visible(),
+        gap = Math.min(0.05, 0.6 / v.length);
+      v.forEach((e, i) =>
+        b.after(gap * i, () => {
+          if (e.gone) return;
+          b.fx.play('holy', e.x, e.y + 14, { oy: 0.965, scale: 0.85 + e.w / 500 });
+          b.fx.burst('feather', e.x, e.cy, 4);
+          b.hit(e, d * BLOWS.aegis.k, h.st);
+        }),
+      );
+    });
+  },
+  macabre: (b, h) => {
+    summon(b, h, CALLS.macabre);
+    b.sfx('dark');
+    b.fx.flash(0x9a7ad0, 400, 0.3);
+    b.macabre = { t: MACABRE.time, n: MACABRE.n, base: callPower(h.st, b.army, CALLS.macabre.k), by: h.st };
+  },
+  bloodPact: (b, h) => {
+    const cost = b.hp * PACT.cost;
+    b.hp -= cost;
+    b.edge.add(PACT.time, pact(h.st));
+    b.fx.number(CASTLE_X, GROUND_Y - 380, cost, 'hurt');
+    b.fx.burst('blood', CASTLE_X, GROUND_Y - 320, 30);
+    b.fx.flash(0xff4058, 360, 0.35);
+    b.sfx('dark');
+    b.sfx('bite', 0.6);
+    bless(b, 'buff', 0xff5a6a);
+  },
+  fear: (b, h, d) => {
+    b.sfx('dark');
+    b.sfx('wind');
+    b.sfx('roar', 0.5, 1.9);
+    b.fx.flash(0x9af0e4, 420, 0.4);
+    b.fx.shake(0.008, 500);
+    for (let i = 0; i < 3; i++)
+      b.after(i * 0.14, () => {
+        const r = b.scene.add.image(h.x + 30, h.y - 90, 'pt', 'ring').setScale(0.6);
+        b.place(r, 0.5, { tint: 0x9af0e4, add: true, depth: DEPTH.fx });
+        b.scene.tweens.add({ targets: r, scale: 15, alpha: 0, duration: 700 / b.speed, ease: 'Quad.easeOut' });
+      });
+    b.visible().forEach((e) =>
+      b.after(Math.min(0.5, Math.abs(e.x - h.x) / 2400), () => {
+        if (e.dead) return;
+        b.fx.burst('shadow', e.x, e.cy, 4);
+        b.hit(e, d * BLOWS.fear.k, h.st);
+        if (e.dead) return;
+        if (e.boss) e.slows.add(FEAR.time, FEAR.slow);
+        else e.fear = FEAR.time;
+      }),
+    );
+  },
+  dragonFly: (b, h, d) => {
+    const n = BLOWS.dragonFly.n,
+      x0 = WALL_X - 260,
+      x1 = b.W + 320,
+      v = 980,
+      T = (x1 - x0) / v,
+      m = unitAnims(b.scene, DRAGON);
+    b.sfx('bossroar', 0.8);
+    b.sfx('wing');
+    const s = b.scene.add
+      .sprite(x0, 430, 'u:' + DRAGON, 'walk_0')
+      .setOrigin(m.anchor.x, m.anchor.y)
+      .setScale(-0.86, 0.86);
+    s.play(DRAGON + ':walk');
+    s.anims.timeScale = 1.5 * b.speed;
+    b.place(s, T, { vx: v, vy: 26, tint: 0xffd28a, depth: DEPTH.fx - 3 });
+    // un brasier tous les huitièmes du terrain, au passage du dragon
+    for (let i = 0; i < n; i++) {
+      const x = WALL_X + 70 + ((b.W - WALL_X - 70) * (i + 0.5)) / n;
+      b.after((x - x0) / v, () =>
+        arrow(
+          b,
+          'fireball',
+          x - 40,
+          400,
+          { x: x + 40, y: GY - 30 },
+          {
+            arc: 0,
+            speed: 1500,
+            scale: 0.9,
+            fx: true,
+            trail: 'ember',
+            hit: (px, py) => {
+              b.fx.play('flame', px, GY + 8, { oy: 0.96, scale: 1.2, life: 0.9 });
+              b.fx.shake(0.006, 140);
+              b.blast(px, py, AREA.dragonFly, d * BLOWS.dragonFly.k, 'feu', { st: h.st, fx: 'explosion', scale: 1.3, sky: true });
+            },
+          },
+        ),
+      );
+    }
+  },
+  sleep: (b, h, d) => {
+    b.sfx('star');
+    b.sfx('lute', 0.6);
+    b.fx.flash(0xffb8f0, 600, 0.35);
+    b.visible().forEach((e, i, l) =>
+      b.after(Math.min(0.6, i * (0.6 / l.length)), () => {
+        if (e.dead) return;
+        b.fx.play('hit_magic', e.x, e.cy, { scale: 0.7, tint: 0xffb8f0 });
+        b.fx.burst('arcane', e.x, e.cy, 7);
+        b.hit(e, d * BLOWS.sleep.k, h.st);
+        if (!e.dead) e.sleep = Math.max(e.sleep, e.boss ? SLEEP.boss : SLEEP.time);
+      }),
+    );
+    for (let i = 0; i < 9; i++)
+      b.after(i * 0.07, () =>
+        b.place(b.scene.add.image(rnd(WALL_X + 40, b.W - 40), rnd(300, 520), 'icons', 'p_butterfly').setScale(rnd(0.28, 0.46)), 2.4, {
+          vx: rnd(-50, 50),
+          vy: rnd(40, 110),
+          alpha: 0.95,
+          depth: DEPTH.fx,
+        }),
+      );
+  },
+  blackHole: (b, h, d) => {
+    const p = spot(b, 260),
+      y = GY - 190;
+    b.sfx('dark');
+    b.sfx('quake', 0.6);
+    b.fx.flash(0x2a0a4a, 500, 0.4);
+    const spr = b.fx.play('vortex', p.x, y, { scale: 0.2, life: HOLE.time, depth: DEPTH.units - 1 });
+    b.scene.tweens.add({ targets: spr, scale: 1.35, duration: 420 / b.speed, ease: 'Back.easeOut' });
+    const near = (r: number) => b.visible().filter((e) => Math.abs(e.x - p.x) < r + e.w * 0.3);
+    for (let i = 0; i < HOLE.time / 0.05; i++)
+      b.after(i * 0.05, () =>
+        near(HOLE.pull).forEach((e) => {
+          if (!e.boss) e.x += (p.x - e.x) * 0.045;
+        }),
+      );
+    for (let i = 0; i < BLOWS.blackHole.n; i++)
+      b.after(0.2 + i * HOLE.tick, () => {
+        b.fx.shake(0.003, 120);
+        near(HOLE.pull).forEach((e) => sting(b, h, e, d * BLOWS.blackHole.k));
+      });
+    b.after(HOLE.time + 0.1, () => {
+      b.fx.play('shadowburst', p.x, y + 40, { scale: 2.6 });
+      b.fx.play('shock', p.x, GY, { scale: 1.5, depth: DEPTH.units - 1, tint: 0xc08aff });
+      b.fx.burst('shadow', p.x, y, 26);
+      b.fx.flash(0xb07aff, 320, 0.45);
+      b.fx.shake(0.016, 500);
+      b.blast(p.x, GY - 70, HOLE.r, d * HOLE.end, 'ombre', { st: h.st, sky: true });
+    });
   },
 };
 /** Arc électrique tendu entre deux points, brisé en tronçons pour ne jamais étirer le dessin. */

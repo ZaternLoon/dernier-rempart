@@ -28,6 +28,8 @@ export class Actor {
   readonly venoms = new Timed<HeroStats>();
   /** protégé par un cultiste : il encaisse mieux et vire au mauve */
   warded = 0;
+  /** teinte d'un état posé par un sort (sommeil, peur, marque…) ; 0 : aucune */
+  mood = 0;
   flashT = 0;
   flashGap = 0;
   /** Les grandes créatures rougissent au lieu de blanchir : un boss criblé de flèches reste lisible. */
@@ -126,9 +128,11 @@ export class Actor {
             ? 0xb8f08a
             : this.slows.k > 0
               ? 0xc0e4ff
-              : this.warded > 0
-                ? 0xd9b8ff
-                : this.baseTint;
+              : this.mood
+                ? this.mood
+                : this.warded > 0
+                  ? 0xd9b8ff
+                  : this.baseTint;
     if (c === this.tintNow) return;
     this.tintNow = c;
     if (c === -2) this.spr.setTintFill(0xffffff);

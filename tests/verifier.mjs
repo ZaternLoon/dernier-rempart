@@ -32,7 +32,9 @@ for (const b of D.BOSSES) unit(b.id, ['special']);
 for (const g of ['guard1', 'guard2', 'guard3']) unit(g, ['idle', 'attack']);
 
 // atlas d'interface : chaque icône citée par les données existe
-const icons = json('ui/icons.json').frames, faces = json('ui/faces.json').frames, skills = json('ui/skills.json').frames, ui = json('ui/ui.json').frames;
+// les images ajoutées par une mise à jour vivent dans un second fichier, sans jamais reprendre un nom du premier
+const suite = (f) => { const a = json(`ui/${f}.json`).frames, z = json(`ui/${f}2.json`).frames; has(`ui/${f}2.webp`); check(Object.keys(z).every((k) => !(k in a)), `atlas ${f} : nom en double`); return { ...a, ...z }; };
+const icons = suite('icons'), faces = suite('faces'), skills = suite('skills'), ui = json('ui/ui.json').frames;
 for (const t of [D.UPGRADES, D.TALENTS, D.EQUIPMENT, D.ACHIEVEMENTS]) for (const q of t) check(icons[q.icon], `icône ${q.icon}`);
 for (const c of Object.values(D.CLASS_INFO)) check(icons[c.icon], `icône ${c.icon}`);
 for (const h of D.HEROES) { check(faces[h.id], `visage ${h.id}`); check(skills[h.id], `icône de compétence ${h.id}`); }
@@ -113,7 +115,7 @@ for (const h of D.HEROES) {
   // bestiaire, sorts et passifs : chaque règle annoncée est celle du combat
   for (const e of [...D.ENEMIES, ...D.BOSSES]) { const j = JSON.stringify(D.foeTip(e)); check(!/undefined|NaN/.test(j) && e.traits.every((q) => q === 'boss' || j.includes(D.TRAIT[q].name)) && (!e.weak || j.includes('+50 %')) && (!e.resist || j.includes('−40 %')), 'fiche de ' + e.id + ' : ' + j); }
   for (const h of D.HEROES) { neuf([h.id]); const s = D.heroStats(h.id), j = JSON.stringify([D.spellNotes(s), D.passiveNotes(s)]); check(!/undefined|NaN/.test(j) && (h.skill.kind in D.STUN) === /Étourdit/.test(j) && ['burn', 'slow', 'poisonHit'].includes(h.passiveId) === D.passiveNotes(s).length > 0, `règles de ${h.id} : ${j}`); }
-  check(D.HIGH.join() === 'chauve-souris,dragonnet', 'ennemis hors de portée : ' + D.HIGH);
+  check(D.HIGH.join() === 'chauve-souris,harpie,dragonnet,œil du néant,dragon d’os', 'ennemis hors de portée : ' + D.HIGH);
   const T = new D.Timed(); T.add(2, 0.6); T.add(6, 0.4); check(T.k === 0.6 && T.t === 6, 'effets croisés : le plus fort'); T.tick(3); check(T.k === 0.4 && pres(T.t, 3, 1e-9), 'effets croisés : le relais'); T.tick(4); check(T.k === 0 && T.t === 0, 'effets croisés : la fin'); T.add(3, 220, 'fort'); for (let i = 0; i < 9; i++) { T.tick(0.5); T.add(3, 22, 'faible'); } check(T.k === 22 && T.top.by === 'faible', 'brûlure : un coup faible ne prolonge pas la forte');
 }
 
@@ -133,7 +135,7 @@ for (const q of [null, 12, [], {}, { res: {} }, 'x']) { let no = false; try { D.
 
 // journal des mises à jour : numéros uniques, du plus récent au plus ancien ; le plus récent est celui du paquet ; textes et icônes présents
 {
-  const rang = (v) => v.split('.').reduce((a, n) => a * 1e4 + +n, 0), L = D.RELEASES, icones = json('ui/icons.json').frames;
+  const rang = (v) => v.split('.').reduce((a, n) => a * 1e4 + +n, 0), L = D.RELEASES, icones = icons;
   check(L[0].version === JSON.parse(src('package.json')).version, 'journal : la dernière version est celle de package.json'); check(L.at(-1).version === '1.0.0' && /sortie officielle/i.test(L.at(-1).name), 'journal : la 1.0.0 est la sortie officielle');
   L.forEach((r, i) => {
     check(/^\d+\.\d+\.\d+$/.test(r.version), `journal ${r.version} : numéro`); if (i) check(rang(r.version) < rang(L[i - 1].version), `journal ${r.version} : ordre`);

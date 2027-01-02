@@ -19,28 +19,50 @@ import {
   skillCost,
   skillMult,
 } from '../../config/balance';
-import { BOSSES, ENEMIES } from '../../data/enemies';
+import { BOSSES, ENEMIES, SUMMONS } from '../../data/enemies';
 import { equipValue } from '../../data/equipment';
 import { CLASS_INFO, ELEMENT, HERO, HEROES, RARITY } from '../../data/heroes';
 import type { Cost, Element, HeroClass, HeroDef, PassiveId, Rarity, SkillKind } from '../../data/types';
 import { S } from '../../systems/save';
 import {
   AREA,
+  BLESS,
   BLOWS,
   BOUNCE,
+  CALLS,
   CHAIN_MIN,
+  CHARM,
+  CHILL,
   CLOUD,
+  COILS,
+  COVER,
   DRAIN_HEAL,
   EXECUTE,
+  FEAR,
+  FIELD,
   GUARD,
   HASTE_TIME,
   HIGH,
+  HOLE,
   LITANY,
+  MACABRE,
+  MARK,
+  PACT,
+  PLAGUE,
   RAIN,
   RALLY,
+  SAND,
+  SHRINK,
   SHURIKEN_PIERCE,
+  SLEEP,
   SLOWING,
+  SPRING_TIME,
+  SWARM,
   TAUNT_HEAL,
+  THEFT,
+  TRAP_TIME,
+  WARCRY_TIME,
+  WARP,
   passiveNotes,
   spellNotes,
   spellText,
@@ -162,6 +184,131 @@ export const SPELL: Record<SkillKind, () => string[]> = {
     `Les étoiles tombent autour d’ennemis tirés au hasard. Chacune explose dans un rayon de ${AREA.starfall} points. ${DODGE}`,
   ],
   thunder: () => [`Chaque ennemi à l’écran est foudroyé ${BLOWS.thunder.n} fois, à pleine force, même s’ils sont nombreux.`],
+  spearWall: () => [
+    `Les lances couvrent ${FIELD.spearWall.w} points devant la porte. Elles frappent toutes les ${sec(FIELD.spearWall.tick)}.`,
+    `Tant qu’ils y restent, les ennemis perdent ${pc(SLOWING.spearWall.k)} de vitesse, boss compris.`,
+  ],
+  mirror: () => [
+    `Pendant ${COVER.mirror.time} s, le château, les héros au sol et les invocations encaissent ${pc(COVER.mirror.k)} de moins.`,
+    'Chaque coup reçu renvoie un éclair à son auteur, même s’il tire de loin, et même si c’est un boss.',
+    'Avec l’étendard d’Éloïse ou l’égide d’Ambroise, les protections ne s’ajoutent pas : la plus forte compte.',
+  ],
+  glacier: () => [
+    `La glace part de la porte et gagne tout l’écran, en ${BLOWS.glacier.n} vagues. Un ennemi en reçoit une ou deux.`,
+  ],
+  traps: () => [
+    `Les pièges se posent devant la porte et attendent ${TRAP_TIME} s. Chacun ne sert qu’une fois.`,
+    'Les ennemis volants ne les déclenchent pas.',
+  ],
+  brambles: () => [
+    `Les ronces couvrent ${FIELD.brambles.w} points de large, sur le groupe le plus serré.`,
+    `Après l’étreinte, les ennemis qui y restent perdent ${pc(SLOWING.brambles.k)} de vitesse, boss compris.`,
+  ],
+  sandstorm: () => [
+    `Une rafale toutes les ${sec(SAND.every)}, sur tous les ennemis à l’écran.`,
+    `Tant qu’elle souffle, les ennemis perdent ${pc(SLOWING.sandstorm.k)} de vitesse et ${pc(SAND.miss)} de leurs coups n’atteignent personne. Les attaques spéciales des boss, elles, passent toujours.`,
+  ],
+  moonbeam: () => ['Le rayon part de la porte, va jusqu’au bord de l’écran, puis revient. Il gèle à chaque passage.'],
+  tidalWave: () => [
+    'La vague part du château et emporte tout, jusqu’au bord de l’écran, ennemis volants compris. Un boss n’est pas repoussé.',
+    `Les ennemis touchés perdent ${pc(SLOWING.tidalWave.k)} de vitesse pendant ${sec(SLOWING.tidalWave.time)}, boss compris.`,
+  ],
+  timeWarp: () => [
+    `Tous les ennemis à l’écran sont ralentis pendant ${WARP.time} s.`,
+    'Le temps gagné vaut pour les sorts de vos autres héros, pas pour celui d’Horace. Un héros tombé n’en profite pas.',
+  ],
+  shrink: () => [
+    `Touche tout à moins de ${AREA.shrink} points du groupe le plus serré.`,
+    `Pendant ${SHRINK.time} s, les ennemis rapetissés frappent ${pc(SHRINK.dmg)} moins fort et subissent ${pc(SHRINK.wound)} de dégâts en plus, d’où qu’ils viennent.`,
+  ],
+  fireWall: () => [
+    `Le mur fait ${FIELD.fireWall.w} points de large et se dresse sur le groupe le plus serré, pendant ${FIELD.fireWall.time} s.`,
+    'Plus un ennemi y reste, plus il souffre : ralentissez-le ou gelez-le dedans.',
+  ],
+  log: () => ['Le tronc part de Bastien et roule jusqu’au bord de l’écran. Il passe sous les ennemis volants.'],
+  harpoon: () => [
+    'Les trois ennemis les plus loin du château sont visés, volants compris. S’ils sont moins de trois, il y a moins de harpons.',
+    'Un boss est blessé, mais reste où il est.',
+  ],
+  warcry: () => [
+    `Pendant ${WARCRY_TIME} s, tous les dégâts de votre camp augmentent : héros, archers, machines, sorts et invocations.`,
+    `Les ennemis à moins de ${AREA.warcry} points d’Ushna sont étourdis.`,
+    'Avec l’étendard d’Éloïse, les deux bonus ne s’ajoutent pas : le plus fort compte.',
+  ],
+  fireTornado: () => ['La tornade part d’Azhar et avance jusqu’au bord de l’écran. Elle touche aussi ce qui vole.'],
+  steal: () => [
+    `Chaque coup prend ${pc(THEFT.k)} de ce que vaut l’ennemi, bonus d’or compris, en plus de ce qu’il paie en tombant.`,
+    'Merle frappe les ennemis les plus avancés, l’un après l’autre. Elle finit là où le dernier se trouve.',
+  ],
+  mark: () => [
+    'La cible est l’ennemi à qui il reste le plus de vie. Le sort transporte Nadja à côté de lui.',
+    `Pendant ${MARK.time} s, il subit ${pc(MARK.k)} de dégâts en plus, quel que soit l’attaquant. Les boss aussi.`,
+    'Quand la marque passe à un autre, elle garde le temps qui lui restait.',
+  ],
+  clones: () => [
+    `Les reflets attaquent au sol en [[elem:glace|glace]]. Chaque coup retire ${pc(CHILL.k)} de vitesse à l’ennemi pendant ${sec(CHILL.time)}. Détail : [[invocations]].`,
+  ],
+  swarm: () => [
+    `Chaque abeille pique ${SWARM.stings} fois, sur des ennemis différents quand il y en a.`,
+    'Elles profitent de tous les bonus d’invocation.',
+  ],
+  charm: () => [
+    `Pendant ${CHARM.time} s, les envoûtés n’attaquent plus le château : ils frappent leur voisin le plus proche.`,
+    'Vos défenseurs, eux, continuent de les viser. Ils paient leur or comme les autres.',
+    'La force de leurs coups vient de Mélusine, et profite des bonus d’invocation.',
+  ],
+  turrets: () => [
+    `Chaque bobine foudroie ${COILS.targets} ennemis toutes les ${sec(COILS.every)}, à moins de ${COILS.reach} points, volants compris.`,
+    'Rien ne peut les détruire. Elles profitent des bonus d’invocation, pas de ceux des machines.',
+  ],
+  feast: () => [
+    'Les héros tombés se relèvent aussitôt, avec toute leur vie.',
+    'Le soin compte sur la vie **maximale**. Les invocations n’en profitent pas.',
+  ],
+  manaSpring: () => [
+    `Le mana revient peu à peu, pendant ${SPRING_TIME} s, en plus de la récupération habituelle.`,
+    'La réserve ne dépasse jamais son maximum : lancez-la quand elle est bien entamée.',
+  ],
+  plague: () => [
+    `Les ${PLAGUE.n} premiers malades sont dans le groupe le plus serré. Chaque malade contamine ses voisins à moins de ${PLAGUE.reach} points, tant que son mal dure.`,
+    'Un ennemi n’attrape ce mal qu’une fois par sort.',
+  ],
+  consecrate: () => [
+    `La terre bénie fait ${FIELD.consecrate.w} points de large, devant Clotaire. Elle frappe toutes les ${sec(FIELD.consecrate.tick)}.`,
+    `Le soin, ${pc(BLESS)} par seconde, compte sur la vie maximale du héros.`,
+  ],
+  banner: () => [
+    `Pendant ${COVER.banner.time} s, tous les dégâts de votre camp augmentent, et le château, les héros au sol et les invocations encaissent ${pc(COVER.banner.k)} de moins.`,
+    'L’effet vaut partout, même loin de l’étendard.',
+  ],
+  aegis: () => [
+    `Pendant ${COVER.aegis.time} s, ni le château, ni les héros au sol, ni les invocations ne perdent de vie, même face à un boss.`,
+    'À la fin, la lumière tombe sur tous les ennemis à l’écran.',
+  ],
+  macabre: () => [
+    `Pendant ${MACABRE.time} s, chaque ennemi vaincu se relève en squelette allié, ${MACABRE.n} au plus. Qui l’a vaincu n’a pas d’importance.`,
+    'Détail : [[invocations]].',
+  ],
+  bloodPact: () => [
+    `Le château perd ${pc(PACT.cost)} de la vie **qui lui reste** : ce sort ne peut pas vous faire perdre.`,
+    `Pendant ${PACT.time} s, les chances s’ajoutent à celles de chaque héros, des archers, des machines et des invocations.`,
+  ],
+  fear: () => [
+    `Les ennemis tournent le dos au château pendant ${FEAR.time} s et n’attaquent plus.`,
+    'Ils reviennent ensuite : profitez-en pour tirer et laisser recharger vos sorts.',
+  ],
+  dragonFly: () => [
+    `Le dragon va du château au bord de l’écran et lâche ${BLOWS.dragonFly.n} brasiers, répartis sur tout le trajet. Chacun explose dans un rayon de ${AREA.dragonFly} points.`,
+    'Rien ne peut le blesser, et il touche aussi ce qui vole.',
+  ],
+  sleep: () => [
+    `Pendant ${SLEEP.time} s, les ennemis ne bougent plus et n’attaquent plus. Les coups ne les réveillent pas.`,
+    'La blessure passe avant le sommeil : elle ne profite pas du bonus, mais les suivantes oui.',
+  ],
+  blackHole: () => [
+    `Attire pendant ${HOLE.time} s les ennemis à moins de ${HOLE.pull} points, et les blesse. Les boss ne sont pas attirés, mais sont blessés.`,
+    `L’effondrement touche tout à moins de ${HOLE.r} points du centre.`,
+  ],
 };
 
 /** Portée d'un passif : qui en profite. */
@@ -182,6 +329,25 @@ export const PASSIVE: Record<PassiveId, string> = {
   summonPower: 'Renforce toutes les invocations, y compris celles des autres héros.',
   critDmg: 'Les coups critiques de toute l’armée font plus de dégâts. Le bonus s’ajoute aux dégâts critiques de départ.',
   xp: '',
+  heroHp: 'Augmente la vie de tous les héros au sol.',
+  guard: 'Tous les héros au sol encaissent moins. Le château et les invocations ne sont pas concernés.',
+  manaRegen: 'La réserve de mana commune remonte plus vite.',
+  cooldown: 'Les sorts de tous vos héros se rechargent plus vite.',
+  skillPower: 'Renforce les sorts de tous vos héros, dégâts et invocations. Les soins et les bonus y gagnent moins.',
+  machines: 'La baliste, le canon et les mines blessent davantage. Leur cadence ne change pas.',
+  revive: `Un héros tombé attend moins que les ${FIGHT.fallen} secondes habituelles avant de revenir.`,
+  healing: 'Renforce tous les soins du château et des héros, la réparation en continu et le bouclier d’Aldric.',
+};
+/** Ce que le sort d'un héros au sol peut contre les ennemis qui volent trop haut pour ses coups. */
+const SKY: Partial<Record<SkillKind, string>> = {
+  bulwark: 'Son sort n’y change rien.',
+  frenzy: 'Son sort n’y change rien.',
+  warcry: 'Son sort les étourdit, sans les blesser.',
+  banner: 'Son sort n’y change rien.',
+  mirror: 'Sa foudre les atteint quand ils frappent.',
+  summonGolem: 'Son golem non plus.',
+  macabre: 'Ses squelettes non plus.',
+  log: 'Son tronc passe dessous.',
 };
 
 /** Attaque de base, en mots. */
@@ -192,7 +358,7 @@ function attack(d: HeroDef): string[] {
     if (d.aoe)
       o.push(`Ses coups sont larges : les ennemis à moins de ${d.aoe} points de sa cible subissent ${pc(SIDE_BLOW)} des dégâts.`);
     o.push(
-      `Ses coups ne montent pas au-dessus de ${MELEE_REACH} points. Hors de portée : ${HIGH.join(', ')}. ${['bulwark', 'frenzy'].includes(d.skill.kind) ? 'Son sort n’y change rien.' : d.skill.kind === 'summonGolem' ? 'Son golem non plus.' : 'Son sort, lui, les touche.'}`,
+      `Ses coups ne montent pas au-dessus de ${MELEE_REACH} points. Hors de portée : ${HIGH.join(', ')}. ${SKY[d.skill.kind] ?? 'Son sort, lui, les touche.'}`,
     );
   } else {
     o.push('Tire depuis les tours, sur toute la largeur du champ de bataille. Là-haut, rien ne peut blesser un héros.');
@@ -244,8 +410,43 @@ const HINT: Record<string, string> = {
   artheon: 'Son passif et sa cadence profitent à tous : il vaut plus que ses seuls dégâts.',
   astraea: 'Le plus grand bonus de mana, et un sort qui couvre tout le champ de bataille.',
   odrak: 'Le plus grand bonus contre les boss, et toute l’armée en profite.',
+  tancrede: 'Lancez ses lances quand les ennemis arrivent à la porte : elles ne vont pas les chercher.',
+  mahaut: 'Plus les ennemis sont nombreux à frapper, plus sa foudre répond. Attendez la mêlée.',
+  hjalmor: 'Il gèle tout l’écran, et un ennemi gelé encaisse davantage : enchaînez avec un gros sort.',
+  colin: 'Posez ses pièges avant que les ennemis arrivent : ils attendent sagement leur proie.',
+  rosaline: 'Ses ronces clouent un groupe sur place. Le moment parfait pour un météore.',
+  tarek: 'Ses carreaux traversent quatre ennemis. Gardez sa tempête pour soulager le mur.',
+  selenia: 'Avec Elwyn et Colin, elle fait des archers du rempart une vraie armée.',
+  ondine: 'Repousser, c’est gagner du temps. Gardez sa vague pour quand le mur est cerné.',
+  horace: 'Il vaut surtout par les autres : placez-le avec vos plus gros lanceurs de sorts, et lancez-le juste après eux.',
+  ravenna: 'Rapetissez d’abord, frappez ensuite : toute l’armée profite des blessures en plus.',
+  cendrine: 'Son mur de flammes empêche les ennemis de se régénérer tant qu’ils brûlent.',
+  bastien: 'Son passif renforce le château dès les premières vagues, et son tronc nettoie le sol.',
+  neree: 'Ses harpons vont chercher les tireurs et les soigneurs qui restent loin derrière.',
+  ushna: 'Lancez ses tambours juste avant vos sorts d’attaque : ils comptent pour eux aussi.',
+  azhar: 'Rapide et large, il excelle contre les foules. Son passif renforce tous les sorts.',
+  merle: 'Parfaite pour rejouer des vagues : son sort et son passif remplissent le coffre.',
+  nadja: 'Marquez le boss, puis faites donner tout le monde.',
+  yuki: 'Elle reste à l’abri dans les tours pendant que ses reflets se battent au sol.',
+  aurel: 'Ses abeilles coûtent peu et trouvent toujours une cible. Il répare aussi le mur.',
+  melusine: 'Les plus gros ennemis deviennent vos meilleurs alliés, le temps d’une chanson.',
+  ozwald: 'Avec une baliste et un canon bien améliorés, son passif vaut de l’or.',
+  maiwenn: 'Gardez son festin pour le moment où un héros vient de tomber.',
+  liora: 'Une équipe qui lance beaucoup de sorts manque vite de mana : elle y remédie.',
+  corbin: 'Son mal se propage mieux quand les ennemis sont serrés. Attendez qu’ils se regroupent.',
+  clotaire: 'Gardez vos héros au sol dans sa lumière : elle les soigne sans cesse.',
+  eloise: 'Son étendard sert à la fois à attaquer et à tenir. Un bon choix dans toutes les équipes.',
+  ambroise: 'Gardez son égide pour la pire attaque d’un boss : elle ne laisse rien passer.',
+  ossian: 'Lancez-le quand une foule va tomber : chaque vaincu devient un soldat.',
+  vespera: 'Son sort et son passif vont ensemble. Ajoutez Isaure, Tarek ou Yuki pour aller plus loin.',
+  ailis: 'Son cri vide les abords du mur. Le répit idéal avant un soin.',
+  vaelis: 'Son dragon couvre tout le terrain, et son passif compte contre chaque boss.',
+  zephyrine: 'Endormez, puis frappez avec tout ce que vous avez : rien ne les réveillera.',
+  umbriel: 'Il rassemble les ennemis au même endroit : tous vos sorts de zone en profitent.',
 };
 
+/** Héros dont le sort ne dépend pas de leurs dégâts, avec Ragna. */
+const SLOW = ['aldric', 'celeste', 'anselme', 'maiwenn', 'fauvel', 'ushna', 'eloise', 'vespera', 'liora', 'horace'];
 /** Curseurs communs aux simulateurs de héros. */
 const level = (v: number): Param => ({ label: 'Niveau', min: 1, max: 300, value: v, steps: [1, 10] });
 const starsParam = (v: number): Param => ({ label: 'Étoiles', min: 0, max: STAR_MAX, value: v });
@@ -327,7 +528,7 @@ const heroPage = (d: HeroDef): Page => ({
         ['Peu efficace contre', bad.length ? link(bad, 'foe') : 'Aucun ennemi n’y résiste', BAD],
       ]),
       ...when(
-        ['summonWolves', 'summonGolem', 'summonDead'].includes(d.skill.kind),
+        d.skill.kind in CALLS && !SUMMONS[CALLS[d.skill.kind as keyof typeof CALLS].kind].elem,
         p('Ce tableau vaut pour ses propres coups. Ses invocations frappent toujours en [[elem:arcane|arcane]].'),
       ),
 
@@ -532,7 +733,7 @@ export const HEROES_PAGES: Page[] = [
         calc(
           [
             { label: 'Premier héros', options: names, value: HEROES.indexOf(own[0]) },
-            { label: 'Second héros', options: names, value: HEROES.indexOf(own[1] ?? HEROES[4]) },
+            { label: 'Second héros', options: names, value: HEROES.indexOf(own[1] ?? HERO.elwyn) },
             level(20),
             starsParam(2),
             skillParam(5),
@@ -587,10 +788,10 @@ const CLASS_TEXT: Record<HeroClass, string> = {
   mage: 'Des lanceurs de sorts à distance, aux éléments variés. Leurs explosions aiment les foules.',
   chevalier: 'Des combattants au sol, du mur vivant à la fine lame.',
   assassin: 'Rapides et précis. Leurs sorts visent une proie ou balaient le terrain.',
-  invocateur: 'Ils font venir des alliés au combat : loups, esprits, golem.',
-  guerisseur: 'Ils soignent, réparent et accélèrent. Peu de dégâts, mais le château tient grâce à eux.',
+  invocateur: 'Ils font venir du renfort : loups, esprits, abeilles, golem, et même des ennemis envoûtés.',
+  guerisseur: 'Ils soignent, réparent, accélèrent ou rendent du mana. Le château tient grâce à eux.',
   paladin: 'Des combattants au sol, d’élément sacré. Terribles contre les morts-vivants.',
-  necromancien: 'Ils retournent la mort contre l’ennemi, à distance.',
+  necromancien: 'Ils retournent la mort contre l’ennemi.',
   legendaire: 'Les plus forts, et presque les derniers à arriver. Chacun peut renverser une bataille.',
 };
 /** Ce que vaut vraiment la synergie, et sur quoi elle porte. */
@@ -682,8 +883,8 @@ export const SPELL_PAGES: Page[] = [
       h('Ce qu’un niveau apporte'),
       ul(
         `Sorts de dégâts et invocations : +${pc(skillMult(2) - 1)} de la force de départ à chaque niveau.`,
-        `Plus lentement : le bouclier d’${HERO.aldric.name}, les soins de ${HERO.celeste.name} et d’${HERO.anselme.name}, la cadence de ${HERO.fauvel.name} et la frénésie de ${HERO.ragna.name}.`,
-        `Jamais : les soins de ${HERO.godefroy.name}, d’${HERO.auguste.name} et de ${HERO.morwen.name}, la cadence d’${HERO.artheon.name}, les durées, les distances et le nombre de projectiles.`,
+        `Plus lentement : le bouclier d’${HERO.aldric.name}, les soins de ${HERO.celeste.name}, d’${HERO.anselme.name} et de ${HERO.maiwenn.name}, la cadence de ${HERO.fauvel.name}, la frénésie de ${HERO.ragna.name}, les dégâts en plus d’${HERO.ushna.name} et d’${HERO.eloise.name}, les critiques de ${HERO.vespera.name}, le mana de ${HERO.liora.name} et le temps gagné par ${HERO.horace.name}.`,
+        `Jamais : les soins de ${HERO.godefroy.name}, d’${HERO.auguste.name}, de ${HERO.morwen.name} et de ${HERO.clotaire.name}, la cadence d’${HERO.artheon.name}, les protections, les affaiblissements, la part d’or de ${HERO.merle.name}, les durées, les distances et le nombre de projectiles.`,
         'Le prix en mana et la recharge ne changent pas.',
       ),
       calc(
@@ -704,7 +905,7 @@ export const SPELL_PAGES: Page[] = [
       h('Ce qui renforce aussi les sorts'),
       ul(
         'Pour les sorts de dégâts et les invocations, les **dégâts du héros** : son niveau, ses étoiles, son équipement.',
-        `${HERO.aldric.name}, ${HERO.celeste.name}, ${HERO.anselme.name}, ${HERO.fauvel.name} et ${HERO.ragna.name} font exception : monter leur niveau ne renforce pas leur sort. C’est le niveau du **sort** qui compte, avec les bonus ci-dessous.`,
+        `${SLOW.map((k) => HERO[k].name).join(', ')} et ${HERO.ragna.name} font exception : monter leur niveau ne renforce pas leur sort. C’est le niveau du **sort** qui compte, avec les bonus ci-dessous.`,
         `[[tal:t_skill]], [[col:academie]], et [[cls:mage|deux mages]] (+${pc(SYNERGY.mage)}).`,
         'Les équipements qui donnent de la puissance de compétence : [[bonus-equip]].',
       ),

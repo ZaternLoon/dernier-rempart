@@ -31,6 +31,61 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.1.0',
+    name: 'Les Grands Renforts',
+    headline: '33 héros, 33 ennemis et 33 objets de plus',
+    intro: [
+      'L’appel du Rempart a été entendu jusqu’aux confins du royaume. Trente-trois héros arrivent, chacun avec son histoire et un sort que personne d’autre ne possède.',
+      'L’ennemi aussi a grossi ses rangs : trente-trois créatures inconnues marchent sur la porte, certaines avec des pouvoirs jamais vus.',
+    ],
+    notes: [
+      {
+        title: 'Trente-trois nouveaux héros',
+        icon: 'helmet',
+        items: [
+          'Le royaume compte désormais 66 héros, dans les dix classes. Les premiers vous rejoignent dès la vague 3, le dernier après la vague 199.',
+          'Trente-trois sorts inédits : une lame de fond, un mur de flammes, des bobines de foudre, un trou noir, un dragon qui survole le champ de bataille…',
+          'De nouvelles façons de gagner : envoûter l’ennemi, l’endormir, le marquer, le rapetisser, le faire fuir, ou relever les vaincus dans votre camp.',
+          'De nouveaux passifs pour toute l’armée : sorts plus rapides ou plus puissants, mana, machines, soins, héros au sol plus solides.',
+        ],
+      },
+      {
+        title: 'Trente-trois nouveaux ennemis',
+        icon: 'boss',
+        items: [
+          'De la vague 8 à la vague 180, un nouveau visage apparaît régulièrement : harpie, minotaure, vampire, hydre, yéti, dragon d’os, cyclope…',
+          'Neuf pouvoirs inédits : rage, vol de vie, coups glacés, brûle-mana, siège, tambour de guerre, épines, barrière et morts-vivants qui se relèvent.',
+          'Chaque fiche du bestiaire explique le pouvoir de l’ennemi et la façon de le battre.',
+        ],
+      },
+      {
+        title: 'Trente-trois nouveaux objets',
+        icon: 'chest',
+        items: [
+          'Onze armes, onze armures et onze reliques rejoignent les coffres et le butin des boss.',
+          'Parmi elles, trois objets mythiques et quatre légendaires.',
+        ],
+      },
+      {
+        title: 'Le guide et les succès suivent',
+        icon: 'book',
+        items: [
+          'Une page du guide pour chaque nouveauté, et une page de plus sur les sorts qui renforcent l’armée.',
+          'Le succès « Recruteur » a une marche de plus : réunir les 66 héros.',
+        ],
+      },
+      {
+        title: 'Votre partie continue',
+        icon: 'heart',
+        items: [
+          'Rien n’est perdu : héros, objets, améliorations et records sont gardés tels quels.',
+          'Les vagues se composent autrement, car de nouveaux ennemis s’y mêlent. Les boss, eux, n’ont pas changé.',
+        ],
+      },
+    ],
+    cry: 'Le Rempart n’a jamais été aussi bien gardé.',
+  },
+  {
     version: '1.0.4',
     name: 'Guide du Rempart',
     headline: 'Tout le jeu, expliqué de A à Z',

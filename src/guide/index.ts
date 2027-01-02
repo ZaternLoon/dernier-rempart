@@ -44,7 +44,7 @@ const SEC: Section[] = [
     id: 'heros',
     name: 'Les héros',
     icon: 'helmet',
-    intro: 'Trente-trois héros, du premier jour à la dernière vague.',
+    intro: 'Soixante-six héros, du premier jour à la dernière vague.',
     pages: HEROES_PAGES,
   },
   {
@@ -72,7 +72,7 @@ const SEC: Section[] = [
     id: 'bestiaire',
     name: 'Le bestiaire',
     icon: 'boss',
-    intro: 'Dix-neuf ennemis, leurs forces et leurs faiblesses.',
+    intro: 'Cinquante-deux ennemis, leurs forces et leurs faiblesses.',
     pages: FOES,
   },
   {
@@ -93,7 +93,7 @@ const SEC: Section[] = [
     id: 'equipement',
     name: 'Équipement',
     icon: 'w_epee',
-    intro: 'Quarante-huit objets à trouver, à forger et à fusionner.',
+    intro: 'Quatre-vingt-un objets à trouver, à forger et à fusionner.',
     pages: GEAR,
   },
   {

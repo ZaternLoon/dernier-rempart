@@ -122,6 +122,18 @@ export const TRAIT: Record<Exclude<Trait, 'boss'>, { name: string; text: (e: Ene
   ranged: { name: 'À distance', text: () => 'Attaque de loin.' },
   summoner: { name: 'Invocateur', text: () => 'Appelle des renforts.' },
   fireBreath: { name: 'Souffle de feu', text: () => 'Son souffle balaie vos défenses.' },
+  enrage: {
+    name: 'Rage',
+    text: () => `Sous ${pct(RULES.rageAt)} de vie, avance et frappe ${pct(RULES.rage)} plus fort.`,
+  },
+  undying: { name: 'Mort-vivant', text: () => `Se relève une fois, avec ${pct(RULES.rise)} de sa vie.` },
+  leech: { name: 'Vol de vie', text: () => `Chacun de ses coups lui rend ${pct(RULES.leech)} de vie.` },
+  chill: { name: 'Coups glacés', text: () => `Ralentit le héros touché de ${pct(RULES.chill)}.` },
+  manaBurn: { name: 'Brûle-mana', text: () => `Chacun de ses coups vous retire ${RULES.manaBurn} points de mana.` },
+  siege: { name: 'Siège', text: () => `Ses dégâts sont multipliés par ${RULES.siege} contre le mur.` },
+  drummer: { name: 'Tambour', text: () => `Ses voisins avancent et frappent ${pct(RULES.drum)} plus fort.` },
+  thorns: { name: 'Épines', text: () => `Rend ${pct(RULES.thorns)} de la force de ses coups à qui le frappe de près.` },
+  warding: { name: 'Barrière', text: () => `Arrête un coup entier, puis revient en ${RULES.barrier} s.` },
 };
 /** Traits d'un ennemi qui portent un nom. */
 export const traitsOf = (e: EnemyDef | BossDef) =>
@@ -134,7 +146,7 @@ export const foeTip = (e: EnemyDef | BossDef): Tip => ({
     ...(e.resist ? [[`Résiste : ${ELEMENT[e.resist].name}`, `−${pct(1 - RULES.resist)} de dégâts`, BAD] as Line] : []),
     ...traitsOf(e).flatMap((t): Line[] => [{ head: t.name }, t.text(e)]),
     ...(e.traits.includes('boss')
-      ? [{ head: 'Boss' }, `Rien ne l’étourdit, et le gel de Nivéa ne le retient que ${dec(FREEZE_BOSS, 1)} s.`]
+      ? [{ head: 'Boss' }, `Rien ne l’étourdit, et un sort de gel ne le retient que ${dec(FREEZE_BOSS, 1)} s.`]
       : []),
   ],
 });

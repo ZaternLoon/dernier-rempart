@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>La horde approche. Il ne reste que vous.</b><br>
-  Un jeu de défense de château en temps réel, avec 33 héros et des vagues sans fin.<br>
+  Un jeu de défense de château en temps réel, avec 66 héros et des vagues sans fin.<br>
   Il se joue dans le navigateur, sur ordinateur et sur téléphone.
 </p>
 
@@ -24,14 +24,14 @@
 
 Votre château est la dernière défense du royaume. Les archers tirent seuls depuis les remparts. À vous de choisir les héros à poster dans les tours, de lancer leurs sorts au bon moment et de dépenser l'or gagné pour tenir une vague de plus.
 
-- **33 héros, 10 classes.** Chacun a son illustration, ses animations, son arme et sa compétence.
-- **19 ennemis et 7 boss.** Gobelins, trolls, dragonnets, chevaliers corrompus, puis des géants aux attaques dévastatrices.
+- **66 héros, 10 classes.** Chacun a son illustration, ses animations, son arme et sa compétence.
+- **52 ennemis et 7 boss.** Gobelins, trolls, vampires, yétis, dragons d'os, puis des géants aux attaques dévastatrices.
 - **6 territoires.** Prairie du Rempart, Bois Flamboyant, Dunes d'Ambre, Marches Gelées, Marais des Soupirs et Terres de Cendre.
 - **Un château qui grandit.** Six apparences, du petit fort de pierre à la citadelle aux toits d'or, avec des dégâts visibles au combat. Baliste, canon et mines le défendent avec vous.
-- **48 équipements, 5 raretés.** À trouver, à forger et à fusionner. La fiche de chaque objet montre ce qu'il change pour le héros choisi, avant et après.
+- **81 équipements, 5 raretés.** À trouver, à forger et à fusionner. La fiche de chaque objet montre ce qu'il change pour le héros choisi, avant et après.
 - **Une progression continue.** 15 améliorations, 12 talents, des succès et 8 colonies à fonder. La garnison et les colonies travaillent aussi quand le jeu est fermé, jusqu'à 10 heures.
 - **Des chiffres clairs.** Touchez un nombre abrégé, ou passez la souris dessus, pour lire sa valeur complète. Ce qu'un sort ou un objet annonce est ce qui se passe en bataille.
-- **Un guide complet dans le jeu.** Plus de 260 pages, présentées juste en dessous.
+- **Un guide complet dans le jeu.** Plus de 360 pages, présentées juste en dessous.
 - **Une bande-son originale.** 5 musiques et 44 effets sonores.
 
 ## Le Guide du Rempart
@@ -94,7 +94,7 @@ Avec le navigateur Samsung Internet, touchez plutôt l'icône d'installation de 
 
 ## Les héros
 
-![Les 33 héros](docs/planches/heros.jpg)
+![Les 66 héros](docs/planches/heros.jpg)
 
 ## Les ennemis et les boss
 

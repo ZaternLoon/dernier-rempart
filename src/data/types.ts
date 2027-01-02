@@ -37,7 +37,18 @@ export type ProjectileId =
   | 'ballista'
   | 'soul'
   | 'goblinArrow'
-  | 'scythe';
+  | 'scythe'
+  | 'arrowThorn'
+  | 'arrowMoon'
+  | 'bubble'
+  | 'gear'
+  | 'flask'
+  | 'flake'
+  | 'bee'
+  | 'bat'
+  | 'butterfly'
+  | 'venom'
+  | 'wail';
 
 export type SkillKind =
   | 'whirlwind'
@@ -72,7 +83,40 @@ export type SkillKind =
   | 'dragonBreath'
   | 'starfall'
   | 'thunder'
-  | 'spear';
+  | 'spear'
+  | 'spearWall'
+  | 'mirror'
+  | 'glacier'
+  | 'traps'
+  | 'brambles'
+  | 'sandstorm'
+  | 'moonbeam'
+  | 'tidalWave'
+  | 'timeWarp'
+  | 'shrink'
+  | 'fireWall'
+  | 'log'
+  | 'harpoon'
+  | 'warcry'
+  | 'fireTornado'
+  | 'steal'
+  | 'mark'
+  | 'clones'
+  | 'swarm'
+  | 'charm'
+  | 'turrets'
+  | 'feast'
+  | 'manaSpring'
+  | 'plague'
+  | 'consecrate'
+  | 'banner'
+  | 'aegis'
+  | 'macabre'
+  | 'bloodPact'
+  | 'fear'
+  | 'dragonFly'
+  | 'sleep'
+  | 'blackHole';
 
 export interface SkillDef {
   kind: SkillKind;
@@ -127,7 +171,15 @@ export type PassiveId =
   | 'rate'
   | 'summonPower'
   | 'critDmg'
-  | 'xp';
+  | 'xp'
+  | 'heroHp'
+  | 'guard'
+  | 'manaRegen'
+  | 'cooldown'
+  | 'skillPower'
+  | 'machines'
+  | 'revive'
+  | 'healing';
 
 export type Trait =
   | 'armor'
@@ -143,7 +195,16 @@ export type Trait =
   | 'ranged'
   | 'boss'
   | 'summoner'
-  | 'fireBreath';
+  | 'fireBreath'
+  | 'enrage'
+  | 'undying'
+  | 'leech'
+  | 'chill'
+  | 'manaBurn'
+  | 'siege'
+  | 'drummer'
+  | 'thorns'
+  | 'warding';
 
 export interface EnemyDef {
   id: string;

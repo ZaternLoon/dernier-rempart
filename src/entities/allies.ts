@@ -1,8 +1,8 @@
 import { LANE_BOTTOM, LANE_TOP, UNIT, WALL_X } from '../config/layout';
 import { SUMMONS } from '../data/enemies';
 import type { Battle } from '../combat/battle';
-import { FIGHT, MELEE_REACH, SIDE_BLOW } from '../config/balance';
-import { bonusOf } from '../systems/spells';
+import { FIGHT, MELEE_REACH, RULES, SIDE_BLOW } from '../config/balance';
+import { CHILL, bonusOf } from '../systems/spells';
 import { HeroStats } from '../systems/stats';
 import { Actor } from './actor';
 import { clamp, rnd } from '../utils/format';
@@ -46,9 +46,12 @@ abstract class Fighter extends Actor {
       this.atkT -= dt * this.rate;
       if (!this.acted && this.atkT <= d * (1 - this.attackHit)) {
         this.acted = true;
-        for (let i = 0; i < this.blows && this.target && !this.target.dead; i++) this.strike(this.target);
+        for (let i = 0; i < this.blows && this.target && !this.target.dead && !this.dead; i++) {
+          this.strike(this.target);
+          this.prick(this.target);
+        }
       }
-      if (this.atkT > 0) return;
+      if (this.atkT > 0 || this.dead) return;
     }
     if (!this.target || this.target.dead || this.target.x > this.home + this.reachX) this.target = this.find();
     const t = this.target;
@@ -72,6 +75,12 @@ abstract class Fighter extends Actor {
       this.face(1);
       this.play('idle');
     }
+  }
+  /** Une carapace d'épines rend une part de sa propre force à qui la frappe de près. */
+  private prick(t: Enemy) {
+    if (t.dead || !t.has('thorns')) return;
+    this.b.hurtAlly(this, t.dmg * RULES.thorns);
+    this.b.fx.burst('spark', this.x + 30, this.cy, 3);
   }
   atkSpeed() {
     return Math.max(1, this.attackRate() * this.dur('attack') * 1.15);
@@ -273,13 +282,16 @@ export class Hero extends Fighter {
   }
   fall() {
     this.dead = true;
-    this.down = FIGHT.fallen;
+    this.down = FIGHT.fallen * (1 - this.b.army.revive);
     this.play('death', 1, true);
     this.barOff();
     this.target = undefined;
     this.b.scene.tweens.add({ targets: [this.spr, this.shadow], alpha: 0, delay: 900 / this.b.speed, duration: 300 });
   }
-  private revive() {
+  /** Se relève à pleine vie, au terme de son attente ou par un sort. */
+  revive() {
+    if (!this.dead) return;
+    this.b.scene.tweens.killTweensOf([this.spr, this.shadow]); // relevé avant d'avoir fini de s'effacer
     this.dead = false;
     this.down = 0;
     this.hp = this.maxHp;
@@ -312,7 +324,7 @@ export class Summon extends Fighter {
     const d = SUMMONS[kind];
     this.scale = d.scale;
     this.w = d.w * 0.8;
-    this.h = kind === 'golem' ? 190 : kind === 'wolf' ? 76 : 126;
+    this.h = kind === 'golem' ? 190 : kind === 'wolf' ? 76 : kind === 'reflet' ? 142 : 126;
     this.maxHp = this.hp = base * d.hp * 3;
     this.dmg = base * d.dmg;
     this.speed = d.speed;
@@ -332,8 +344,10 @@ export class Summon extends Fighter {
     return this.r * this.b.pace;
   }
   strike(t: Enemy) {
-    this.b.hurt(t, this.dmg, { elem: 'arcane', big: true, ...bonusOf(this.by) });
-    this.b.sfx(this.kind === 'wolf' ? 'bite' : 'hammer', 0.35);
+    const d = SUMMONS[this.kind];
+    if (d.chill) t.slows.add(CHILL.time, CHILL.k);
+    this.b.hurt(t, this.dmg, { elem: d.elem ?? 'arcane', big: true, ...bonusOf(this.by) });
+    this.b.sfx(this.kind === 'wolf' ? 'bite' : this.kind === 'reflet' ? 'sword' : 'hammer', 0.35);
     this.b.fx.play('hit', (this.x + t.x) / 2, t.cy, { scale: 0.5 });
   }
   update(dt: number) {
@@ -356,7 +370,7 @@ export class Summon extends Fighter {
     this.dead = true;
     this.barOff();
     this.play('death', 1, true);
-    this.b.fx.burst(this.kind === 'golem' ? 'stone' : 'holy', this.x, this.cy, 12);
+    this.b.fx.burst(this.kind === 'golem' ? 'stone' : this.kind === 'reflet' ? 'snow' : 'holy', this.x, this.cy, 12);
     this.b.scene.tweens.add({
       targets: [this.spr, this.shadow],
       alpha: 0,

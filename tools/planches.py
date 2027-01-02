@@ -56,8 +56,8 @@ def decors():
     b.save('territoires')
 def interface():
     for k, t, cw in (('ui', 'Interface', 150), ('icons', 'Objets et ressources', 120), ('skills', 'Compétences', 150), ('faces', 'Visages', 120)):
-        at = atlas('ui/' + k); L = list(at[1]['frames']); b = Board(t, 14 if cw > 130 else 16, cw, cw + 14, len(L))
-        for n in L: b.cell(frame(at, n), n if len(n) < 15 else n[:14] + '…')
+        L = [(at, n) for at in (atlas('ui/' + q) for q in (k, k + '2') if os.path.exists(f'{A}/ui/{q}.json')) for n in at[1]['frames']]; b = Board(t, 14 if cw > 130 else 16, cw, cw + 14, len(L))
+        for at, n in L: b.cell(frame(at, n), n if len(n) < 15 else n[:14] + '…')
         b.save(dict(ui='interface', icons='objets', skills='competences', faces='visages')[k])
 def effets():
     L = sorted(f[:-5] for f in os.listdir(f'{A}/fx') if f.endswith('.json') and not f.startswith(('flag', 'part'))); b = Board('Effets', 9, 230, 230, len(L), 'image la plus dense de chaque effet')

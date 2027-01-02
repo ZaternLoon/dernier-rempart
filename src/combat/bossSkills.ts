@@ -33,7 +33,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
           b.hurtAlly(a, d * SKILL.slam.ally, e);
           a.stun = SKILL.slam.stun;
         });
-        if (e.x < WALL_X + SKILL.slam.reach) b.hurtCastle(d * SKILL.slam.wall, WALL_X, 760, true);
+        if (e.x < WALL_X + SKILL.slam.reach) b.hurtCastle(d * SKILL.slam.wall, WALL_X, 760, true, e);
       }, 0.55);
       break;
     case 'summon':
@@ -67,7 +67,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
               },
             }),
           );
-        b.hurtCastle(d * SKILL.web.wall, WALL_X, 700);
+        b.hurtCastle(d * SKILL.web.wall, WALL_X, 700, false, e);
       });
       break;
     case 'howl':
@@ -104,7 +104,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
             b.allies.forEach((a) => {
               if (!a.dead && a.x < e.x && a.x > e.x - SKILL.breath.reach) b.hurtAlly(a, d * SKILL.breath.ally, e);
             });
-            if (e.x < WALL_X + SKILL.breath.wallReach) b.hurtCastle(d * SKILL.breath.wall, WALL_X, rnd(620, 800), i % 2 === 0);
+            if (e.x < WALL_X + SKILL.breath.wallReach) b.hurtCastle(d * SKILL.breath.wall, WALL_X, rnd(620, 800), i % 2 === 0, e);
             f.shake(0.004, 150);
           });
       }, 0.4);
@@ -127,7 +127,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
                 fx: true,
                 hit: (x, y) => {
                   f.play('shadowburst', x, y, { scale: 0.5 });
-                  b.hurtCastle(d * SKILL.souls.wall, x, y);
+                  b.hurtCastle(d * SKILL.souls.wall, x, y, false, e);
                 },
               },
             );
@@ -160,7 +160,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
                   b.allies.forEach((a) => {
                     if (!a.dead && Math.abs(a.x - px) < SKILL.flames.radius) b.hurtAlly(a, d * SKILL.flames.ally, e);
                   });
-                  if (px < WALL_X + 70) b.hurtCastle(d * SKILL.flames.wall, WALL_X, 780, true);
+                  if (px < WALL_X + 70) b.hurtCastle(d * SKILL.flames.wall, WALL_X, 780, true, e);
                 },
               },
             );
@@ -185,7 +185,7 @@ export function bossSkill(b: Battle, e: Enemy, k: BossSkill, rage: boolean): num
               f.play('explosion', x, y, { scale: 1.6 });
               b.sfx('explosion');
               f.shake(0.014, 420);
-              b.hurtCastle(d * SKILL.boulder.wall, WALL_X, y, true);
+              b.hurtCastle(d * SKILL.boulder.wall, WALL_X, y, true, e);
             },
           },
         );

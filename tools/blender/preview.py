@@ -6,7 +6,7 @@ from PIL import Image
 out, ppu, W, H = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 tmp = out + '.tmp.png'; ims = []
 def find(n):
-    for m in ('heroes', 'enemies'):
+    for m in ('heroes', 'heroes2', 'enemies', 'enemies2'):
         try: mod = importlib.import_module(m)
         except ImportError as e:
             if m in str(e): continue

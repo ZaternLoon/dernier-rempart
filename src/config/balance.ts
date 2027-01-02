@@ -7,7 +7,9 @@ export const RARITY_MULT: Record<Rarity, number> = { commun: 1, rare: 1.6, epiqu
 export const enemyHp = (base: number, w: number) => base * (1 + 0.095 * (w - 1)) * Math.pow(1.053, w - 1);
 export const enemyDmg = (base: number, w: number) => base * (1 + 0.05 * (w - 1)) * Math.pow(1.034, w - 1);
 export const enemyGold = (base: number, w: number) => base * (1 + 0.06 * (w - 1)) * Math.pow(1.038, w - 1);
-export const waveBudget = (w: number) => 7 + w * 1.1 + Math.pow(w, 1.18) * 0.18;
+export const waveBudget = (w: number) => Math.min(7 + w * 1.1 + Math.pow(w, 1.18) * 0.18, WAVE_COST / waveDiscount(w));
+/** Ce que les ennemis coûtent de moins à mesure que les vagues montent. */
+export const waveDiscount = (w: number) => 1 + Math.max(0, w - 30) * 0.012;
 export const waveBonusGold = (w: number) => 30 * (1 + 0.1 * (w - 1)) * Math.pow(1.04, w - 1);
 export const isBossWave = (w: number) => w % 10 === 0;
 
@@ -15,6 +17,9 @@ export const isBossWave = (w: number) => w % 10 === 0;
  * Règles du champ de bataille, lues par le combat et par les textes.
  * `weak`, `resist`, `ward` (protégé par un cultiste) : ce qu'un coup garde de sa force ; `armor` : part des coups physiques arrêtée ;
  * `dodge` : chances d'esquive d'un spectre ; `regen` : vie regagnée par seconde ; `heal` : soin d'un chaman ; `web`, `charge` : vitesse perdue, gagnée.
+ * `rage`, `drum` : vitesse et force gagnées par un furieux sous `rageAt` de vie, puis par les voisins d'un tambour ; `rise` : vie d'un mort-vivant qui se relève ;
+ * `leech` : vie rendue par un coup qui porte ; `chill` : vitesse que perd un héros touché ; `manaBurn` : mana brûlé par coup ; `siege` : force contre le mur ;
+ * `thorns` : part d'un de ses coups rendue à qui le frappe au corps à corps ; `barrier` : secondes entre deux coups que la barrière arrête.
  */
 export const RULES = {
   weak: 1.5,
@@ -40,6 +45,20 @@ export const RULES = {
   /** rayon de l'explosion d'un artificier sur les héros ; à moins de `blastWall` points du mur, le château la subit aussi */
   blast: 130,
   blastWall: 160,
+  rage: 0.4,
+  rageAt: 0.5,
+  rise: 0.4,
+  riseTime: 1.2,
+  leech: 0.06,
+  chill: 0.35,
+  chillTime: 2.5,
+  manaBurn: 3,
+  siege: 2,
+  drum: 0.3,
+  drumTime: 4.5,
+  drumEvery: 4,
+  thorns: 0.25,
+  barrier: 4,
 };
 /** Élites : première vague où il en vient, chances de chaque ennemi d'en être une, et ce qu'elle vaut de plus. */
 export const ELITE = { from: 12, hp: 4, dmg: 1.6, gold: 4, size: 1.22, budget: 3 };
@@ -51,6 +70,10 @@ export const eliteChance = (w: number) => (w < ELITE.from ? 0 : 0.035 + Math.min
 export const BOSS = { first: 5, every: 7.5, rage: 0.4, rageEvery: 5, cycle: 70, again: 0.8, escort: 0.55, gold: 4 };
 /** Une vague ne compte jamais plus d'ennemis, boss non compris. */
 export const WAVE_MAX = 70;
+/** Coût total des ennemis d'une vague, au plus : passé la centième, les vagues durcissent par la force des ennemis et non par leur nombre. */
+export const WAVE_COST = 250;
+/** Grandes vagues : à partir de laquelle une troupe légère (coût `light` au plus) escorte les grands monstres, et à quel point les groupes penchent vers elle. */
+export const HORDE = { from: 60, light: 4.2, lean: 0.5 };
 /** Déroulement d'une bataille. Les parts se rapportent au maximum : réserve de mana, recharge du sort, vie du château. */
 export const FIGHT = {
   mana: 0.6,
@@ -64,9 +87,10 @@ export const FIGHT = {
   /** jusqu'où un héros au sol s'éloigne de son poste, en points */
   reach: 720,
   alert: 0.25,
-  /** sorts automatiques : sous quelle part de vie du château partent les soins, puis la Moisson d'âmes ; et à partir de combien d'ennemis les autres */
+  /** sorts automatiques : sous quelle part de vie du château partent les soins, puis la Moisson d'âmes ; sous quelle part de mana part la source ; et à partir de combien d'ennemis les autres */
   autoHeal: 0.72,
   autoDrain: 0.85,
+  autoMana: 0.6,
   autoFoes: 3,
 };
 /** Machines du rempart : ennemis traversés et part d'armure ignorée par la baliste, rayons d'explosion du canon et des mines. */

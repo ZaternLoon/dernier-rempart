@@ -6,6 +6,9 @@ import { COLONIES } from '../data/colonies';
 /** Chemins et chargement des ressources. Les personnages sont chargés à la demande (voir `need`). */
 export const A = 'assets/';
 export const FX = [
+  'wave',
+  'vortex',
+  'brambles',
   'explosion',
   'arcane',
   'shadowburst',
@@ -78,11 +81,27 @@ export function loadCastle(s: Phaser.Scene, t: number) {
   image(s, `castle${t}df`, `castle/castle${t}df`);
 }
 
+/** Atlas complétés par une mise à jour : la suite vit dans un second fichier, le premier reste tel qu'il est. */
+const SEQUELS = ['icons', 'skills', 'faces'];
+/** Range les images des seconds fichiers avec les premières : le reste du jeu ne connaît qu'une clé par atlas. */
+export function joinAtlases(s: Phaser.Scene) {
+  for (const k of SEQUELS) {
+    const t = s.textures.get(k),
+      more = s.textures.get(k + '2');
+    if (t.source.length > 1) continue;
+    const i = t.source.push(more.source[0]) - 1;
+    for (const n of more.getFrameNames()) {
+      const q = more.get(n),
+        f = t.add(n, i, q.cutX, q.cutY, q.cutWidth, q.cutHeight);
+      if (q.trimmed) f?.setTrim(q.realWidth, q.realHeight, q.x, q.y, q.cutWidth, q.cutHeight);
+    }
+  }
+}
+
 export function loadCore(s: Phaser.Scene) {
   atlas(s, 'ui', 'ui/ui');
-  atlas(s, 'icons', 'ui/icons');
-  atlas(s, 'skills', 'ui/skills');
-  atlas(s, 'faces', 'ui/faces');
+  for (const k of SEQUELS)
+    for (const n of ['', '2']) atlas(s, k + n, `ui/${k}${n}`);
   atlas(s, 'pt', 'fx/particles');
   atlas(s, 'clouds', 'bg/clouds');
   for (const t of ['velvet', 'wood']) image(s, 'tex_' + t, 'ui/tex_' + t);

@@ -27,7 +27,7 @@ globalThis.localStorage = (() => {
 const G = await import(pathToFileURL(out).href);
 fs.rmSync(out, { force: true });
 const src = (f) => fs.readFileSync(f, 'utf8'),
-  atlas = (f) => JSON.parse(src(`public/assets/ui/${f}.json`)).frames;
+  atlas = (f) => Object.assign({}, ...['', '2'].map((n) => JSON.parse(src(`public/assets/ui/${f}${n}.json`)).frames));
 const ICONS = { undefined: atlas('icons'), faces: atlas('faces'), skills: atlas('skills') };
 const { HEROES, CLASS_INFO } = G.heroes,
   { ENEMIES, BOSSES } = G.foes,
@@ -148,7 +148,7 @@ const nav = [
 check(nav.length === 10 && nav.includes('guide'), 'le guide est dans la barre du camp');
 for (const m of nav) if (m !== 'guide') check(G.page(G.MENU_PAGE[m]), `bouton « ? » du menu ${m}`);
 // les nombres en toutes lettres des présentations
-const LETTRES = { Sept: 7, Huit: 8, Dix: 10, Douze: 12, 'Dix-neuf': 19, 'Trente-trois': 33, 'Quarante-huit': 48 };
+const LETTRES = { Sept: 7, Huit: 8, Dix: 10, Douze: 12, 'Dix-neuf': 19, 'Cinquante-deux': 52, 'Soixante-six': 66, 'Quatre-vingt-un': 81 };
 for (const [id, n] of [
   ['heros', HEROES.length],
   ['classes', Object.keys(CLASS_INFO).length],
@@ -391,27 +391,28 @@ const JUSTES = [
     () => [10, 20, 30].every(G.bal.isBossWave) && !G.bal.isBossWave(15) && G.waves.bossForWave(10).id === 'gorrak',
   ],
   [
-    /Gorrak revient à la vague 80|Après la vague 70/,
-    () => G.waves.bossForWave(80).id === 'gorrak' && BOSS.cycle === 70 && [...ENEMIES].every((e) => e.from <= 70),
+    /Gorrak revient à la vague 80|Après la vague 180/,
+    () => G.waves.bossForWave(80).id === 'gorrak' && BOSS.cycle === 70 && Math.max(...ENEMIES.map((e) => e.from)) === 180,
   ],
   [
     /Après la vague 20, il y en a presque toujours trois ou quatre/,
     () =>
-      plage(1, 400).every((w) => especes(w) >= 1 && especes(w) <= 4) &&
-      plage(21, 400).filter((w) => especes(w) >= 3).length > 340,
+      plage(1, 400).every((w) => especes(w) >= 1 && especes(w) <= 5) &&
+      plage(21, 59).filter((w) => [3, 4].includes(especes(w))).length > 33 &&
+      plage(60, 400).filter((w) => especes(w) >= 4).length > 320,
   ],
   [/dans les 120 suivantes/, () => true],
   [/à 8 % près/, () => /def\.speed \* rnd\(0\.92, 1\.08\)/.test(src('src/entities/enemy.ts'))],
   [/^100 et plus$/, () => G.bal.eliteChance(100) === G.bal.eliteChance(1000) && G.bal.eliteChance(99) < G.bal.eliteChance(100)],
   [
-    /jusque vers la vague 120/,
+    /Passé la vague 80 environ, leur nombre n’augmente plus/,
     () => {
       const moy = (a, b) => {
         const l = plage(a, b).filter((w) => !G.bal.isBossWave(w));
         return l.reduce((t, w) => t + G.waves.buildWave(w).length, 0) / l.length;
       };
       const loin = moy(140, 400);
-      return moy(91, 99) < loin * 0.9 && moy(111, 129) > loin * 0.95 && moy(121, 139) > loin * 0.98;
+      return moy(41, 59) < loin * 0.7 && [81, 111, 141, 201, 301].every((w) => Math.abs(moy(w, w + 29) / loin - 1) < 0.2);
     },
   ],
   [
@@ -436,7 +437,7 @@ const JUSTES = [
     },
   ],
   [/Gagner|Repousser la vague \d+|Vagues 4 à 8/, () => true],
-  [/après la vague 159/, () => Math.max(...HEROES.map((h) => h.unlockWave)) === 160],
+  [/après la vague 199/, () => Math.max(...HEROES.map((h) => h.unlockWave)) === 200],
   [
     /Niveau 20 : flèches|niveau 50\b.*niveau 100|Niveau 50|du niveau 100/,
     () =>

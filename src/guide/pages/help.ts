@@ -400,7 +400,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'Y a-t-il une fin ?',
-    'Non. Les vagues continuent, de plus en plus fortes. Le dernier héros, [[hero:odrak]], arrive après la vague 159.',
+    'Non. Les vagues continuent, de plus en plus fortes. Le dernier héros, [[hero:umbriel]], arrive après la vague 199.',
   ],
 ];
 

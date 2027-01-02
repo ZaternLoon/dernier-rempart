@@ -8,7 +8,7 @@ S = 1024
 
 
 def find(n):
-    for m in ('heroes', 'enemies', 'units'):
+    for m in ('heroes', 'heroes2', 'enemies', 'enemies2', 'units'):
         mod = importlib.import_module(m)
         if hasattr(mod, n): return getattr(mod, n)
     raise KeyError(n)

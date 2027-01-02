@@ -89,18 +89,26 @@ export function wearing<T>(id: string, slot: EquipSlot, uid: number | undefined,
 }
 
 export const PASSIVE: Partial<Record<string, Record<string, number>>> = {
-  castleHp: { aldric: 0.12, godefroy: 0.2, koru: 0.14, auguste: 0.18 },
-  allDmg: { mirabel: 0.12, seraphine: 0.16, artheon: 0.22 },
-  archerRate: { elwyn: 0.12 },
-  mana: { voltar: 0.15, morwen: 0.2, astraea: 0.25 },
-  crit: { isaure: 0.08, ombre: 0.1 },
-  critDmg: { kenji: 0.3, kage: 0.35 },
-  bossDmg: { sigrun: 0.25, odrak: 0.35 },
-  regen: { sylvan: 0.0025, celeste: 0.00375 },
-  goldBonus: { brunhart: 0.1, anselme: 0.12, mortis: 0.2 },
-  rate: { ragna: 0.08, fauvel: 0.08 },
-  summonPower: { zahra: 0.4 },
-  armorBreak: { gaspard: 0.3, gromm: 0.3 },
+  castleHp: { aldric: 0.12, godefroy: 0.2, koru: 0.14, auguste: 0.18, bastien: 0.1, ambroise: 0.22 },
+  allDmg: { mirabel: 0.12, seraphine: 0.16, artheon: 0.22, eloise: 0.1, umbriel: 0.25 },
+  archerRate: { elwyn: 0.12, colin: 0.1, selenia: 0.16 },
+  mana: { voltar: 0.15, morwen: 0.2, astraea: 0.25, ailis: 0.2 },
+  crit: { isaure: 0.08, ombre: 0.1, tarek: 0.07, yuki: 0.08 },
+  critDmg: { kenji: 0.3, kage: 0.35, vespera: 0.35 },
+  bossDmg: { sigrun: 0.25, odrak: 0.35, nadja: 0.15, vaelis: 0.25 },
+  regen: { sylvan: 0.0025, celeste: 0.00375, aurel: 0.0025 },
+  goldBonus: { brunhart: 0.1, anselme: 0.12, mortis: 0.2, merle: 0.12, neree: 0.14 },
+  rate: { ragna: 0.08, fauvel: 0.08, ushna: 0.1 },
+  summonPower: { zahra: 0.4, melusine: 0.3 },
+  armorBreak: { gaspard: 0.3, gromm: 0.3, ossian: 0.2 },
+  heroHp: { tancrede: 0.12, clotaire: 0.15 },
+  guard: { mahaut: 0.08 },
+  manaRegen: { ondine: 0.15 },
+  cooldown: { horace: 0.08, zephyrine: 0.12 },
+  skillPower: { ravenna: 0.1, azhar: 0.15 },
+  machines: { ozwald: 0.25 },
+  revive: { maiwenn: 0.25 },
+  healing: { liora: 0.15 },
 };
 /** Somme d'un passif sur les héros placés. */
 export const passive = (id: string) => squad().reduce((a, h) => a + (HERO[h].passiveId === id ? (PASSIVE[id]?.[h] ?? 0) : 0), 0);
@@ -111,13 +119,14 @@ export function bonuses(syn = synergies()): Bonus {
   return {
     castleHp: (1 + tal('t_wall') * 0.06) * (1 + passive('castleHp')),
     regen: passive('regen'),
-    heal: syn.includes('guerisseur') ? 1 + SYNERGY.guerisseur : 1,
+    heal: 1 + (syn.includes('guerisseur') ? SYNERGY.guerisseur : 0) + passive('healing'),
     mana: 1 + passive('mana'),
-    manaRegen: 1 + tal('t_mana') * 0.05,
+    manaRegen: (1 + tal('t_mana') * 0.05) * (1 + passive('manaRegen')),
     archerDmg: (1 + tal('t_archer') * 0.06) * (1 + colonyBuff('archerDmg')) * all,
     archerRate: 1 + passive('archerRate') + passive('rate'),
     crit: passive('crit') + (syn.includes('assassin') ? SYNERGY.assassin : 0),
     all,
+    machines: all * (1 + passive('machines')),
   };
 }
 
@@ -143,6 +152,11 @@ export interface Army {
   manaOnKill: number;
   all: number;
   rate: number;
+  /** dégâts de la baliste, du canon et des mines, `all` compris */
+  machines: number;
+  /** part des coups que les héros au sol n'encaissent pas, et part d'attente en moins pour un héros tombé */
+  guard: number;
+  revive: number;
 }
 export function army(): Army {
   const syn = synergies();
@@ -161,8 +175,12 @@ export function army(): Army {
     critDmg: 2 + tal('t_critdmg') * 0.1 + passive('critDmg'),
     boss: 1 + tal('t_boss') * 0.06 + passive('bossDmg'),
     gold: (1 + up('gold') * 0.03) * (1 + tal('t_gold') * 0.05) * (1 + colonyBuff('gold')) * (1 + passive('goldBonus') + gearGold),
-    skill: (1 + tal('t_skill') * 0.07) * (1 + colonyBuff('skill')) * (syn.includes('mage') ? 1 + SYNERGY.mage : 1),
-    cd: 1 - tal('t_cd') * 0.03,
+    skill:
+      (1 + tal('t_skill') * 0.07) *
+      (1 + colonyBuff('skill')) *
+      (1 + passive('skillPower')) *
+      (syn.includes('mage') ? 1 + SYNERGY.mage : 1),
+    cd: (1 - tal('t_cd') * 0.03) * (1 - passive('cooldown')),
     summon:
       (1 + tal('t_summon') * 0.1) * (1 + passive('summonPower')) * (syn.includes('invocateur') ? 1 + SYNERGY.invocateur : 1),
     armorBreak: Math.min(CAPS.armor, passive('armorBreak')),
@@ -171,6 +189,9 @@ export function army(): Army {
     manaOnKill: syn.includes('necromancien') ? SYNERGY.necromancien : 0,
     all: b.all,
     rate: 1 + passive('rate'),
+    machines: b.machines,
+    guard: passive('guard'),
+    revive: passive('revive'),
   };
 }
 
@@ -220,6 +241,7 @@ export function heroStats(
     heroHp(def.hp ?? 220, lvl, stars, def.rarity) *
     (1 + g.hp) *
     (1 + up('heroHp') * 0.05) *
+    (1 + passive('heroHp')) *
     (syn.includes('chevalier') ? 1 + SYNERGY.chevalier : 1);
   const skillK = skillMult(st.skill) * (1 + g.skill) * a.skill;
   const skillDmg = dmg * def.skill.power * skillK;
@@ -261,7 +283,7 @@ export const armyPower = () => {
       (m ? (mineDmg(m) * mineCount(m)) / WAVE_TIME : 0);
   return Math.round(
     squad().reduce((s, h) => s + heroStats(h, a).power, 0) +
-      (arrowRate(a) * a.archerDmg + machines * a.all) * (1 + a.crit * (a.critDmg - 1)) * 2.2 +
+      (arrowRate(a) * a.archerDmg + machines * a.machines) * (1 + a.crit * (a.critDmg - 1)) * 2.2 +
       a.castleHp * 0.05 * (1 + a.regen * a.heal * WAVE_TIME),
   );
 };

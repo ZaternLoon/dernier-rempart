@@ -10,7 +10,7 @@ src/
   app/                 application installée : invitation au plein écran, copie hors ligne
   systems/             sauvegarde, statistiques, économie, vagues, progression
   entities/            acteur, ennemi, héros, invocation, archer, château
-  combat/              simulation, projectiles, 33 compétences, 8 attaques de boss
+  combat/              simulation, projectiles, 66 compétences, 8 attaques de boss
   effects/             effets, particules, décor à plusieurs plans
   audio/               musique en fondu, effets avec limite de voix
   scenes/              Boot, Load, Title, Game (combat), Ui (par-dessus), Sys (sauvegarde, son)
@@ -75,6 +75,8 @@ JSON Phaser « hash » et image WebP. Images nommées `<animation>_<n>`. Les mé
   "anims": { "idle": { "frames": 6, "loop": true, "fps": 7 } }
 }
 ```
+Les icônes, les illustrations de sorts et les visages sont répartis dans deux atlas : `ui/icons` et `ui/icons2`, et ainsi de suite. Le second contient ce que la 1.1.0 a ajouté. Ils sont réunis au chargement (`joinAtlases()`, `core/assets.ts`) : le code demande `icons` sans se soucier du fichier. Une prochaine série d'images ira dans le second atlas, ou dans un troisième inscrit dans `SEQUELS`, jamais dans le premier : le recompresser abîmerait les images déjà en ligne.
+
 `anchor` est le point posé au sol, en fraction du cadre complet. Toutes les images d'une planche partagent le même cadre (`sourceSize`), donc rien ne tremble d'une image à l'autre.
 
 ## Ajouter un héros
@@ -83,12 +85,17 @@ JSON Phaser « hash » et image WebP. Images nommées `<animation>_<n>`. Les mé
 3. `src/combat/skills.ts` : une fonction si la compétence est nouvelle, sinon réutiliser une `kind` existante. Ses nombres (coups, puissance, durée) et la phrase qui les annonce vont dans `src/systems/spells.ts`.
 4. Lancer la fabrication ci-dessous pour ce nom, puis `npm test`.
 
-Menus, recrutement, synergies et sauvegarde lisent la table : aucun autre fichier à modifier. Rien ne limite le nombre de héros.
+Menus, recrutement, synergies et sauvegarde lisent la table : aucun autre fichier à modifier. Rien ne limite le nombre de héros. `tools/blender/heroes2.py`, `enemies2.py` et `tools/prompts2.py` contiennent les modèles et les descriptions des personnages de la 1.1.0.
+
+## Ajouter un ennemi
+1. `tools/blender/enemies.py` : le modèle. 2. `src/data/enemies.ts` : une entrée, rangée par vague d'apparition (`from`). 3. Un pouvoir nouveau s'ajoute à `Trait` (`data/types.ts`), à `RULES`, à `entities/enemy.ts`, puis à `ui/tips.ts` et au guide.
+
+`cost` est le prix de l'ennemi dans une vague, `waveBudget()` ce que la vague peut dépenser. Un prix trop bas rend les vagues trop dures : environ `0,17 × vie^0,52 × dégâts par seconde^0,28`, vie et dégâts augmentés de ce que valent ses pouvoirs. Au-delà d'un certain point, le budget ne monte plus (`WAVE_COST`), et une troupe légère escorte les grands monstres (`HORDE`).
 
 ## Statistiques annoncées
 Un texte ne recopie jamais un nombre : il le lit là où le combat le lit.
 - `bonuses()` (`systems/stats.ts`) réunit synergies, passifs, talents et colonies ; `army()` et le menu Améliorations s'en servent tous les deux.
-- `systems/spells.ts` tient les nombres des 33 compétences, leurs formules et `spellText()`, l'effet affiché dans le menu Compétences. Dégâts, bouclier et cadence suivent le niveau du sort ; les soins, exprimés en part de la vie, suivent `supportMult` et doublent au niveau 50.
+- `systems/spells.ts` tient les nombres des 66 compétences, leurs formules et `spellText()`, l'effet affiché dans le menu Compétences. Dégâts, bouclier et cadence suivent le niveau du sort ; les soins, exprimés en part de la vie, suivent `supportMult` et doublent au niveau 50.
 - `spellNotes()` et `passiveNotes()`, dans le même fichier, disent ce que ces nombres ne disent pas : étourdissement, durée, exceptions pour les boss.
 - `RULES` (`config/balance.ts`) tient les règles communes du champ de bataille : faiblesse, résistance, armure, esquive, soins des ennemis. Le combat et les fiches du bestiaire (`foeTip()`, `ui/tips.ts`) y lisent les mêmes valeurs.
 - `bonusOf()` donne les critiques et le bonus contre les boss d'un héros. Tout ce qui vient de lui le passe à `hurt()` : coups, sorts, brûlures, poisons, nuage, invocations.
@@ -100,7 +107,7 @@ Un texte ne recopie jamais un nombre : il le lit là où le combat le lit.
 `npm test` compare chaque texte au calcul du jeu, et les scénarios `effets_des_sorts` et `promesses_en_bataille` de `npm run test:jeu` comparent les sorts, les objets, la cadence et l'or à ce qui se passe en bataille. `guide_en_bataille` fait de même pour le calcul des dégâts et les attaques des boss du guide.
 
 ## Guide du Rempart
-Le guide est un petit site dans le jeu : 263 pages réparties en parties, des liens, une recherche, des simulateurs. Son contenu (`src/guide/`) ne dessine rien ; son écran (`ui/menus/guide.ts`, `ui/components/sheet.ts`, `rich.ts`, `search.ts`) ne connaît aucun texte.
+Le guide est un petit site dans le jeu : 363 pages réparties en parties, des liens, une recherche, des simulateurs. Son contenu (`src/guide/`) ne dessine rien ; son écran (`ui/menus/guide.ts`, `ui/components/sheet.ts`, `rich.ts`, `search.ts`) ne connaît aucun texte.
 - Une page (`Page`, `guide/types.ts`) a un identifiant, un nom, une image, des mots de recherche et `blocks()`, relu à chaque ouverture : il peut donc parler de la partie en cours. Les blocs sont des fonctions courtes : `p`, `h`, `ul`, `ol`, `kv`, `table`, `you` (encadré « Chez vous »), `calc` (simulateur), `cards`, `go` (bouton vers un menu), `note`.
 - Un texte peut contenir `**gras**` et des liens : `[[mana]]`, `[[hero:aldric]]`, `[[etats#gel|le gel]]`. Le lien sans texte prend le nom de la page.
 - Un héros, un ennemi, un objet, un talent, une amélioration, une colonie ou un territoire ajouté aux tables reçoit sa page tout seul. `npm test` signale ce qui manque autour : conseil, explication, icône.
@@ -133,7 +140,7 @@ python tools/diffusion/serve.py <modèle> W/gen/q      peinture SDXL
 python tools/diffusion/upscale.py <modèle.pth> W      agrandissement des décors
 python tools/blender/prep.py W/paint/<nom>       peinture nettoyée, visage d'origine fondu dedans
 python tools/blender/sheets.py W/paint W/atlas 88 <nom>   planche animée
-python tools/fx/skills.py W                      illustrations des 33 compétences
+python tools/fx/skills.py W                      illustrations des 66 compétences
 python tools/fx/fx.py W/fx ; python tools/ui/ui.py W/gen W/ui ; python tools/ui/logo.py …
 python tools/ui/app.py                           icônes de l'application, pièces de l'affiche d'invitation
 python tools/audio/music.py public/assets/audio/music

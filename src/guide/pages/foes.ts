@@ -1,4 +1,4 @@
-import { BOSS, ELITE, REWARD, RULES, WAVE_MAX, eliteChance, isBossWave, waveBonusGold } from '../../config/balance';
+import { BOSS, ELITE, HORDE, REWARD, RULES, WAVE_MAX, eliteChance, isBossWave, waveBonusGold } from '../../config/balance';
 import { BOSS_SKILL, MINIONS, SKILL } from '../../data/bossSkills';
 import { BOSSES, ENEMIES, ENEMY } from '../../data/enemies';
 import { COLONIES } from '../../data/colonies';
@@ -100,6 +100,78 @@ const TRAITS: Record<Exclude<Trait, 'boss'>, [name: string, icon: string, text: 
     'w_arcfeu',
     () => ['Son souffle balaie le sol devant lui et atteint le château : voir [[boss-attaques#breath|Souffle ardent]].'],
   ],
+  enrage: [
+    'Rage',
+    'arms',
+    () => [
+      `Sous ${pc(RULES.rageAt)} de vie, avance ${pc(RULES.rage)} plus vite et frappe ${pc(RULES.rage)} plus fort. Il vire au rouge.`,
+      'Finissez-le d’un gros coup plutôt que de le blesser à moitié. S’il est soigné au-dessus de ce seuil, il se calme.',
+    ],
+  ],
+  undying: [
+    'Mort-vivant',
+    'cls_necromancien',
+    () => [
+      `La première fois qu’il tombe, il se relève avec ${pc(RULES.rise)} de sa vie maximale. La seconde est la bonne.`,
+      `Il reste à terre ${sec(RULES.riseTime)} : rien ne peut le blesser pendant ce temps. Ses brûlures et ses poisons s’éteignent. Il ne paie son or qu’à la fin.`,
+    ],
+  ],
+  leech: [
+    'Vol de vie',
+    'heart',
+    () => [
+      `Chacun de ses coups qui porte lui rend ${pc(RULES.leech)} de sa vie maximale, que ce soit contre un héros ou contre le mur.`,
+      'Un ennemi gelé, étourdi ou endormi ne frappe plus : il ne se soigne plus.',
+    ],
+  ],
+  chill: [
+    'Coups glacés',
+    'w_givre',
+    () => [
+      `Un héros ou une invocation touchés perdent ${pc(RULES.chill)} de vitesse et de cadence pendant ${sec(RULES.chillTime)}.`,
+      'Les coups suivants prolongent l’effet, sans l’aggraver.',
+    ],
+  ],
+  manaBurn: [
+    'Brûle-mana',
+    'mana',
+    () => [
+      `Chacun de ses coups qui porte retire ${RULES.manaBurn} points à votre réserve de [[mana]].`,
+      'Lancez vos sorts tôt : le mana dépensé ne peut plus être brûlé.',
+    ],
+  ],
+  siege: [
+    'Siège',
+    'up_wall',
+    () => [
+      `Ses dégâts sont multipliés par ${RULES.siege} contre le château. Contre vos héros, il frappe normalement.`,
+      'Un héros au sol suffit à l’arrêter avant le mur.',
+    ],
+  ],
+  drummer: [
+    'Tambour',
+    'horn',
+    () => [
+      `Toutes les ${RULES.drumEvery} s, ses voisins à moins de ${RULES.aura} points avancent ${pc(RULES.drum)} plus vite et frappent ${pc(RULES.drum)} plus fort, pendant ${sec(RULES.drumTime)}.`,
+      'Il n’en profite pas lui-même, et les boss non plus. Abattez-le en premier. Un ennemi déjà enragé cumule les deux.',
+    ],
+  ],
+  thorns: [
+    'Épines',
+    'p_trap',
+    () => [
+      `Qui le frappe au corps à corps reçoit ${pc(RULES.thorns)} de la force d’un de ses propres coups, à chaque attaque.`,
+      'Les tirs, les sorts et les machines ne risquent rien.',
+    ],
+  ],
+  warding: [
+    'Barrière',
+    'r_coeur',
+    () => [
+      `Une barrière arrête un coup entier, petit ou gros, puis met ${RULES.barrier} s à revenir.`,
+      'Les flèches la consomment : laissez vos archers tirer avant de lancer un gros sort. Brûlures, poisons et zones qui blessent en continu passent au travers.',
+    ],
+  ],
 };
 const keys = Object.keys(TRAITS) as (keyof typeof TRAITS)[];
 
@@ -126,6 +198,39 @@ const HINT: Record<string, string> = {
   troll: 'Beaucoup de vie, et elle revient. Brûlez-le, ou gardez le sort d’Ombre pour lui.',
   golem: 'Le plus solide des ennemis ordinaires. Il est si lent que vos tireurs ont tout leur temps.',
   drake: 'Il crache de loin et vole haut. La glace est votre meilleure arme.',
+  rat: 'Les rats viennent en nombre, et vite. Un héros au coup large en couche plusieurs à la fois.',
+  sporeux: 'Il se répare sans cesse : brûlez-le, ou achevez-le vite. Le poison lui fait peu d’effet.',
+  crabe: 'Une petite armure, très tôt dans la partie. Gaspard ou un mage en viennent à bout.',
+  harpie: 'Hors de portée de vos héros au sol, et rapide. Gardez des tireurs et des sorts pour elle.',
+  sanglier: 'Il charge droit sur la porte. Un gel ou un piège brisent son élan.',
+  gnoll: 'Ne le laissez pas à moitié mort : c’est là qu’il est le plus dangereux.',
+  momie: 'Attendez qu’elle se relève avant de lancer un gros sort : à terre, rien ne la blesse.',
+  gargouille: 'Elle vole et porte une armure, mais assez bas pour vos héros au sol. L’arcane la brise.',
+  naga: 'Il tire de loin vers vos héros au sol. Vos tireurs et vos sorts l’atteignent sans danger.',
+  minotaure: 'Il charge, puis il enrage. Gardez un étourdissement pour son arrivée au mur.',
+  feufollet: 'Une bombe qui vole, sans s’arrêter pour vos héros. Abattez-le loin du mur.',
+  mimique: 'Il est lent, solide, et rapporte une fortune : un vol de Merle vaut de l’or.',
+  vampire: 'Plus il frappe, plus il guérit. Le sacré le blesse davantage ; le gel l’empêche de se soigner.',
+  chevalier_givre: 'Ses coups engourdissent vos héros. Le feu ignore son armure et le blesse davantage.',
+  oeil: 'Il flotte haut et vide votre réserve. Une priorité pour vos tireurs et pour la foudre.',
+  belier: 'Redoutable contre le mur, ordinaire contre un héros. Arrêtez-le avant la porte, et brûlez-le.',
+  pyromancien: 'Fragile, mais il tire de très loin. Les sorts qui couvrent tout l’écran l’atteignent toujours.',
+  hydre: 'Elle guérit vite et encaisse longtemps. Une brûlure l’empêche de se régénérer, et le feu est sa faiblesse.',
+  scorpion: 'Une armure épaisse, mais aucune ruse. La glace le blesse et vos mages n’ont pas peur de sa carapace.',
+  tambour: 'Il ne frappe pas fort, mais tous les autres frappent mieux grâce à lui. À abattre en premier.',
+  yeti: 'Il ralentit vos héros et guérit tout seul. Le feu règle les deux problèmes.',
+  ange_dechu: 'Il vole assez bas pour vos héros au sol. Blessé, il enrage : achevez-le d’un coup de lumière.',
+  golem_lave: 'Ses épines blessent vos héros au sol. Laissez faire la glace, les tours et les machines.',
+  rodeur: 'Très rapide, et il esquive les armes ordinaires. Le sacré le touche à chaque fois.',
+  archimage: 'Il protège ses voisins et sa barrière arrête un gros coup. Usez-la d’abord avec des flèches.',
+  manticore: 'Elle fond sur le mur sans s’arrêter. Assez basse pour vos héros au sol ; la foudre la cloue.',
+  dragon_os: 'Il tire de haut et revient une fois à la vie. Gardez un second sort pour son retour.',
+  bourreau: 'En armure, puis enragé : ne le laissez pas atteindre vos héros à moitié vivant.',
+  colosse_cristal: 'Le seul à craindre les armes ordinaires. Usez sa barrière avec des flèches, puis frappez.',
+  elementaire: 'Il flotte à portée de vos héros au sol, mais il tire de loin. Le poison le dissout.',
+  cyclope: 'Ses rochers partent de très loin. Le poison le ronge pendant qu’il avance.',
+  garde_demon: 'Plus solide qu’un chevalier, et furieux une fois blessé. La glace passe son armure.',
+  horreur: 'Elle esquive, guérit et brûle votre mana. Du sacré, une brûlure, et aucun sort gardé trop longtemps.',
   gorrak:
     'Son armure affaiblit les flèches. Gaspard en ignore une partie, et son sort l’ignore tout entière. Le poison le blesse davantage.',
   arachnea: 'Sa toile étourdit même les héros des tours : ils n’attaquent plus, mais leurs sorts restent à vos ordres.',
@@ -150,7 +255,7 @@ const foePage = (e: EnemyDef | BossDef): Page => {
     pic: { atlas: 'faces', frame: e.id, slot: boss ? 'mythique' : 'commun' },
     sub: b ? b.title : e.desc,
     words: `ennemi monstre créature ${tr.map((t) => TRAITS[t][0]).join(' ')} ${b ? 'boss titan chef' : ''} ${e.weak ? 'faible ' + ELEMENT[e.weak].name : ''}`,
-    group: boss ? 'Les sept boss' : 'Les dix-neuf ennemis',
+    group: boss ? 'Les sept boss' : 'Les cinquante-deux ennemis',
     blocks: () => {
       const w0 = Math.max(e.from, S().best + 1),
         good = e.weak ? HEROES.filter((d) => d.element === e.weak) : [],
@@ -257,7 +362,7 @@ export const FOES: Page[] = [
     id: 'lire-fiche',
     name: 'Connaître son ennemi',
     pic: ic('boss'),
-    sub: 'Dix-neuf ennemis, et comment lire leur fiche.',
+    sub: 'Cinquante-deux ennemis, et comment lire leur fiche.',
     words: 'bestiaire ennemis monstres liste créatures',
     blocks: () => [
       you(['Ennemis et boss déjà croisés', `${ALL.filter((e) => seen(e.id)).length} / ${ALL.length}`]),
@@ -303,7 +408,7 @@ export const FOES: Page[] = [
     id: 'traits',
     name: 'Les particularités des ennemis',
     pic: ic('up_hero'),
-    sub: 'Armure, vol, régénération, soins…',
+    sub: 'Armure, vol, rage, barrière, régénération…',
     words: 'trait capacité pouvoir spécial ennemi',
     blocks: () =>
       keys.flatMap((t): Block[] => {
@@ -369,7 +474,7 @@ export const BOSS_PAGES: Page[] = [
           `Première attaque spéciale ${BOSS.first} s après son entrée à l’écran, puis toutes les ${sec(BOSS.every)}.`,
           `Sous ${pc(BOSS.rage)} de vie, il **enrage** : ses attaques reviennent toutes les ${BOSS.rageEvery} s, et certaines sont plus fortes.`,
           'Le temps qu’il passe à frapper ne compte pas dans cette attente : occupé par un héros ou par le mur, il lance moins d’attaques spéciales.',
-          'Rien ne l’étourdit ni ne le repousse. Le gel de [[hero:nivea]] le retient à peine.',
+          'Rien ne l’étourdit, ne le repousse, ne l’envoûte ni ne le fait fuir. Les sorts de gel et de sommeil le retiennent à peine.',
           'Brûlures, poisons et ralentissements marchent sur lui. Les ralentissements ne retardent pas ses attaques spéciales.',
           'Il vient avec une escorte, moins nombreuse qu’une vague ordinaire, sauf très loin dans la partie.',
           'L’abattre ne suffit pas : la vague se gagne quand son escorte et ses renforts sont tombés aussi.',
@@ -526,24 +631,25 @@ export const WAVES: Page[] = [
     words: 'composition nombre famille groupe difficulté infini fin',
     blocks: () => [
       ul(
-        'Une vague réunit une à quatre espèces, en plus du boss. Après la vague 20, il y en a presque toujours trois ou quatre.',
+        `Une vague réunit une à cinq espèces, en plus du boss. Après la vague 20, il y en a presque toujours trois ou quatre ; à partir de la vague ${HORDE.from}, quatre ou cinq.`,
         'Quand une nouvelle espèce apparaît, elle est mise à l’honneur pendant quelques vagues.',
         'Les ennemis viennent par groupes d’une même espèce. Les plus puissants viennent seuls ou presque.',
         `En général, plus la vague est haute, plus les ennemis sont nombreux, jusqu’à ${WAVE_MAX} environ. Une vague d’ennemis puissants en compte beaucoup moins.`,
+        `À partir de la vague ${HORDE.from}, des troupes légères escortent toujours les grands monstres.`,
         'Les groupes se suivent de plus en plus près.',
         `Dès la vague ${ELITE.from}, des [[elites]] s’y glissent.`,
         'Toutes les dix vagues : un [[boss-regles|boss]] et son escorte.',
       ),
       table(
         ['Vague', 'Ennemis', 'Espèces'],
-        [1, 5, 9, 15, 25, 35, 45, 55, 75, 95].map((w) => {
+        [1, 5, 9, 15, 25, 35, 45, 55, 75, 95, 125, 155, 185].map((w) => {
           const l = roster(w);
           return [String(w), String(l.reduce((a, q) => a + q.n, 0)), names(l)];
         }),
         [0.14, 0.16, 0.7],
       ),
       p(
-        '**Les vagues n’ont pas de fin.** Après la vague 70, tous les ennemis et tous les boss sont connus. Leur nombre augmente encore jusque vers la vague 120. Ensuite, seule leur force grandit.',
+        '**Les vagues n’ont pas de fin.** Après la vague 180, tous les ennemis et tous les boss sont connus. Passé la vague 80 environ, leur nombre n’augmente plus : c’est leur force qui grandit.',
       ),
       cards('explorateur', 'recompenses', 'elites'),
     ],

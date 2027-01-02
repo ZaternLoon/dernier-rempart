@@ -44,7 +44,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: 'helmet',
     desc: (n) => `Réunir ${n} héros`,
     stat: 'heroes',
-    steps: [3, 6, 12, 20, 33],
+    steps: [3, 6, 12, 20, 33, 66],
     reward: (i) => ({ gems: 15 + i * 25 }),
   },
   {

@@ -378,8 +378,79 @@ def particles():
     return P
 
 
+# ------------------------------------------------------------------ version 1.1.0
+WATER = [(.14, '#0f3f7a', .8), (.26, '#1f74c8', .95), (.46, '#45b0f0', 1), (.66, '#9fe6ff', 1), (.84, '#ffffff', 1)]
+
+
+def bez(p0, c0, c1, p1, n=14):
+    u = np.linspace(0, 1, n)[:, None]; p0, c0, c1, p1 = (np.array(q, 'f') for q in (p0, c0, c1, p1)); return [tuple(q) for q in (1 - u) ** 3 * p0 + 3 * u * (1 - u) ** 2 * c0 + 3 * u * u * (1 - u) * c1 + u ** 3 * p1]
+
+
+def wave(W=560, H=380, n=8):
+    """Grande vague qui déferle vers la droite : dos bombé, crête qui s'enroule, creux sombre, écume."""
+    y, x = np.mgrid[0:H, 0:W].astype('f'); fr = []; flat = lambda c, al: np.concatenate([np.broadcast_to(hexc(c), x.shape + (3,)), al[..., None]], -1); R = np.random.default_rng(12); F = [(R.uniform(-.5, .5), R.uniform(0, 1)) for _ in range(40)]
+    for i in range(n):
+        t = i / n; b = 6 * math.sin(TAU * t); q = lambda a, c: (a * W, c * H + b * (1 - c))
+        dos = bez(q(0, 1), q(.26, .99), q(.33, .14), q(.58, .09), 28); cre = bez(q(.58, .09), q(.78, .04), q(.95, .17), q(.93, .43), 28); creux = bez(q(.93, .43), q(.88, .27), q(.72, .25), q(.67, .46), 20); bas = bez(q(.67, .46), q(.62, .68), q(.71, .92), q(.93, 1), 20); d = poly(x, y, dos + cre[1:] + creux[1:] + bas[1:]); g = np.clip((y / H - .06 - .10 * np.sin(x / W * 5)) / .94, 0, 1)[..., None]
+        col = np.where(g < .5, hexc('#49bcf2') * (1 - g * 2) + hexc('#2b8fe0') * g * 2, hexc('#2b8fe0') * (2 - g * 2) + hexc('#1b62ba') * (g * 2 - 1)); im = np.concatenate([col, sst(.8, -.8, d)[..., None]], -1)
+        ins = poly(x, y, creux + bas[1:] + bez(q(.93, 1), q(.60, .98), q(.50, .66), q(.56, .44))[1:] + bez(q(.56, .44), q(.62, .24), q(.80, .20), q(.93, .43))[1:]); im = over(im, flat('#175199', sst(1, -1, np.maximum(ins, d)) * .92))  # creux à l'ombre
+        for k in range(6):  # filets d'eau qui montent le long du dos puis s'enroulent
+            e = .05 + .075 * k; L = bez((W * (.06 + e * .9), H), (W * (.30 + e * .55), H * .96), (W * (.37 + e * .5), H * (.20 + e * .75) + b), (W * (.59 + e * .18), H * (.13 + e * .72) + b), 26)
+            if k < 3: L += bez(L[-1], (W * .76, H * (.07 + e) + b), (W * (.90 - e * .2), H * (.20 + e * .6) + b), (W * (.915 - e * .12), H * .37 + b), 20)[1:]
+            m = np.full((H, W), 1e9); al = np.zeros((H, W))
+            for j, ((ax, ay), (bx, by)) in enumerate(zip(L[:-1], L[1:])): u = j / (len(L) - 1); dd, _ = seg(x, y, ax, ay, bx, by); v = dd - (1.5 + 4.2 * math.sin(math.pi * min(1, u * 1.05)) * (1 - .09 * k)); al = np.where(v < m, .5 + .5 * math.sin(TAU * (u * 2 - t + k * .37)), al); m = np.minimum(m, v)
+            im = over(im, flat('#9fe6ff' if k % 2 else '#d8f6ff', sst(.8, -.8, np.maximum(m, d + 4)) * (.30 + .60 * al)))
+        im = over(im, flat('#0f2f6a', sst(.8, -.8, d) * sst(-4.6, -3.2, d) * sst(3, 9, H - y)))
+        P = [dos[int(j)] for j in np.linspace(19, 27, 6)] + [cre[int(j)] for j in np.linspace(2, 27, 12)]; fo = np.full((H, W), 1e9)  # écume de la crête
+        for j, (cx, cy) in enumerate(P): w = (.34 + .66 * j / (len(P) - 1)) * 26 * (1 + .16 * math.sin(TAU * (t + F[j][1]))); fo = np.minimum(fo, np.hypot(x - cx - F[j][0] * 9, y - cy - 2 + F[j][0] * 8) - w)
+        for j in range(9): cx = W * (.68 + .035 * j); w = (15 + 9 * math.sin(math.pi * (j + 1) / 10)) * (1 + .18 * math.sin(TAU * (t + F[j + 20][1]))); fo = np.minimum(fo, np.hypot(x - cx, (y - H + 10) * 1.1) - w)
+        sh = np.full((H, W), 1e9)
+        for j, (cx, cy) in enumerate(P): sh = np.minimum(sh, np.hypot(x - cx - F[j][0] * 9 + 5, y - cy + 6 + F[j][0] * 8) - (.34 + .66 * j / (len(P) - 1)) * 22)
+        c = np.where((sh < 0)[..., None] | (y > H * .9)[..., None], hexc('#ffffff'), hexc('#c4ecfb')); ink = sst(-3.6, -2.2, fo)[..., None]; im = over(im, np.concatenate([c * (1 - ink) + hexc('#2a6fb4') * ink, sst(.8, -.8, fo)[..., None]], -1))
+        for j in range(16):  # gouttes projetées vers l'avant
+            p = (F[j][1] + t) % 1; cx, cy = P[6 + j % 10]; X = cx + 14 + p * (34 + 40 * (F[j][0] + .5)); Y = cy - 26 * p + 74 * p * p - 10; r = (3.5 + 5 * (j % 3) / 2) * (1 - p * .7); e = np.hypot(x - X, y - Y) - r; im = over(im, np.concatenate([np.where((e < -2)[..., None], hexc('#f4fdff'), hexc('#3f9ad8')), sst(.8, -.8, e)[..., None]], -1))
+        fr.append(im)
+    return fr, 16, True, 'normal'
+
+
+VOID = [(.14, '#1a0a3a', .75), (.28, '#4a1f9a', .95), (.46, '#8a3cf0', 1), (.64, '#e07aff', 1), (.82, '#fff0ff', 1)]
+
+
+def vortex(W=440, n=12):
+    """Trou noir : disque qui tourne, bras lumineux, cœur noir cerclé de lumière."""
+    N = Noise(23); x, y = grid(W, W); r = np.hypot(x, y) / (W / 2); a = np.arctan2(y, x); fr = []
+    for i in range(n):
+        t = i / n; tw = a + 5.2 * (1 - r) ** 1.3; arms = .5 + .5 * np.cos(3 * tw - TAU * t); q = N.fbm(np.cos(tw - TAU * t / 3) * 2.6 * r + 4, np.sin(tw - TAU * t / 3) * 2.6 * r + 4, r * 3); d = (arms * .62 + q * .62) * sst(1.0, .55, r) * sst(.17, .30, r)
+        im = ramp(d, VOID, .06); im = over(np.concatenate([np.broadcast_to(hexc('#12062a'), x.shape + (3,)), (sst(.98, .30, r) * .55)[..., None]], -1), im); core = sst(.262, .245, r); im = over(im, np.concatenate([np.broadcast_to(hexc('#08020f'), x.shape + (3,)), core[..., None]], -1)); g = np.exp(-((r - .27) / .022) ** 2); im = over(im, np.concatenate([np.broadcast_to(hexc('#ffe2ff'), x.shape + (3,)), np.clip(g, 0, 1)[..., None]], -1))
+        for k in range(12): p = (k * .618 + t) % 1; rr = (.96 - .70 * p) * W / 2; aa = k * 2.399 - 3.0 * p; im = over(im, star4(x, y, math.cos(aa) * rr, math.sin(aa) * rr, 13 * math.sin(math.pi * p) + 2, '#ffffff', .95))
+        fr.append(im)
+    return fr, 16, True, 'normal'
+
+
+def brambles(W=560, H=230, n=10):
+    """Ronces qui jaillissent du sol puis restent en place : tiges arquées, épines, roses."""
+    R = np.random.default_rng(31); y, x = np.mgrid[0:H, 0:W].astype('f'); S = []
+    for k in range(12): x0 = W * (.10 + .80 * (k + .5) / 12) + R.uniform(-14, 14); s = R.choice([-1, 1]) if 2 < k < 9 else (1 if k < 6 else -1); S.append((x0, R.uniform(90, 190), R.uniform(.40, .95) * H, s, R.uniform(0, .35), R.uniform(9, 14)))
+    fr = []
+    for i in range(n):
+        t = (i + 1) / n; im = np.zeros((H, W, 4), 'f')
+        for x0, span, h, s, dl, w in sorted(S, key=lambda q: -q[2]):
+            g = 1 - (1 - np.clip((t - dl) / (1 - dl), 0, 1)) ** 2
+            if g < .04: continue
+            U = np.linspace(0, g, 15); P = [(x0 + s * span * u - s * 12 * math.sin(u * 7), H - 6 - h * .92 * math.sin(u * math.pi * .86)) for u in U]; dm = np.full((H, W), 1e9); sh = np.zeros((H, W))
+            for (ax, ay), (bx, by), u in zip(P[:-1], P[1:], U): dd, _ = seg(x, y, ax, ay, bx, by); ww = w * (1 - .72 * u); v = dd - ww; L = math.hypot(bx - ax, by - ay) + 1e-6; nx, ny = (by - ay) / L, (ax - bx) / L; o = -1 if nx * .5 + ny * .85 > 0 else 1; sh = np.where(v < dm, -o * ((x - ax) * nx + (y - ay) * ny) / ww, sh); dm = np.minimum(dm, v)
+            for m in range(2, 14, 2):
+                (ax, ay), (bx, by) = P[m - 1], P[m]; L = math.hypot(bx - ax, by - ay) + 1e-6; nx, ny = -(by - ay) / L, (bx - ax) / L; o = 1 if m % 4 else -1; ww = w * (1 - .72 * U[m]); dm = np.minimum(dm, poly(x, y, [(bx - (bx - ax) / L * 6, by - (by - ay) / L * 6), (bx + o * nx * (ww + 13) + 4 * (bx - ax) / L, by + o * ny * (ww + 13) + 4 * (by - ay) / L), (bx + (bx - ax) / L * 6, by + (by - ay) / L * 6)]))
+            col = np.where((sh < -.25)[..., None], hexc('#8cc84e'), np.where((sh < .30)[..., None], hexc('#4f9238'), hexc('#2c5f2e'))); ink = sst(-3.2, -1.6, dm)[..., None]; im = over(im, np.concatenate([col * (1 - ink) + hexc('#16301a') * ink, sst(.7, -.7, dm)[..., None]], -1))
+            if g > .8:
+                cx, cy = P[-1]; z = 17 * sst(.8, 1, g); rr = np.hypot(x - cx, y - cy); aa = np.arctan2(y - cy, x - cx); dr = rr - z * (1 + .10 * np.cos(5 * aa)); sp = (rr / max(z, 1) * 2.4 + aa / TAU) % 1; col = np.where((sp < .3)[..., None], hexc('#b81f54'), np.where((y < cy - 2)[..., None], hexc('#ff7aa8'), hexc('#ea3f78'))); ink = sst(-3, -1.4, dr)[..., None]; im = over(im, np.concatenate([col * (1 - ink) + hexc('#4a0a24') * ink, sst(.7, -.7, dr)[..., None]], -1))
+        fr.append(im)
+    return fr, 18, False, 'normal'
+
+
+
 ALL = dict(explosion=explosion, arcane=explosion_arcane, shadowburst=explosion_shadow, ice=ice_burst, lightning=lightning, chain=chain, holy=holy_beam, heal=heal, buff=buff, poison=poison, slash=slash, slash_red=slash_red, hit=hit, hit_ice=hit_ice, hit_magic=hit_magic, smoke=smoke, flame=flame, flame_blue=flame_blue, flame_green=flame_green,
-           fireball=fireball, meteor=meteor, orb_arcane=orb_arcane, orb_holy=orb_holy, orb_soul=orb_soul, orb_spirit=orb_spirit, orb_spark=orb_spark, breath=breath, shock=shock, cracks=cracks, tornado=tornado, circle=circle, web=web, dome=dome, **{k: (lambda a=a: flag(c=a[0], trim=a[1], sym=a[2])) for k, a in FL.items()}, particles=particles)
+           fireball=fireball, meteor=meteor, orb_arcane=orb_arcane, orb_holy=orb_holy, orb_soul=orb_soul, orb_spirit=orb_spirit, orb_spark=orb_spark, breath=breath, shock=shock, cracks=cracks, tornado=tornado, circle=circle, web=web, dome=dome, wave=wave, vortex=vortex, brambles=brambles, **{k: (lambda a=a: flag(c=a[0], trim=a[1], sym=a[2])) for k, a in FL.items()}, particles=particles)
 
 
 def pil(a): return Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1'), 'RGBA')

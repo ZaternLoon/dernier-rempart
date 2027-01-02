@@ -27,9 +27,11 @@ export interface Bonus {
   archerDmg: number;
   archerRate: number;
   crit: number;
+  /** dégâts de la baliste, du canon et des mines */
+  machines: number;
   all: number;
 }
-const NONE: Bonus = { castleHp: 1, regen: 0, heal: 1, mana: 1, manaRegen: 1, archerDmg: 1, archerRate: 1, crit: 0, all: 1 };
+const NONE: Bonus = { castleHp: 1, regen: 0, heal: 1, mana: 1, manaRegen: 1, archerDmg: 1, archerRate: 1, crit: 0, machines: 1, all: 1 };
 
 export interface UpgradeDef {
   id: string;
@@ -143,7 +145,7 @@ export const UPGRADES: UpgradeDef[] = [
     max: 200,
     unlock: 5,
     cost: g(260, 0.5, 1.072),
-    text: (l, b = NONE) => (l ? `${num(ballistaDmg(l) * b.all)} dégâts perforants` : 'À construire'),
+    text: (l, b = NONE) => (l ? `${num(ballistaDmg(l) * b.machines)} dégâts perforants` : 'À construire'),
     note: 'Traverse plusieurs ennemis en ligne.',
   },
   {
@@ -154,7 +156,7 @@ export const UPGRADES: UpgradeDef[] = [
     max: 200,
     unlock: 12,
     cost: g(900, 0.5, 1.074),
-    text: (l, b = NONE) => (l ? `${num(cannonDmg(l) * b.all)} dégâts de zone` : 'À construire'),
+    text: (l, b = NONE) => (l ? `${num(cannonDmg(l) * b.machines)} dégâts de zone` : 'À construire'),
     note: 'Lent, bruyant, convaincant.',
   },
   {
@@ -166,7 +168,7 @@ export const UPGRADES: UpgradeDef[] = [
     unlock: 20,
     cost: g(2400, 0.6, 1.14),
     text: (l, b = NONE) =>
-      l ? `${mineCount(l)} mine${mineCount(l) > 1 ? 's' : ''} par vague, ${num(mineDmg(l) * b.all)} dégâts` : 'À enterrer',
+      l ? `${mineCount(l)} mine${mineCount(l) > 1 ? 's' : ''} par vague, ${num(mineDmg(l) * b.machines)} dégâts` : 'À enterrer',
     note: 'Posées avant chaque bataille.',
   },
   {

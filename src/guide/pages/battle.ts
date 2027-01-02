@@ -19,13 +19,18 @@ import {
 } from '../../config/balance';
 import { ENEMIES, SUMMONS } from '../../data/enemies';
 import { ELEMENT, HEROES } from '../../data/heroes';
-import type { Element, SkillKind } from '../../data/types';
+import type { Element, SkillKind, Trait } from '../../data/types';
 import {
+  BLESS,
   BREATH_BURN,
   BURN,
   CALLS,
+  CHARM,
   CHILL,
+  COVER,
   DRAIN_HEAL,
+  FEAR,
+  FREEZES,
   FREEZE_BOSS,
   FREEZE_TIME,
   FRENZY_TIME,
@@ -34,12 +39,26 @@ import {
   HAMMER_HEAL,
   HASTE_TIME,
   LITANY,
+  MACABRE,
+  MARK,
+  PACT,
+  PLAGUE,
   RALLY,
+  SAND,
+  SEAR,
   SHIELD_FADE,
+  SHRINK,
+  SLEEP,
   SLOWING,
+  SPRING_TIME,
   STUN,
   TAUNT_HEAL,
   VENOM,
+  WARCRY_TIME,
+  WARP,
+  might,
+  pact,
+  warp,
 } from '../../systems/spells';
 import { S } from '../../systems/save';
 import { PASSIVE, army, heroStats, up } from '../../systems/stats';
@@ -49,9 +68,25 @@ import { BAD, GOOD, n, pc, plural, who, whose } from '../words';
 
 const sec = (v: number) => `${full(() => dec(v, 1))} s`;
 /** Sorts qui visent le groupe le plus serré, et sorts qui frappent autour de leur lanceur. */
-const AIMED: SkillKind[] = ['fireball', 'arcaneBlast', 'poison', 'hammer', 'dash'],
-  NEAR: SkillKind[] = ['whirlwind', 'quake', 'taunt'];
+const AIMED: SkillKind[] = [
+    'fireball',
+    'arcaneBlast',
+    'poison',
+    'hammer',
+    'dash',
+    'brambles',
+    'shrink',
+    'fireWall',
+    'plague',
+    'blackHole',
+  ],
+  NEAR: SkillKind[] = ['whirlwind', 'quake', 'taunt', 'spearWall', 'consecrate', 'warcry'];
+/** Sorts que le mode automatique garde pour un château blessé. */
+const CARE: SkillKind[] = ['heal', 'regen', 'bulwark', 'feast', 'mirror', 'aegis'];
 const ELEMENTS = Object.keys(ELEMENT) as Element[];
+const names = (l: { id: string }[]) => l.map((q) => `[[foe:${q.id}]]`).join(', ');
+/** Ennemis porteurs d'un trait, après un nom : « (Yéti, Chevalier de givre) ». */
+const deFoes = (t: Trait) => `(${names(ENEMIES.filter((e) => e.traits.includes(t)))})`;
 
 /** Détail d'un coup, règle par règle, dans l'ordre où le combat les applique. */
 export interface Blow {
@@ -124,12 +159,15 @@ export const BATTLE: Page[] = [
         h('L’augmenter'),
         kv([
           ['Réserve', `[[up:mana]], et les passifs ${whose((d) => d.passiveId === 'mana')}`],
-          ['Récupération', '[[up:manaRegen]] et [[tal:t_mana]]'],
+          ['Récupération', `[[up:manaRegen]], [[tal:t_mana]] et le passif ${whose((d) => d.passiveId === 'manaRegen')}`],
           [
             'Mana rendu',
-            `[[cls:necromancien|Deux nécromanciens]] : ${full(() => dec(SYNERGY.necromancien, 1))} mana par ennemi vaincu`,
+            `[[cls:necromancien|Deux nécromanciens]] : ${full(() => dec(SYNERGY.necromancien, 1))} mana par ennemi vaincu. Le sort de [[hero:liora]] : une grande part de la réserve, en ${SPRING_TIME} s`,
           ],
         ]),
+        p(
+          `À l’inverse, certains ennemis en brûlent : ${names(ENEMIES.filter((e) => e.traits.includes('manaBurn')))} retirent ${RULES.manaBurn} points par coup.`,
+        ),
         note(
           'Le mana ne compte pas dans la [[puissance]] affichée au camp. Une armée peut donc sembler forte et manquer de mana.',
         ),
@@ -180,8 +218,12 @@ export const BATTLE: Page[] = [
           'Sorts d’attaque et de cadence',
           `S’il y a au moins ${FIGHT.autoFoes} ennemis à l’écran, ou un boss, ou si tous les ennemis de la vague sont arrivés`,
         ],
-        ['Soins et boucliers', `Quand le château passe sous ${pc(FIGHT.autoHeal)} de vie`],
+        [
+          'Soins, boucliers et protections',
+          `Ceux ${whose((d) => CARE.includes(d.skill.kind))} : quand le château passe sous ${pc(FIGHT.autoHeal)} de vie`,
+        ],
         ['[[hero:morwen|Moisson d’âmes]]', `Quand le château passe sous ${pc(FIGHT.autoDrain)} de vie`],
+        ['[[hero:liora|Source de l’aurore]]', `Quand la réserve de mana passe sous ${pc(FIGHT.autoMana)}`],
       ]),
       ul(
         'Les héros sont servis dans l’ordre de leurs postes : le premier d’abord, puis le deuxième.',
@@ -211,7 +253,10 @@ export const BATTLE: Page[] = [
             `−${pc(RULES.armor)}, moins la part d’[[armure|armure ignorée]]`,
           ],
           ['[[traits#ghost|Spectre]], coups physiques seulement', `${pc(RULES.dodge)} de chances d’esquive totale`],
-          ['Protégé par un [[foe:cultist|cultiste]]', `−${pc(1 - RULES.ward)}`],
+          ['[[traits#warding|Barrière]] levée', 'Coup annulé'],
+          ['[[etats#affaibli|Affaibli]] par un sort', `+${pc(SHRINK.wound)} à +${pc(MARK.k)} selon le sort`],
+          ['Armée [[force-sorts|renforcée]] par un sort', 'Le bonus du sort'],
+          ['Protégé par un [[traits#shield|cultiste]] ou un archimage', `−${pc(1 - RULES.ward)}`],
           ['Cible boss', 'Votre bonus contre les boss'],
           ['Cible [[etats#gel|gelée]]', `+${pc(FROZEN - 1)}`],
           ['[[critiques|Coup critique]]', 'Dégâts critiques : ×2 au départ'],
@@ -224,7 +269,7 @@ export const BATTLE: Page[] = [
         [
           { label: 'Dégâts de base', min: 10, max: 1000, value: 100, steps: [10, 100] },
           { label: 'Élément', options: ELEMENTS.map((e) => ELEMENT[e].name), value: 0 },
-          { label: 'Ennemi', options: ENEMIES.map((e) => e.name), value: 8 },
+          { label: 'Ennemi', options: ENEMIES.map((e) => e.name), value: ENEMIES.findIndex((e) => e.id === 'orc') },
           { label: 'Armure ignorée', options: ['0 %', '30 %', '60 %', '100 %'], value: 0 },
           { label: 'État', options: ['Aucun', 'Gelé', 'Protégé', 'Gelé et protégé'], value: 0 },
         ],
@@ -279,6 +324,7 @@ export const BATTLE: Page[] = [
           `Passifs ${whose((d) => d.passiveId === 'crit')}.`,
           `[[cls:assassin|Deux assassins]] : +${pc(SYNERGY.assassin)}.`,
           'Un équipement, pour le héros qui le porte seulement : [[bonus-equip]].',
+          `Le sort de [[hero:vespera]], pour toute l’armée, pendant ${sec(PACT.time)}. Il peut dépasser la limite ci-dessous.`,
         ),
         h('Augmenter les dégâts critiques'),
         ul(
@@ -318,7 +364,7 @@ export const BATTLE: Page[] = [
       ul(
         'Les flèches des archers et la baliste sont **physiques**.',
         'Le canon et les mines sont de **feu**.',
-        'Les invocations frappent en **arcane**, quel que soit le héros qui les appelle.',
+        'Les loups, les squelettes et le golem invoqués frappent en **arcane**, quel que soit le héros qui les appelle. Les reflets de [[hero:yuki]] frappent en **glace**.',
       ),
       cards('elements', 'conseiller'),
     ],
@@ -344,7 +390,7 @@ export const BATTLE: Page[] = [
         kv([
           [
             'Toute l’armée',
-            `Passifs ${whose((d) => d.passiveId === 'armorBreak')}. Ils s’ajoutent : ${pc(Object.values(PASSIVE.armorBreak!).reduce((t, v) => t + v, 0))} à eux deux`,
+            `Passifs ${whose((d) => d.passiveId === 'armorBreak')}. Ils s’ajoutent : ${pc(Object.values(PASSIVE.armorBreak!).reduce((t, v) => t + v, 0))} en tout`,
           ],
           ['[[up:ballista]]', `Ses carreaux ignorent ${pc(MACHINES.bolt)} de l’armure`],
           ['Sort de [[hero:gaspard]]', 'Ignore toute l’armure'],
@@ -362,13 +408,14 @@ export const BATTLE: Page[] = [
     name: 'Brûlure, poison, gel et autres états',
     pic: ic('w_arcfeu'),
     sub: 'Tout ce qui dure après le coup.',
-    words: 'feu venin ralentir étourdir stun gelé statut dot bouclier protection provocation',
+    words: 'feu brûler venin empoisonner geler ralentir étourdir stun gelé statut dot bouclier protection provocation',
     blocks: () => [
       h('Brûlure', 'brulure', 'w_arcfeu'),
       ul(
         `${pc(BURN.k)} du coup par seconde, pendant ${sec(BURN.time)}. Élément [[elem:feu|feu]].`,
         `Posée par ${who((d) => d.passiveId === 'burn')}.`,
         `Le sort de [[hero:drakonis]] laisse sa propre brûlure : ${pc(BREATH_BURN.k)} des dégâts du sort par seconde, pendant ${sec(BREATH_BURN.time)}.`,
+        `Les sorts de [[hero:cendrine]] et d’[[hero:azhar]] aussi : ${pc(SEAR.k)} par seconde, pendant ${sec(SEAR.time)}.`,
         'Elle empêche la [[traits#regen|régénération]] tant qu’elle dure.',
       ),
       h('Poison', 'poison', 'cls_assassin'),
@@ -376,6 +423,7 @@ export const BATTLE: Page[] = [
         `${pc(VENOM.k)} du coup par seconde, pendant ${sec(VENOM.time)}. Élément [[elem:poison|poison]].`,
         `Posé par ${who((d) => d.passiveId === 'poisonHit')}.`,
         'Le nuage de Vipère empoisonne aussi ceux qui le traversent.',
+        `Le mal de [[hero:corbin]] passe d’un ennemi à l’autre : ${pc(PLAGUE.k)} des dégâts du sort par seconde, pendant ${sec(PLAGUE.time)}.`,
       ),
       note(
         'Deux brûlures ne s’ajoutent pas : seule **la plus forte** compte. Quand elle s’éteint, la suivante prend le relais. C’est la même règle pour les poisons et les ralentissements. Brûlure et poison, eux, se cumulent.',
@@ -385,11 +433,15 @@ export const BATTLE: Page[] = [
         `Coups ${whose((d) => d.passiveId === 'slow')} : −${pc(CHILL.k)} de vitesse pendant ${sec(CHILL.time)}.`,
         `Sort de [[hero:maelys]] : −${pc(SLOWING.iceRain.k)} pendant ${sec(SLOWING.iceRain.time)}.`,
         `Nuage de [[hero:vipere]] : −${pc(SLOWING.poison.k)} tant que l’ennemi reste dedans.`,
+        `Lances de [[hero:tancrede]] : −${pc(SLOWING.spearWall.k)}. Ronces de [[hero:rosaline]] : −${pc(SLOWING.brambles.k)}. Tempête de [[hero:tarek]] : −${pc(SLOWING.sandstorm.k)}.`,
+        `Vague d’[[hero:ondine]] : −${pc(SLOWING.tidalWave.k)} pendant ${sec(SLOWING.tidalWave.time)}.`,
+        `Sort d’[[hero:horace]] : −${pc(WARP.k)} pendant ${sec(WARP.time)}, −${pc(WARP.boss)} pour un boss.`,
         'Un ennemi ralenti marche moins vite **et** attaque moins souvent. Les boss aussi.',
       ),
       h('Gel', 'gel', 'w_givre'),
       ul(
-        `Sort de [[hero:nivea]] : ${sec(FREEZE_TIME)} sans bouger ni attaquer. Un boss ne gèle que ${sec(FREEZE_BOSS)}.`,
+        `Sort de [[hero:nivea]] : ${sec(FREEZE_TIME)} sans bouger ni attaquer. Sort de [[hero:hjalmor]] : ${sec(FREEZES.glacier)}. Sort de [[hero:selenia]] : ${sec(FREEZES.moonbeam)} à chaque passage.`,
+        `Un boss ne gèle que ${sec(FREEZE_BOSS)}.`,
         `Un ennemi gelé subit ${pc(FROZEN - 1)} de dégâts en plus.`,
       ),
       h('Étourdissement', 'etourdi', 'g_pause'),
@@ -398,8 +450,27 @@ export const BATTLE: Page[] = [
         ['[[hero:godefroy]]', sec(STUN.taunt)],
         ['[[hero:auguste]]', sec(STUN.hammer)],
         ['[[hero:mirabel]]', sec(STUN.arcaneBlast)],
+        ['[[hero:colin]]', sec(STUN.traps)],
+        ['[[hero:rosaline]]', sec(STUN.brambles)],
+        ['[[hero:neree]]', sec(STUN.harpoon)],
+        ['[[hero:bastien]]', sec(STUN.log)],
+        ['[[hero:ushna]]', sec(STUN.warcry)],
       ]),
       p('La cible ne bouge plus et n’attaque plus. **Rien n’étourdit un boss.**'),
+      h('Sommeil, fuite et envoûtement', 'sommeil', 'r_lune'),
+      ul(
+        `**Sommeil**, par [[hero:zephyrine]] : ${sec(SLEEP.time)} sans bouger ni attaquer, et les coups ne réveillent pas. Un boss ne dort que ${sec(SLEEP.boss)}.`,
+        `**Fuite**, par [[hero:ailis]] : l’ennemi s’éloigne du château pendant ${sec(FEAR.time)}. Un boss perd seulement ${pc(FEAR.slow)} de vitesse.`,
+        `**Envoûtement**, par [[hero:melusine]] : ${CHARM.n} ennemis se battent pour vous pendant ${sec(CHARM.time)}. Les boss y résistent.`,
+        `**Aveuglement**, par [[hero:tarek]] : ${pc(SAND.miss)} des coups de l’ennemi se perdent tant que le sable souffle.`,
+      ),
+      h('Ennemis affaiblis', 'affaibli', 'up_bolt'),
+      kv([
+        ['Marqué, par [[hero:nadja]]', `+${pc(MARK.k)} de dégâts subis pendant ${sec(MARK.time)}, boss compris`],
+        ['Endormi, par [[hero:zephyrine]]', `+${pc(SLEEP.wound)} de dégâts subis`],
+        ['Rapetissé, par [[hero:ravenna]]', `+${pc(SHRINK.wound)} de dégâts subis et −${pc(SHRINK.dmg)} de force pendant ${sec(SHRINK.time)}, sauf les boss`],
+      ]),
+      p('Ces effets profitent à toute l’armée, et se multiplient entre eux et avec le gel.'),
       h('Provocation', 'provoc', 'cls_chevalier'),
       p(
         `Pendant ${sec(GUARD.time)}, les ennemis à moins de ${TAUNT_REACH} points de [[hero:godefroy]] s’en prennent à lui plutôt qu’aux autres, et il subit ${pc(GUARD.k)} de dégâts en moins. Les volants sans arme de jet l’ignorent.`,
@@ -407,6 +478,8 @@ export const BATTLE: Page[] = [
       h('Ce que subissent vos héros', 'subis'),
       ul(
         `**Toile** d’une [[foe:spider|araignée]] : ${pc(RULES.webChance)} de chances par coup, −${pc(RULES.web)} de vitesse et de cadence pendant ${sec(RULES.webTime)}.`,
+        `**Coups glacés** ${deFoes('chill')} : −${pc(RULES.chill)} de vitesse et de cadence pendant ${sec(RULES.chillTime)}.`,
+        `**Épines** ${deFoes('thorns')} : ${pc(RULES.thorns)} de la force d’un de ses coups, rendus à chaque attaque de près.`,
         'Les [[boss-attaques|attaques des boss]] peuvent étourdir ou ralentir vos héros, même dans les tours.',
       ),
     ],
@@ -436,7 +509,17 @@ export const BATTLE: Page[] = [
           ],
           ['[[hero:auguste]]', `${pc(HAMMER_HEAL)} de vie, en plus de ses dégâts`],
           ['[[hero:morwen]]', `${pc(DRAIN_HEAL)} de vie par ennemi touché`],
+          ['[[hero:maiwenn]]', 'Un soin modeste, mais qui relève aussi les héros tombés'],
         ]),
+        h('Les protections', 'protections', 'cls_paladin'),
+        kv([
+          ['[[hero:mahaut]]', `−${pc(COVER.mirror.k)} de dégâts reçus pendant ${sec(COVER.mirror.time)}`],
+          ['[[hero:eloise]]', `−${pc(COVER.banner.k)} pendant ${sec(COVER.banner.time)}`],
+          ['[[hero:ambroise]]', `Aucun dégât pendant ${sec(COVER.aegis.time)}`],
+        ]),
+        p(
+          'Elles couvrent le château, les héros au sol et les invocations, même contre un boss. Deux protections ne s’ajoutent pas : la plus forte compte.',
+        ),
         h('Le bouclier', 'bouclier', 'mana'),
         ul(
           'Le sort d’[[hero:aldric]] pose un dôme sur le château. Il encaisse les coups **avant** la vie.',
@@ -449,11 +532,14 @@ export const BATTLE: Page[] = [
           '[[hero:celeste]] soigne en même temps le château et tous les héros au sol.',
           `[[hero:godefroy]] se rend ${pc(TAUNT_HEAL)} de sa vie en lançant son sort.`,
           `[[hero:ragna]] se soigne à chaque coup pendant ${sec(FRENZY_TIME)}.`,
+          `[[hero:clotaire]] bénit le sol : ${pc(BLESS)} de vie par seconde à qui s’y tient.`,
+          '[[hero:maiwenn]] soigne aussi les héros au sol, et relève ceux qui sont tombés.',
+          `Le passif de [[hero:mahaut]] leur épargne ${pc(PASSIVE.guard!.mahaut)} de chaque coup.`,
           'Les héros dans les tours ne prennent aucun coup : ils n’ont pas besoin de soins.',
         ),
         h('Renforcer tous les soins'),
         p(
-          `[[cls:guerisseur|Deux guérisseurs]] : +${pc(SYNERGY.guerisseur)} sur tous les soins ci-dessus, sur la réparation en continu et sur le bouclier.`,
+          `[[cls:guerisseur|Deux guérisseurs]] : +${pc(SYNERGY.guerisseur)} sur tous les soins ci-dessus, sur la réparation en continu et sur le bouclier. Le passif de [[hero:liora]] : +${pc(PASSIVE.healing!.liora)} de même. Les deux s’ajoutent.`,
         ),
         p(`Contre les dégâts : [[cls:paladin|deux paladins]] retirent ${pc(SYNERGY.paladin)} à tout ce que le château subit.`),
       ];
@@ -473,11 +559,15 @@ export const BATTLE: Page[] = [
           'Héros dans les tours',
           `L’ennemi le plus avancé. ${who((d) => d.multi === 2 && !d.pierce)} visent les deux premiers, ${who((d) => d.multi === 3 && !d.pierce)} les trois premiers`,
         ],
-        ['[[hero:kage]]', 'Ses deux shurikens partent ensemble vers l’ennemi le plus avancé, et le traversent'],
+        [
+          '[[hero:kage]] et [[hero:yuki]]',
+          'Leurs deux projectiles partent ensemble vers l’ennemi le plus avancé, et le traversent',
+        ],
         ['Héros au sol', `L’ennemi le plus proche, à moins de ${FIGHT.reach} points de leur place devant la porte`],
         ['[[up:ballista]]', `L’ennemi le plus avancé, puis ceux qui sont sur la ligne, ${MACHINES.pierce} au plus en tout`],
         ['[[up:cannon]]', 'Le groupe le plus serré'],
-        ['[[hero:ombre]]', 'Son sort frappe l’ennemi à qui il reste le plus de vie'],
+        ['[[hero:ombre]] et [[hero:nadja]]', 'Leur sort frappe l’ennemi à qui il reste le plus de vie'],
+        ['[[hero:neree]]', 'Ses harpons visent les trois ennemis les plus éloignés'],
       ]),
       h('Les ennemis volants', 'volants', 'r_plume'),
       ul(
@@ -489,8 +579,8 @@ export const BATTLE: Page[] = [
         `${ENEMIES.filter((e) => e.alt && e.alt <= MELEE_REACH)
           .map((e) => `[[foe:${e.id}]]`)
           .join(', ')} et [[foe:vharaxis]] volent plus bas : eux restent à portée.`,
-        `Les **sorts** d’attaque de vos héros au sol, eux, touchent tous les volants. Trois n’y peuvent rien : ${who((d) => d.skill.kind === 'bulwark')} protège, ${who((d) => d.skill.kind === 'frenzy')} ne renforce que ses coups, et le golem ${whose((d) => d.skill.kind === 'summonGolem')} ne les atteint pas.`,
-        `Les loups et les squelettes invoqués n’atteignent pas non plus ce qui vole au-dessus de ${MELEE_REACH} points.`,
+        `Les **sorts** d’attaque de vos héros au sol, eux, touchent les volants, à une exception près : le tronc de [[hero:bastien]] passe dessous. Les pièges de [[hero:colin]] ne se déclenchent pas non plus sous eux.`,
+        `Les loups, les squelettes, le golem et les reflets invoqués n’atteignent pas ce qui vole au-dessus de ${MELEE_REACH} points. Les abeilles et les bobines, si.`,
         'Un ennemi volant ne déclenche pas les mines, mais l’explosion d’une mine voisine peut l’atteindre.',
       ),
       h('Les ennemis', undefined, 'boss'),
@@ -532,7 +622,7 @@ export const BATTLE: Page[] = [
         ul(
           'Leurs flèches sont toujours **physiques**, même quand elles prennent l’aspect du feu (niveau 50) ou de la glace (niveau 100).',
           'Avec Double corde, la deuxième flèche vise le deuxième ennemi le plus avancé.',
-          `Les sorts de cadence comptent pour eux : [[hero:fauvel]] et [[hero:artheon]].`,
+          `Les sorts de cadence comptent pour eux : [[hero:fauvel]] et [[hero:artheon]]. Ceux qui [[force-sorts|renforcent l’armée]] aussi.`,
           'La synergie des archers, elle, ne concerne que les **héros** à distance.',
         ),
       ];
@@ -549,8 +639,8 @@ export const BATTLE: Page[] = [
       ul(
         'Ils sautent devant la porte et retiennent les ennemis. Tant qu’ils tiennent, le mur respire.',
         'Ils ont une jauge de vie, et peuvent tomber.',
-        `Un héros tombé revient au bout de **${FIGHT.fallen} secondes**, avec toute sa vie. Il n’est jamais perdu.`,
-        `Ils poursuivent les ennemis jusqu’à ${FIGHT.reach} points de leur place devant la porte, puis y retournent. Les sorts d’Isaure et d’Ombre peuvent les emmener plus loin.`,
+        `Un héros tombé revient au bout de **${FIGHT.fallen} secondes**, avec toute sa vie. Il n’est jamais perdu. [[hero:maiwenn]] raccourcit cette attente, et son sort le relève aussitôt.`,
+        `Ils poursuivent les ennemis jusqu’à ${FIGHT.reach} points de leur place devant la porte, puis y retournent. Les sorts d’Isaure, d’Ombre, de Merle et de Nadja peuvent les emmener plus loin.`,
         'Un héros tombé compte toujours pour les [[synergies]], et son passif continue d’agir.',
       ),
       p(`Ce sont ${who((d) => d.role === 'melee')}.`),
@@ -571,11 +661,14 @@ export const BATTLE: Page[] = [
     id: 'invocations',
     name: 'Les invocations',
     pic: ic('cls_invocateur'),
-    sub: 'Loups, squelettes, golem et esprits-renards.',
-    words: 'loup squelette golem esprit invoquer familier',
+    sub: 'Loups, squelettes, golem, reflets, abeilles…',
+    words: 'loup squelette golem esprit invoquer familier abeille bobine reflet',
     blocks: () => {
       const l = Object.entries(CALLS).map(([k, c]) => ({ c, u: SUMMONS[c.kind], d: HEROES.find((q) => q.skill.kind === k)! }));
-      const name = { wolf: 'Loup spectral', skeleton: 'Squelette', golem: 'Golem de pierre' } as Record<string, string>;
+      const name = { wolf: 'Loup spectral', skeleton: 'Squelette', golem: 'Golem de pierre', reflet: 'Reflet de neige' } as Record<
+        string,
+        string
+      >;
       return [
         p('Certains sorts font venir des alliés au sol. Ils attaquent, encaissent les coups, puis disparaissent.'),
         table(
@@ -594,14 +687,16 @@ export const BATTLE: Page[] = [
           [0.31, 0.2, 0.25, 0.24],
         ),
         ul(
-          'Elles frappent en [[elem:arcane|arcane]].',
+          'Elles frappent en [[elem:arcane|arcane]], sauf les reflets de [[hero:yuki]], en [[elem:glace|glace]].',
+          `Pendant ${MACABRE.time} s, le sort d’[[hero:ossian]] relève aussi en squelettes les ennemis vaincus, ${MACABRE.n} au plus.`,
           'Elles suivent les critiques et le bonus contre les boss de leur héros.',
-          '[[hero:zahra]] envoie des **esprits-renards** : ce sont des projectiles, ils frappent et disparaissent.',
+          '[[hero:zahra]] envoie des **esprits-renards** et [[hero:aurel]] des **abeilles** : ce sont des projectiles, ils frappent et disparaissent.',
+          '[[hero:ozwald]] pose des **bobines** que rien ne peut détruire, et [[hero:melusine]] retourne des ennemis. Tout cela suit les bonus d’invocation.',
           'Elles disparaissent à la fin de la vague.',
         ),
         h('Les renforcer'),
         p(
-          `Le niveau du sort et du héros, [[tal:t_summon]], le passif de [[hero:zahra]] et [[cls:invocateur|deux invocateurs]] (+${pc(SYNERGY.invocateur)}). Tout ce qui renforce les [[up:heroDmg|dégâts du héros]] et la [[sort-niveaux|puissance des sorts]] compte aussi.`,
+          `Le niveau du sort et du héros, [[tal:t_summon]], les passifs ${whose((d) => d.passiveId === 'summonPower')} et [[cls:invocateur|deux invocateurs]] (+${pc(SYNERGY.invocateur)}). Tout ce qui renforce les [[up:heroDmg|dégâts du héros]] et la [[sort-niveaux|puissance des sorts]] compte aussi.`,
         ),
       ];
     },
@@ -646,6 +741,7 @@ export const BATTLE: Page[] = [
         ul(
           'Les mines sont remplacées à chaque vague.',
           `Cadence accélérée par ${who((d) => d.passiveId === 'rate')}, et par les sorts de [[hero:fauvel]] et [[hero:artheon]].`,
+          `Le passif ${whose((d) => d.passiveId === 'machines')} ajoute ${pc(PASSIVE.machines!.ozwald)} à leurs dégâts.`,
           'Les bonus de dégâts « pour tous » et vos critiques comptent pour elles.',
         ),
         you(
@@ -667,7 +763,7 @@ export const BATTLE: Page[] = [
       h('En permanence'),
       kv([
         ['Toute l’armée', `Passifs ${whose((d) => d.passiveId === 'rate')} : héros, archers, machines et invocations`],
-        ['Archers du rempart', `[[up:rate]] et le passif d’[[hero:elwyn]]`],
+        ['Archers du rempart', `[[up:rate]] et les passifs ${whose((d) => d.passiveId === 'archerRate')}`],
         ['Héros à distance', `[[cls:archer|Deux archers]] : +${pc(SYNERGY.archer)}`],
         ['Un seul héros', 'Un équipement qui donne de la cadence : [[bonus-equip]]'],
       ]),
@@ -681,6 +777,42 @@ export const BATTLE: Page[] = [
         'Deux sorts de cadence pour toute l’armée ne s’ajoutent pas : le plus fort l’emporte. La frénésie de Ragna, elle, se multiplie avec.',
       ),
     ],
+  },
+  {
+    id: 'force-sorts',
+    name: 'Les sorts qui renforcent l’armée',
+    pic: ic('cls_paladin'),
+    sub: 'Frapper plus fort, pendant quelques secondes.',
+    words: 'bonus dégâts tambour étendard critique pacte marque renforcer buff',
+    blocks: () => {
+      const a = army(),
+        q = (id: string) => heroStats(id, a);
+      return [
+        p('Ces sorts n’infligent presque rien eux-mêmes. Ils multiplient ce que font tous les autres.'),
+        h('Toute l’armée'),
+        kv([
+          ['[[hero:ushna]]', `+${pc(might(q('ushna')))} de dégâts pendant ${sec(WARCRY_TIME)}`],
+          [
+            '[[hero:eloise]]',
+            `+${pc(might(q('eloise')))} de dégâts pendant ${sec(COVER.banner.time)}, et −${pc(COVER.banner.k)} de dégâts reçus`,
+          ],
+          ['[[hero:vespera]]', `+${pc(Math.min(1, pact(q('vespera'))))} de chances de critique pendant ${sec(PACT.time)}`],
+          ['[[hero:horace]]', `${full(() => dec(warp(q('horace')), 2))} s de recharge en moins pour les sorts des autres héros`],
+        ]),
+        p(
+          'Les dégâts en plus comptent pour les héros, les archers, les machines, les sorts, les brûlures, les poisons et les invocations. Ceux d’Ushna et d’Éloïse ne s’ajoutent pas entre eux : le plus fort l’emporte.',
+        ),
+        h('En affaiblissant l’ennemi'),
+        p('Un ennemi marqué, endormi, rapetissé ou gelé encaisse davantage : [[etats#affaibli]].'),
+        h('Le bon enchaînement'),
+        ol(
+          'Regroupez ou immobilisez les ennemis.',
+          'Renforcez l’armée, ou affaiblissez-les.',
+          'Lancez vos plus gros sorts d’attaque aussitôt.',
+        ),
+        cards('cadence', 'etats', 'sorts-lancer'),
+      ];
+    },
   },
   {
     id: 'vitesse',

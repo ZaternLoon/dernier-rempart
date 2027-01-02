@@ -82,3 +82,6 @@ def prompt(n):
 
 
 ALL = {**HEROES, **ENEMIES, **BOSSES, **UNITS}
+
+from prompts2 import HEROES2, ENEMIES2  # version 1.1.0
+HEROES.update(HEROES2); ENEMIES.update(ENEMIES2); ALL.update(HEROES2); ALL.update(ENEMIES2)

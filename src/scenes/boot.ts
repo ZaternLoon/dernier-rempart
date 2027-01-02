@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { A, absent, ask, fxAnims, loadCastle, loadCore, loadEnv, loadPortrait, loadUnit } from '../core/assets';
+import { A, absent, ask, fxAnims, joinAtlases, loadCastle, loadCore, loadEnv, loadPortrait, loadUnit } from '../core/assets';
 import { bus } from '../core/events';
 import { audio } from '../audio/audio';
 import { save, S } from '../systems/save';
@@ -100,6 +100,7 @@ export class Load extends Phaser.Scene {
     if (!this.cache.bitmapFont.exists('num')) lost.push('num');
     if (!complete(this, lost)) return;
     fxAnims(this);
+    joinAtlases(this);
     this.scene.launch('Sys');
     this.scene.start('Title');
   }

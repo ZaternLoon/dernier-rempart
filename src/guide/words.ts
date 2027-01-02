@@ -34,7 +34,7 @@ export const et = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1
 export const who = (f: (d: HeroDef) => boolean) => et(HEROES.filter(f).map((d) => `[[hero:${d.id}]]`));
 /** Les mêmes, après un nom : « d’Elwyn, de Ragna et de Fauvel ». */
 export const whose = (f: (d: HeroDef) => boolean) =>
-  et(HEROES.filter(f).map((d) => `${/^[AEIOUYÉ]/.test(d.name) ? 'd’' : 'de '}[[hero:${d.id}]]`));
+  et(HEROES.filter(f).map((d) => `${/^([AEIOUÉ]|Hor)/.test(d.name) ? 'd’' : 'de '}[[hero:${d.id}]]`));
 /** Première lettre en capitale. */
 export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** Numéros de vagues : « 10, 80, 150… » */

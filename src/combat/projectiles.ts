@@ -32,6 +32,10 @@ export interface Proj {
   px: number;
   py: number;
 }
+/** Rotation si lente qu'elle ne se voit pas : l'image garde son sens au lieu de suivre la trajectoire. */
+const UPRIGHT = 0.01;
+/** Projectiles qui ondulent en vol. */
+const FLUTTER: Partial<Record<ProjectileId, number>> = { note: 12, bee: 15, bat: 15, butterfly: 14 };
 const LOOK: Record<
   ProjectileId,
   { k: string; fx?: boolean; scale: number; spin?: number; trail?: string; arc: number; speed: number; burst?: string }
@@ -58,6 +62,18 @@ const LOOK: Record<
   soul: { k: 'orb_soul', fx: true, scale: 0.5, arc: 40, speed: 620 },
   goblinArrow: { k: 'p_arrow', scale: 0.32, arc: 80, speed: 820 },
   scythe: { k: 'w_faux', scale: 0.55, arc: 0, speed: 900, spin: 15, trail: 'shadow' },
+  arrowThorn: { k: 'p_arrowThorn', scale: 0.38, arc: 55, speed: 1100, trail: 'leaf' },
+  arrowMoon: { k: 'p_arrowMoon', scale: 0.4, arc: 55, speed: 1150, trail: 'snow' },
+  bubble: { k: 'p_bubble', scale: 0.34, arc: 60, speed: 720, spin: 2 },
+  gear: { k: 'p_gear', scale: 0.32, arc: 60, speed: 800, spin: 10 },
+  flask: { k: 'p_flask', scale: 0.3, arc: 170, speed: 660, spin: 8, trail: 'poison' },
+  flake: { k: 'p_flake', scale: 0.28, arc: 0, speed: 1350, spin: 16, trail: 'snow' },
+  // une aile battante ne pique pas du nez : le dessin reste droit
+  bee: { k: 'p_bee', scale: 0.27, arc: 50, speed: 680, spin: UPRIGHT },
+  bat: { k: 'p_bat', scale: 0.34, arc: 70, speed: 740, spin: UPRIGHT, trail: 'shadow' },
+  butterfly: { k: 'p_butterfly', scale: 0.38, arc: 80, speed: 760, spin: UPRIGHT, trail: 'arcane' },
+  venom: { k: 'orb_soul', fx: true, scale: 0.5, arc: 60, speed: 740 },
+  wail: { k: 'orb_spirit', fx: true, scale: 0.66, arc: 40, speed: 800 },
 };
 const sprite = (b: Battle, k: string, fx?: boolean) => {
   const s = b.scene;
@@ -130,6 +146,8 @@ export interface StraightOpt {
   fxScale?: number;
   tint?: number;
   isFx?: boolean;
+  /** ce que le tir fait de plus à chaque ennemi traversé */
+  pass?: (e: Enemy) => void;
 }
 /** Tir tendu qui traverse plusieurs ennemis. */
 export function straight(b: Battle, k: string, x: number, y: number, v: number, o: StraightOpt): Proj {
@@ -158,6 +176,7 @@ export function straight(b: Battle, k: string, x: number, y: number, v: number, 
       if (o.st) b.hit(e, o.dmg, o.st, o.armor);
       else b.hurt(e, o.dmg, { elem: o.elem, pierce: o.armor, big: true });
       b.fx.play(o.fx ?? 'hit', e.x, e.cy, { scale: o.fxScale ?? 0.5, angle: rnd(0, 90) });
+      o.pass?.(e);
     },
   };
   spr.setPosition(x, y);
@@ -241,7 +260,7 @@ export function heroShot(b: Battle, h: Hero) {
       ? d.projectile === 'bolt'
         ? MUZZLE.crossbow!
         : MUZZLE.bow!
-      : d.projectile === 'shuriken'
+      : d.projectile === 'shuriken' || d.projectile === 'flake'
         ? [40, -70]
         : MUZZLE.cast!;
   const x = h.x + m[0] * h.scale,
@@ -262,7 +281,7 @@ export function heroShot(b: Battle, h: Hero) {
         aimY: t.cy + (i - (n - 1) / 2) * 40,
         trail: L.trail,
         band: 70,
-        fx: d.element === 'ombre' ? 'hit_magic' : 'hit',
+        fx: d.element === 'ombre' ? 'hit_magic' : d.element === 'glace' ? 'hit_ice' : 'hit',
         fxScale: 0.4,
         isFx: L.fx,
       });
@@ -288,7 +307,7 @@ export function heroShot(b: Battle, h: Hero) {
       trail: L.trail,
       fx: L.fx,
       hit,
-      wob: d.projectile === 'note' ? 12 : 0,
+      wob: FLUTTER[d.projectile ?? 'arrow'] ?? 0,
     });
   }
 }
@@ -305,6 +324,7 @@ function impact(b: Battle, p: ProjectileId, x: number, y: number, aoe: number) {
       break;
     case 'iceShard':
     case 'arrowIce':
+    case 'arrowMoon':
       f.play('hit_ice', x, y, { scale: 0.55 });
       f.burst('snow', x, y, 6);
       b.sfx('ice', 0.25);
@@ -340,18 +360,64 @@ function impact(b: Battle, p: ProjectileId, x: number, y: number, aoe: number) {
     case 'spirit':
       f.play('hit_ice', x, y, { scale: 0.45 });
       break;
+    case 'arrowThorn':
+      f.play('hit', x, y, { scale: 0.34, tint: 0xd0ff9a });
+      f.burst('leaf', x, y, 5);
+      b.sfx('arrowhit', 0.3);
+      break;
+    case 'bubble':
+      f.play('hit_ice', x, y, { scale: aoe ? aoe / 110 : 0.5 });
+      f.burst('snow', x, y, 8);
+      b.sfx('splat', 0.25, 1.4);
+      break;
+    case 'gear':
+      f.play('arcane', x, y, { scale: aoe ? aoe / 190 : 0.4, tint: 0xffe09a });
+      f.burst('spark', x, y, 8);
+      b.sfx('hammer', 0.25, 1.6);
+      break;
+    case 'flask':
+      f.play('hit_magic', x, y, { scale: aoe ? aoe / 110 : 0.5, tint: 0xb8ff7a });
+      f.burst('poison', x, y, 10);
+      b.sfx('splat', 0.3);
+      break;
+    case 'bee':
+      f.play('hit', x, y, { scale: 0.34, tint: 0xffe08a });
+      b.sfx('arrowhit', 0.2, 1.7);
+      break;
+    case 'venom':
+      f.play('hit_magic', x, y, { scale: 0.45, tint: 0xa8ff8a });
+      f.burst('poison', x, y, 5);
+      b.sfx('poison', 0.18);
+      break;
+    case 'bat':
+      f.play('shadowburst', x, y, { scale: 0.42 });
+      f.burst('blood', x, y, 6);
+      b.sfx('bite', 0.2);
+      break;
+    case 'butterfly':
+      f.play('arcane', x, y, { scale: aoe ? aoe / 190 : 0.4, tint: 0xffc0f0 });
+      f.burst('petal', x, y, 6);
+      b.sfx('star', 0.2, 1.3);
+      break;
+    case 'wail':
+      f.play('hit_ice', x, y, { scale: aoe ? aoe / 110 : 0.5, tint: 0xa8fff0 });
+      f.burst('shadow', x, y, 4);
+      b.sfx('dark', 0.25, 1.4);
+      break;
     default:
       f.play('hit', x, y, { scale: 0.34, angle: rnd(0, 90) });
       b.sfx('arrowhit', 0.3);
   }
 }
+/** Bruit d'un tir ennemi ; « dark » sinon. */
+const SHOT: Partial<Record<ProjectileId, string>> = { goblinArrow: 'bow2', fireball: 'fire', iceShard: 'ice', rock: 'hammer', spark: 'thunder', arcane: 'arcane' };
 /** Tir ennemi vers un allié ou vers le mur. */
 export function foeShot(b: Battle, e: Enemy, t?: Actor) {
   const p = e.def.projectile!,
     L = LOOK[p];
   const tx = t ? t : { x: WALL_X - rnd(20, 90), y: 560 + rnd(0, 240) };
   const y = e.y - e.alt - e.h * (e.boss ? 0.62 : 0.55);
-  b.sfx(p === 'goblinArrow' ? 'bow2' : p === 'fireball' ? 'fire' : 'dark', 0.3);
+  b.sfx(SHOT[p] ?? 'dark', 0.3);
   const q = arrow(b, L.k, e.x - e.w * 0.45, y, tx as any, {
     arc: L.arc,
     speed: L.speed,
@@ -363,9 +429,21 @@ export function foeShot(b: Battle, e: Enemy, t?: Actor) {
         b.fx.play('explosion', x, yy, { scale: e.boss ? 0.8 : 0.45 });
         b.sfx('explosion', 0.35);
       } else if (p === 'soul') b.fx.play('shadowburst', x, yy, { scale: e.boss ? 0.6 : 0.36 });
+      else if (p === 'iceShard') b.fx.play('hit_ice', x, yy, { scale: 0.5 });
+      else if (p === 'arcane') b.fx.play('arcane', x, yy, { scale: 0.42 });
+      else if (p === 'rock') {
+        b.fx.play('hit', x, yy, { scale: 0.7 });
+        b.fx.burst('stone', x, yy, 10);
+        b.sfx('hammer', 0.4);
+      } else if (p === 'spark') {
+        b.fx.play('hit', x, yy, { scale: 0.5, tint: 0xbfd8ff });
+        b.fx.burst('elec', x, yy, 6);
+      }
       else b.fx.play('hit', x, yy, { scale: 0.3 });
       if (t && !t.dead) b.hurtAlly(t, e.dmg, e);
-      else if (!t || x < WALL_X + 60) b.hurtCastle(e.dmg, x + 10, yy, e.boss); // la cible est tombée entre-temps : le tir se perd
+      else if (!t || x < WALL_X + 60) b.hurtCastle(e.dmg, x + 10, yy, e.boss, e);
+      else return; // la cible est tombée entre-temps : le tir se perd
+      e.landed(t && !t.dead ? t : undefined);
     },
   });
   q.target = t;

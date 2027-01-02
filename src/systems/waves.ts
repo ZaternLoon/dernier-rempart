@@ -1,6 +1,6 @@
 import { BOSSES, ENEMIES } from '../data/enemies';
 import type { BossDef, EnemyDef } from '../data/types';
-import { BOSS, ELITE, WAVE_MAX, eliteChance, enemyDmg, enemyGold, enemyHp, isBossWave, waveBudget } from '../config/balance';
+import { BOSS, ELITE, HORDE, WAVE_MAX, eliteChance, enemyDmg, enemyGold, enemyHp, isBossWave, waveBudget, waveDiscount } from '../config/balance';
 
 export interface Spawn {
   def: EnemyDef | BossDef;
@@ -26,24 +26,28 @@ export function buildWave(w: number): Spawn[] {
   let budget = waveBudget(w) * (isBossWave(w) ? BOSS.escort : 1);
   const pool = ENEMIES.filter((e) => e.from <= w);
   const fresh = pool.filter((e) => w - e.from < 4);
-  // 3 à 5 familles par vague ; les nouveautés sont mises en avant
+  // 2 à 5 familles par vague ; les nouveautés sont mises en avant
   const kinds: EnemyDef[] = [];
   const n = Math.min(pool.length, 2 + Math.floor(r() * 2) + (w > 20 ? 1 : 0));
   if (fresh.length) kinds.push(fresh[fresh.length - 1]);
+  const draw = (src: EnemyDef[], share: (e: EnemyDef) => number) => {
+    let q = r() * src.reduce((a, e) => a + share(e), 0);
+    return src.find((e) => (q -= share(e)) <= 0) ?? src[0];
+  };
+  // passé HORDE.from, des troupes légères escortent toujours les grands monstres : la horde reste une horde
+  const horde = w >= HORDE.from;
+  if (horde) kinds.push(draw(pool.filter((e) => e.cost <= HORDE.light), (e) => e.weight));
   let guard = 0;
-  while (kinds.length < n && guard++ < 60) {
+  while (kinds.length < n + (horde ? 1 : 0) && guard++ < 60) {
     const near = pool.filter((e) => e.from > w - 42 || w < 42 || r() < 0.25);
-    const src = near.length ? near : pool;
-    const tot = src.reduce((a, e) => a + e.weight, 0);
-    let q = r() * tot;
-    const k = src.find((e) => (q -= e.weight) <= 0) ?? src[0];
+    const k = draw(near.length ? near : pool, (e) => e.weight);
     if (!kinds.includes(k)) kinds.push(k);
   }
   let t = 0.6;
-  const scaleCost = 1 + Math.max(0, w - 30) * 0.012;
+  const scaleCost = waveDiscount(w);
   let count = 0;
   while (budget > 0 && count < WAVE_MAX) {
-    const k = kinds[Math.floor(r() * kinds.length)];
+    const k = horde ? draw(kinds, (e) => e.cost ** -HORDE.lean) : kinds[Math.floor(r() * kinds.length)];
     const group = Math.max(1, Math.min(6, Math.round((1 + r() * 3.2) * (k.cost < 2 ? 1.3 : k.cost > 6 ? 0.45 : 0.9))));
     for (let i = 0; i < group && budget > 0; i++) {
       const elite = w >= ELITE.from && r() < eliteChance(w);

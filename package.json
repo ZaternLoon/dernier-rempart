@@ -1,6 +1,6 @@
 {
   "name": "dernier-rempart",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Dernier Rempart — défense de château et progression idle, Phaser 3 + TypeScript",
