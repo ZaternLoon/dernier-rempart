@@ -296,7 +296,7 @@ export const FOES: Page[] = [
         }),
         [0.25, 0.25, 0.25, 0.25],
       ),
-      go('statistiques', 'Ouvrir les statistiques et le bestiaire'),
+      go('statistiques', 'Ouvrir le bestiaire', 1),
     ],
   },
   {

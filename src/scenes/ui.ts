@@ -476,7 +476,7 @@ export class Ui extends Phaser.Scene {
         show(new AchievementsMenu(this));
         break;
       case 'statistiques':
-        show(new StatsMenu(this));
+        show(new StatsMenu(this, o));
         break;
       case 'journal':
         show(new JournalMenu(this, o));

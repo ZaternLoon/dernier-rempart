@@ -103,15 +103,16 @@ const GOLD_NOTE =
 /** Statistiques de la partie et bestiaire. */
 export class StatsMenu extends Menu {
   private body: Box;
-  constructor(s: Phaser.Scene) {
+  constructor(s: Phaser.Scene, tab = 0) {
     super(s, 'Statistiques', 'stats');
-    this.put(new Tabs(s, this.L, this.T + 30, ['Chroniques', 'Bestiaire'], 0, (i) => this.draw(i), 240));
+    this.put(new Tabs(s, this.L, this.T + 30, ['Chroniques', 'Bestiaire'], tab, (i) => this.draw(i), 240));
     this.body = s.add.container(0, 0);
     this.put(this.body);
-    this.draw(0);
+    this.draw(tab);
   }
   private draw(tab: number) {
     this.body.removeAll(true);
+    this.topic = tab ? 'lire-fiche' : undefined;
     if (tab) this.beasts();
     else this.figures();
   }
