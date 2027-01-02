@@ -84,6 +84,15 @@ def harpie():
 
 
 # ------------------------------------------------------------------ BÊTES À CARAPACE
+def anneaux(P, r0, r1, m, m2, k, n=11):
+    """Queue de scorpion : anneaux à distance égale le long de la courbe, autour d'une tige qui les relie même quand la queue s'étire."""
+    P = [np.array(x, float) for x in P]; C = np.array([crom(P, i / 80) for i in range(81)]); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]
+    Q = [[float(np.interp(L[-1] * i / (n - 1), L, C[:, c])) for c in range(3)] for i in range(n)]; R = [r0 + (r1 - r0) * i / (n - 1) for i in range(n)]
+    g = tube(Q, [r * .72 for r in R], m2, seg=8)
+    for i in range(n): g = ball(R[i], R[i], R[i] * k, m2 if i % 2 else m, nu=12, nv=8).at(*Q[i]) + g
+    return g
+
+
 def crust(h, c, c2, eye, tail=None, flat_k=1.0, big=.30):
     """Crabe ou scorpion : carapace, six pattes, deux pinces, queue facultative."""
     f, f2 = Mat(c, gloss=.55), Mat(c2, gloss=.45); h.joint('body', 'root', (0, 0, .50)); h.joint('head', 'body', (0, -.34, .02))
@@ -98,7 +107,7 @@ def crust(h, c, c2, eye, tail=None, flat_k=1.0, big=.30):
         h.joint('tail', 'body', (0, .42, .06))
         def tl(p, a, t):
             st = h.st.get('tail', 0); w = .03 * math.sin(TAU * p); P = [(0, 0, 0), (w, .34, .20), (w * 2, .40, .66), (w * 2, .16 - .30 * st, .98 - .10 * st), (w * 2, -.20 - .62 * st, .98 - .42 * st)]; g = None
-            for i in range(8): q = crom([np.array(x, float) for x in P], i / 7); r = .15 - .008 * i; g = ball(r, r, r * .86, f if i % 2 else f2, nu=12, nv=8).at(*q) + g
+            g = anneaux(P, .15, .09, f2, f, .86)
             e = np.array(P[-1], float); return g + ball(.13, .15, .13, tail).at(*(e + [0, -.05, -.02])) + tuft(e + [0, -.14, 0], e + [0, -.32, -.04], e + [0, -.36, -.26], .07, tail, flat_=1)
         h.dynamic('tail', tl)
     for s, q in ((1, 'L'), (-1, 'R')):
@@ -151,7 +160,7 @@ def manticore():
     sg = Mat('#b8ff3a', glow=.4, gloss=1); dk = Mat('#5a2a20', gloss=.5); h.dyn['tail'] = []
     def tl(p, a, t):
         st = h.st.get('dard', 0); w = .06 * math.sin(TAU * p); P = [np.array(x, float) for x in ((0, 0, 0), (w, .36, .14), (w * 1.5, .46, .62), (w * 1.5, .20 - .3 * st, .92), (w, -.14 - .5 * st, .88 - .2 * st))]; g = None
-        for i in range(8): q = crom(P, i / 7); r = .105 - .006 * i; g = ball(r, r, r * .9, dk if i % 2 else Mat('#8a3a2a', gloss=.5), nu=10, nv=7).at(*q) + g
+        g = anneaux(P, .105, .063, Mat('#8a3a2a', gloss=.5), dk, .9)
         e = P[-1]; return g + ball(.095, .11, .095, sg).at(*e) + tuft(e + [0, -.08, 0], e + [0, -.24, -.02], e + [0, -.28, -.20], .055, sg, flat_=1)
     h.dynamic('tail', tl); old = h.fn
     def fn(an, t):
