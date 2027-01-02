@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { HERO, CLASS_INFO, RARITY } from '../../data/heroes';
 import { S } from '../../systems/save';
 import { heroAvailable } from '../../systems/stats';
-import { Box, fitBox, icon, img, slice, stars, tall, txt } from './kit';
+import { Box, fitBox, icon, img, phone, slice, stars, tall, txt } from './kit';
 
 /** Illustration d'un héros sur le décor de sa classe, recadrée dans un rectangle w × h. */
 export function heroArt(s: Phaser.Scene, x: number, y: number, w: number, h: number, id: string, locked = false): Box {
@@ -55,7 +55,7 @@ export function heroCard(s: Phaser.Scene, x: number, y: number, w: number, id: s
   const line = (t: string, color: string) =>
     fitBox(txt(s, 0, 129 * k - 1.5, t, 19 * k, { color, stroke: 3 }), 194 * k, 31 * k + 10);
   const high = tall(d.name);
-  c.add(fitBox(txt(s, 0, (high ? 101 : 97) * k, d.name, (high ? 23 : 26) * k, { color: RARITY[d.rarity].css }), 200 * k, 36 * k + 10));
+  c.add(fitBox(txt(s, 0, (high ? (phone() ? 104 : 101) : 97) * k, d.name, (high ? 23 : 26) * k, { color: RARITY[d.rarity].css }), 200 * k, 36 * k + 10));
   c.add(img(s, -94 * k, -130 * k, 'round_blue').setDisplaySize(68 * k, 68 * k));
   c.add(icon(s, -94 * k, -131 * k, CLASS_INFO[d.cls].icon, 42 * k));
   if (st) {
