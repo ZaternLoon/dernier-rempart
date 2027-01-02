@@ -13,7 +13,7 @@ src/
   combat/              simulation, projectiles, 66 compétences, 8 attaques de boss
   effects/             effets, particules, décor à plusieurs plans
   audio/               musique en fondu, effets avec limite de voix
-  scenes/              Boot, Load, Title, Game (combat), Ui (par-dessus), Sys (sauvegarde, son)
+  scenes/              Boot, Load, Title, Game (combat), Ui (par-dessus), Sys (sauvegarde, son, arrivée des effets)
   ui/                  composants, affichage de combat et de camp, 11 menus, fenêtres, infobulles, tutoriel
   guide/               contenu du guide : pages, recherche, liens (l'écran est dans ui/menus/guide.ts)
   gallery/             galerie des assets (galerie.html)
@@ -23,6 +23,13 @@ Les systèmes communiquent par `core/events.ts`. La simulation (`combat/battle.t
 ## Repère et écrans
 Hauteur logique fixe de 1080. La largeur suit l'écran, de 1440 (4:3) à 2560 (21:9), sans bandes noires. Les encoches sont évitées par `env(safe-area-inset-*)`. Sous 520 px de haut, les petits textes grossissent.
 Sur un téléphone tenu debout, l'affiche `#tourner` (`index.html`, `style.css`, `app/invite.ts`) couvre le jeu. Un appui demande le plein écran, puis le verrou en paysage : les navigateurs exigent un geste du joueur et n'acceptent le verrou qu'en plein écran. Rien n'est demandé au chargement. Là où le verrou n'existe pas (iPhone, iPad, Firefox pour Android avant la version 144) ou reste sans effet, l'affiche invite à tourner le téléphone et propose de jouer sans le tourner. Le plein écran porte sur toute la page, et non sur le seul canvas, pour que l'affiche, les messages et la fenêtre du code de sauvegarde restent visibles.
+
+## Fluidité et mémoire
+- **Premier chargement :** la scène « Load » n'attend que ce que montrent l'écran-titre et le camp. Les effets de combat (`loadFx()`, un tiers du poids) et la musique arrivent ensuite par « Sys ». Si le joueur entre avant leur arrivée, une barre remplace le bouton du titre. Un effet qui manque est redemandé par « Game », qui ne s'ouvre jamais sans eux.
+- **Cadence :** à partir de 110 images par seconde environ, `main.ts` n'affiche qu'une image sur deux (60 sur un écran à 120). `fps.limit` de Phaser ne convient pas : il perd des images sur un écran à 60.
+- **Textes :** `setText` et `setColor` redessinent le texte et le renvoient à la carte graphique, même sans changement. En bataille, comparer avant d'appeler, et ne pas écrire un nombre qui défile plus d'une fois toutes les `SAY` millisecondes (`kit.ts`).
+- **Chiffres de dégâts :** `Fx.update()` les fait tous avancer, sans animation Phaser par chiffre.
+- **Effets complets décochés** (`Fx.lite`) : moins de particules, de traînées et de chiffres à la fois, et les illustrations des menus sont rendues à chaque combat (`releasePictures()`).
 
 ## Infobulles et nombres entiers
 À l'écran, `num()` abrège : « 35,4K ». `full(() => texte)` (`utils/format.ts`) évalue le même texte en écrivant ses nombres en entier : « 35 412 ». L'affichage et l'infobulle partagent donc une seule fonction et ne peuvent pas se contredire. Un nombre à décimales s'écrit avec `dec()` ou `pct()`, jamais avec `toFixed()`, pour en profiter.

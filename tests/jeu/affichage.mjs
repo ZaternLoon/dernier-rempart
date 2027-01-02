@@ -24,6 +24,7 @@ const E = [];
 const etat = (nom, save, action = '', o = {}) => E.push({ nom, save, action, ...o });
 etat('titre_debut', debut(), 'titre();');
 etat('titre_suite', avancee(), 'titre();');
+etat('titre_attente', avancee(), `titre(); const t = P('Title'); t.coming = () => true; t.eager = true; t.scene.restart(); await pas(1.2);`);
 etat('titre_journal', avancee(), `titre(); P('Title').read(); await pas(0.5);`);
 // camp
 const BOSS = ['gorrak', 'arachnea', 'fenryr', 'necrothus', 'titanoth', 'vharaxis', 'malgorth'];

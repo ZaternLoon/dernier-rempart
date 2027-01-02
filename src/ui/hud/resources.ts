@@ -4,7 +4,7 @@ import { SAFE } from '../../config/layout';
 import { RES } from '../../systems/economy';
 import { S } from '../../systems/save';
 import { num } from '../../utils/format';
-import { Box, icon, slice, txt } from '../components/kit';
+import { Box, icon, SAY, slice, txt } from '../components/kit';
 import { resTip, tipZone } from '../tips';
 
 /** Pas entre deux compteurs, puis bord droit de leur rangée : le bouton d'angle occupe la suite. */
@@ -21,8 +21,9 @@ export class ResourceBar {
   private cells = {} as Record<Resource, Box>;
   /** gains acquis mais pas encore montrés : ils s'ajoutent à l'affichage quand le joueur les accepte */
   held: Cost = {};
+  private said = 0;
   constructor(
-    s: Phaser.Scene,
+    private s: Phaser.Scene,
     private right: number,
   ) {
     this.box = s.add.container(0, 0);
@@ -64,11 +65,15 @@ export class ResourceBar {
     return Math.floor(this.v[k] + 0.01);
   }
   refresh(k = 0.2) {
+    const now = this.s.time.now,
+      say = k === 1 || now - this.said >= SAY;
+    if (say) this.said = now;
     for (const r of Object.keys(RES) as Resource[]) {
       const g = Math.max(0, S().res[r] - (this.held[r] ?? 0)),
         o = this.v[r];
       if (Math.abs(g - o) < 0.5) this.v[r] = g;
       else this.v[r] = o + (g - o) * k;
+      if (!say) continue;
       const n = num(this.shown(r));
       if (this.t[r].text !== n) {
         this.t[r].setText(n);

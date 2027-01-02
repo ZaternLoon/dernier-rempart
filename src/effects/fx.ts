@@ -22,15 +22,22 @@ interface Em {
   e: Phaser.GameObjects.Particles.ParticleEmitter;
 }
 
+/** Envol d'un chiffre, en millisecondes : il grossit, monte, puis s'efface. */
+const NUM = { grow: 130, rise: 760, fade: 430 };
+/** Sans les effets complets, au-delà de tant de chiffres à l'écran, les dégâts ordinaires ne s'affichent plus. */
+const FEW = 24;
+
 /** Flipbooks, particules, chiffres de dégâts et secousses : tout est recyclé (pools) pour tenir 60 i/s. */
 export class Fx {
   private pool: Phaser.GameObjects.Sprite[] = [];
   private nums: Phaser.GameObjects.BitmapText[] = [];
+  private flying: { t: Phaser.GameObjects.BitmapText; age: number; y: number; up: number; from: number }[] = [];
   private em = new Map<string, Em>();
   private live = 0;
   speed = 1;
   constructor(private s: Phaser.Scene) {}
-  private get lite() {
+  /** effets réduits, à la demande du joueur */
+  get lite() {
     return S().settings.quality === 'legere';
   }
 
@@ -111,7 +118,7 @@ export class Fx {
     y: number,
     n = 8,
   ) {
-    if (this.lite) n = Math.ceil(n * 0.45);
+    if (this.lite) n = Math.ceil(n * 0.3);
     const D = DEPTH.fx + 5;
     const add = Phaser.BlendModes.ADD;
     let e: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -376,6 +383,7 @@ export class Fx {
   number(x: number, y: number, v: number | string, kind: 'dmg' | 'crit' | 'heal' | 'gold' | 'hurt' | 'mana' | 'weak' = 'dmg') {
     if (!S().settings.numbers && kind !== 'gold') return;
     if (this.nums.length === 0 && this.live > 90) return;
+    if (kind === 'dmg' && this.flying.length >= FEW && this.lite) return;
     const t = this.nums.pop() ?? this.s.add.bitmapText(0, 0, 'num', '', 40).setDepth(DEPTH.numbers).setOrigin(0.5);
     const C = { dmg: 0xffffff, crit: 0xffc43a, heal: 0x8dff7a, gold: 0xffd75e, hurt: 0xff7a6a, mana: 0x7ab8ff, weak: 0xff9a4a }[
       kind
@@ -393,18 +401,25 @@ export class Fx {
       .setPosition(x + (Math.random() - 0.5) * 34, y)
       .setAlpha(1)
       .setScale(big ? 0.4 : 0.7);
-    this.s.tweens.add({ targets: t, scale: 1, duration: 130, ease: 'Back.easeOut' });
-    this.s.tweens.add({ targets: t, y: y - (big ? 92 : 64), duration: 760, ease: 'Cubic.easeOut' });
-    this.s.tweens.add({
-      targets: t,
-      alpha: 0,
-      delay: 430,
-      duration: 330,
-      onComplete: () => {
+    this.flying.push({ t, age: 0, y, up: big ? 92 : 64, from: t.scale });
+  }
+  /** Fait avancer tous les chiffres d'un même geste : une grosse mêlée en affiche deux cents, et une animation du moteur pour chacun pèserait lourd. */
+  update(ms: number) {
+    let over = 0;
+    for (const n of this.flying) {
+      const a = (n.age += ms),
+        t = n.t;
+      if (a >= NUM.rise) {
+        over++;
         t.setActive(false).setVisible(false);
         this.nums.push(t);
-      },
-    });
+        continue;
+      }
+      t.setScale(a < NUM.grow ? n.from + (1 - n.from) * Phaser.Math.Easing.Back.Out(a / NUM.grow) : 1);
+      t.y = n.y - n.up * Phaser.Math.Easing.Cubic.Out(a / NUM.rise);
+      if (a > NUM.fade) t.setAlpha(1 - (a - NUM.fade) / (NUM.rise - NUM.fade));
+    }
+    if (over) this.flying = this.flying.filter((n) => n.age < NUM.rise);
   }
   /** Pièce qui jaillit puis file vers le compteur d'or. */
   coin(x: number, y: number, tx: number, ty: number, n = 1, frame = 'gold') {

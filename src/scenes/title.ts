@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { TEST } from '../config/edition';
+import { fxReady } from '../core/assets';
 import { bus } from '../core/events';
 import { Button, txt } from '../ui/components/kit';
 import { Bubble } from '../ui/components/bubble';
+import { loadingBar } from '../ui/components/loading';
 import { GuideMenu, guideView } from '../ui/menus/guide';
 import { JournalMenu } from '../ui/menus/journal';
 import type { Menu } from '../ui/menus/menu';
@@ -31,6 +33,10 @@ export class Title extends Phaser.Scene {
   /** ce qui se lisait, retrouvé après un redimensionnement : version du journal, ou guide */
   private reading?: { at: number } | 'guide';
   private view = guideView();
+  /** le joueur veut entrer, mais les effets de combat arrivent encore : une barre remplace le bouton */
+  private eager = false;
+  private bar?: ReturnType<typeof loadingBar>;
+  private leave!: () => void;
   constructor() {
     super('Title');
   }
@@ -71,14 +77,21 @@ export class Title extends Phaser.Scene {
     this.tweens.add({ targets: this.logo, y: 410, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     for (let i = 0; i < 6; i++) this.time.delayedCall(600 + i * 900, () => this.glint(W));
     this.time.addEvent({ delay: 1600, loop: true, callback: () => this.glint(W) });
-    const go = () => {
+    this.leave = () => {
       if (leaving || this.menu) return;
       leaving = true;
+      this.eager = false;
       bus.emit('sfx', 'horn', 0.8);
       this.cameras.main.fadeOut(350, 10, 5, 18);
       this.cameras.main.once('camerafadeoutcomplete', () => {
         this.scene.start('Game');
       });
+    };
+    const go = () => {
+      if (leaving || this.menu || this.eager) return;
+      if (!this.coming()) return this.leave();
+      this.eager = true;
+      wait();
     };
     const b = new Button(this, W / 2, 830, 440, 124, {
       color: 'gold',
@@ -96,9 +109,16 @@ export class Title extends Phaser.Scene {
         else if (this.reading === 'guide') this.menu.close();
       });
     this.tweens.add({ targets: b, scale: 1.035, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    txt(this, W / 2, 930, S().best ? `Meilleure vague : ${S().best}` : 'La horde approche. Il ne reste que vous.', 28, {
+    const under = txt(this, W / 2, 930, S().best ? `Meilleure vague : ${S().best}` : 'La horde approche. Il ne reste que vous.', 28, {
       color: '#ffe6b0',
     });
+    const wait = () => {
+      b.setVisible(false);
+      under.setVisible(false);
+      this.bar = loadingBar(this, 830);
+    };
+    this.bar = undefined;
+    if (this.eager) wait(); // l'écran a changé de forme pendant l'attente
     if (TEST) txt(this, W / 2, 1008, 'Version de test, partie séparée', 32, { color: '#9fe8ff' });
     new Button(this, 176, 84, 280, 104, {
       color: 'blue',
@@ -121,7 +141,10 @@ export class Title extends Phaser.Scene {
     if (this.reading === 'guide') this.guide();
     else if (this.reading) this.read(this.reading);
     this.cameras.main.fadeIn(400, 10, 5, 18);
-    bus.emit('pret');
+  }
+  /** Des effets sont-ils encore en route ? S'ils n'arrivent plus (réseau coupé), le camp les redemandera. */
+  private coming() {
+    return fxReady(this) < 1 && this.scene.get('Sys').load.isLoading();
   }
   private read(view = { at: 0 }) {
     this.reading = view;
@@ -165,5 +188,8 @@ export class Title extends Phaser.Scene {
     const W = this.scale.width;
     const k = (p.x / W - 0.5) * 2;
     this.bg.x += (W / 2 - k * 30 - this.bg.x) * 0.05;
+    if (!this.eager) return;
+    this.bar?.fill(fxReady(this));
+    if (!this.coming()) this.leave();
   }
 }

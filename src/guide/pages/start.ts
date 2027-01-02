@@ -422,7 +422,7 @@ export const CONTROLS: Page[] = [
           ['Effets', `Volume des bruitages. Au départ : ${st.sfx * 100} %`],
           ['Dégâts affichés', 'Montre ou cache les nombres de dégâts et de soins. L’or gagné reste affiché'],
           ['Secousses de caméra', 'L’écran tremble aux explosions et aux gros impacts'],
-          ['Effets complets', 'À couper si le jeu ralentit : moins d’étincelles et de particules'],
+          ['Effets complets', 'À couper si le jeu ralentit : moins d’étincelles, de particules et de chiffres de dégâts'],
           ['Journal des mises à jour', 'Les nouveautés de chaque version'],
           ['Plein écran', '[[plein-ecran]]'],
           ['Code de sauvegarde', '[[sauvegarde]]'],

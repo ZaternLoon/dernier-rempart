@@ -62,7 +62,6 @@ class AudioMan {
   private scene!: Phaser.Scene;
   preload(s: Phaser.Scene) {
     SFX.forEach((k) => s.load.audio('s:' + k, `${A}audio/sfx/${k}.mp3`));
-    s.load.audio('m:theme', `${A}audio/music/theme.mp3`);
   }
   init(s: Phaser.Scene) {
     this.scene = s;

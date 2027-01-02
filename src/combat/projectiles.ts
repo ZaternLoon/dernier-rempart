@@ -185,6 +185,7 @@ export function straight(b: Battle, k: string, x: number, y: number, v: number, 
 }
 
 export function updateProj(b: Battle, dt: number) {
+  const gap = b.fx.lite ? 0.07 : 0.03; // secondes entre deux éclats de traînée
   for (const p of b.proj) {
     p.t += dt / p.dur;
     if (p.target && !p.target.dead && !p.target.gone) {
@@ -208,7 +209,7 @@ export function updateProj(b: Battle, dt: number) {
     p.spr.setPosition(x, y);
     if (p.trail) {
       p.acc += dt;
-      if (p.acc > 0.03) {
+      if (p.acc > gap) {
         p.acc = 0;
         trail(b, p.trail, x, y, p.spr.rotation);
       }

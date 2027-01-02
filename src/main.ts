@@ -11,6 +11,8 @@ import { invite } from './app/invite';
 import { worker } from './app/worker';
 import './style.css';
 
+/** Écart minimal entre deux images, en millisecondes : un peu moins que celui d'un écran à 100 images par seconde. */
+const FASTEST = 9.2;
 const box = document.getElementById('jeu')!;
 /** Hauteur logique fixe ; la largeur suit l'écran (encoches déduites), sans bandes noires entre 4:3 et 21:9. */
 const width = () => {
@@ -46,6 +48,12 @@ function start() {
   // Une fenêtre visible mais inactive (jeu intégré à une page, second écran) garde son rythme : sans cela,
   // Phaser y compte au plus 1/60 s par image, et un appareil lent jouerait au ralenti.
   game.loop.blur = () => {};
+  // Écran à 120 images par seconde ou plus : une image sur deux suffit, l'appareil chauffe moitié moins. En dessous, rien ne change :
+  // à 90, en sauter une sur deux n'en laisserait que 45. La limite de Phaser (`fps.limit`) perd des images sur un écran à 60.
+  const step = game.loop.step;
+  game.loop.step = function (time: number) {
+    if (time - this.lastTime > FASTEST) step.call(this, time);
+  };
 
   let t = 0;
   const fit = () => {

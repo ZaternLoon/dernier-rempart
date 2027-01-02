@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { A, absent, ask, fxAnims, joinAtlases, loadCastle, loadCore, loadEnv, loadPortrait, loadUnit } from '../core/assets';
+import { A, absent, ask, joinAtlases, loadCastle, loadCore, loadEnv, loadFx, loadPortrait, loadUnit, need } from '../core/assets';
 import { bus } from '../core/events';
 import { audio } from '../audio/audio';
 import { save, S } from '../systems/save';
 import { envForWave } from '../data/environments';
 import { tier } from '../systems/stats';
-import { FONT, TITLE, txt } from '../ui/components/kit';
+import { FONT, TITLE } from '../ui/components/kit';
+import { line, loadingBar } from '../ui/components/loading';
 import { notice } from '../ui/components/notice';
 import { TITLE_CAST } from './title';
 
@@ -39,16 +40,9 @@ export class Boot extends Phaser.Scene {
   }
 }
 
-const LINES = [
-  'Les gardes prennent leur poste…',
-  'On affûte les épées…',
-  'Les archers encochent…',
-  'Le dragon fait semblant de dormir…',
-];
-
 export class Load extends Phaser.Scene {
   private keys: string[] = [];
-  private fill?: Phaser.GameObjects.NineSlice;
+  private bar?: ReturnType<typeof loadingBar>;
   private v = 0;
   private line = 0;
   constructor() {
@@ -63,11 +57,10 @@ export class Load extends Phaser.Scene {
       delay: 1400,
       loop: true,
       callback: () => {
-        this.line++;
-        (this.children.getByName('ligne') as Phaser.GameObjects.Text | null)?.setText(LINES[this.line % LINES.length]);
+        this.bar?.text.setText(line(++this.line));
       },
     });
-    this.load.on('progress', (v: number) => this.bar((this.v = v)));
+    this.load.on('progress', (v: number) => this.bar?.fill((this.v = v)));
     this.keys = ask(() => {
       loadCore(this);
       loadEnv(this, envForWave(S().wave).id);
@@ -85,28 +78,21 @@ export class Load extends Phaser.Scene {
     const bg = this.add.image(W / 2, 540, 'title');
     bg.setScale(Math.max(W / bg.width, 1080 / bg.height));
     this.add.image(W / 2, 400, 'logo').setScale(0.9);
-    this.add.nineslice(W / 2, 800, 'ui', 'bar_back', 760, 52, 30, 30, 24, 24).setAlpha(0.95);
-    this.fill = this.add.nineslice(W / 2 - 369, 800, 'ui', 'fill_gold', 30, 30, 14, 14, 14, 14).setOrigin(0, 0.5);
-    this.add.nineslice(W / 2, 800, 'ui', 'bar_frame', 760, 52, 30, 30, 24, 24);
-    txt(this, W / 2, 866, LINES[this.line % LINES.length], 28, { color: '#ffe9b8' }).setName('ligne');
-    this.bar(this.v);
-  }
-  private bar(v: number) {
-    this.fill?.setSize(Math.max(30, 738 * v), 30);
+    this.bar = loadingBar(this, 800, this.line);
+    this.bar.fill(this.v);
   }
   create() {
     const lost = absent(this, this.keys);
     if (!this.cache.json.exists('castle')) lost.push('castle');
     if (!this.cache.bitmapFont.exists('num')) lost.push('num');
     if (!complete(this, lost)) return;
-    fxAnims(this);
     joinAtlases(this);
     this.scene.launch('Sys');
     this.scene.start('Title');
   }
 }
 
-/** Scène invisible et permanente : porte le son et les sauvegardes automatiques. */
+/** Scène invisible et permanente : porte le son, les sauvegardes automatiques et l'arrivée des effets de combat. */
 export class Sys extends Phaser.Scene {
   constructor() {
     super({ key: 'Sys' });
@@ -114,6 +100,9 @@ export class Sys extends Phaser.Scene {
   create() {
     audio.init(this);
     audio.music('theme');
+    // un effet qui manquerait sera redemandé à l'entrée au camp
+    const done = () => bus.emit('pret');
+    need(this, () => loadFx(this), done, done);
     this.time.addEvent({ delay: 8000, loop: true, callback: () => save.write() });
     const write = () => save.write();
     const seen = () => {

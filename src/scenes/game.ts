@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { loadCastle, loadEnv, loadUnit, need, release } from '../core/assets';
+import { fxAnims, loadCastle, loadEnv, loadFx, loadUnit, need, release, releasePictures } from '../core/assets';
 import { bus } from '../core/events';
 import { envForWave } from '../data/environments';
 import { HERO } from '../data/heroes';
@@ -18,6 +18,7 @@ import type { EnvDef } from '../data/environments';
 import { audio } from '../audio/audio';
 import { tickColonies } from '../systems/economy';
 import type { WaveReward } from '../systems/progress';
+import { TITLE_CAST } from './title';
 
 /** Personnages nécessaires à une vague : garnison, ennemis, créatures invoquées par un héros ou par un boss. */
 const cast = (w: number) => {
@@ -61,6 +62,7 @@ export class Game extends Phaser.Scene {
     this.cameras.main.fadeIn(400, 10, 5, 18);
     audio.music('theme');
     const begin = () => {
+      fxAnims(this);
       this.back.build(envForWave(S().wave));
       this.castle.build(tier());
       this.battle.setSpeed(S().speed);
@@ -72,6 +74,7 @@ export class Game extends Phaser.Scene {
     need(
       this,
       () => {
+        loadFx(this);
         loadEnv(this, env.id);
         loadCastle(this, tier());
         S().slots.forEach((h) => h && loadUnit(this, h));
@@ -166,6 +169,7 @@ export class Game extends Phaser.Scene {
       audio.music(isBossWave(w) ? 'boss' : env.music);
       bus.emit('sfx', 'horn', 0.7);
       this.lighten(w);
+      if (this.fx.lite) releasePictures(this, TITLE_CAST);
     };
     need(
       this,
@@ -230,6 +234,7 @@ export class Game extends Phaser.Scene {
       this.stale = false;
       this.sync();
     }
+    this.fx.update(ms);
     b.step(dt);
     this.colT += dt;
     if (this.colT > 1) {

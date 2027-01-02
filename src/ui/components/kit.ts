@@ -370,6 +370,9 @@ export class CostView extends Phaser.GameObjects.Container {
 }
 
 // ------------------------------------------------------------------ barres
+/** Millisecondes entre deux écritures d'un nombre qui défile : redessiner un texte coûte cher, et l'œil n'en lit pas soixante par seconde. */
+export const SAY = 60;
+
 export class Bar extends Phaser.GameObjects.Container {
   private f: Phaser.GameObjects.NineSlice;
   private v = 1;

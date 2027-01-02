@@ -150,6 +150,44 @@ const S = {
       await J.scene('Title'); await J.entrer(); await J.attendreTexte('Combattre'); await J.fermer();
     }
   },
+  /** les effets de combat arrivent derrière l'écran-titre : entrer trop tôt fait patienter, jamais démarrer un combat sans effets */
+  async effets_pendant_le_titre(b) {
+    let lent = true; const retenus = [], J = await ouvrir(b, { save: avancee(), route: (p) => p.route(/assets\/fx\/(?!particles)/, (r) => (lent ? retenus.push(r) : r.continue())) });
+    const titre = () => J.ev(() => { const s = window.jeu.scene, t = s.getScene('Title'); return { la: s.isActive('Title'), attend: t.eager, barre: !!t.bar, menu: !!t.menu, camp: s.isActive('Ui') }; });
+    await J.attendreTexte('Reprendre la garde'); await J.pause(600); await J.cliquer('Journal'); await J.attendreTexte('Journal des mises à jour'); await J.p.keyboard.press('Escape'); await J.pause(400);
+    await J.cliquer('Reprendre la garde'); await J.pause(700); let q = await titre(); vrai(q.la && q.attend && q.barre && !q.camp, 'barre d’attente : ' + JSON.stringify(q)); vrai(!(await J.voit('Reprendre la garde')), 'bouton remplacé par la barre'); await J.attendreTexte('Les gardes prennent leur poste…');
+    await J.taille(1000, 700); await J.pause(500); q = await titre(); vrai(q.la && q.attend && q.barre, 'attente gardée après un redimensionnement'); await J.attendreTexte('Les gardes prennent leur poste…');
+    await J.cliquer('Guide'); await J.pause(600); vrai((await titre()).menu, 'guide consultable pendant l’attente'); lent = false; retenus.splice(0).forEach((r) => r.continue()); await J.pause(3500); q = await titre(); vrai(q.la && q.menu && !q.camp, 'la lecture n’est pas interrompue'); await J.p.keyboard.press('Escape');
+    await J.scene('Ui'); egal(await J.ev(() => [...window.jeu.anims.anims.keys()].filter((k) => k.startsWith('fx:')).length), 42, 'animations des effets'); await combattre(J); await J.avancer(6); egal((await titre()).attend, false, 'attente terminée'); await ferme(J);
+  },
+  async effets_non_recus(b) {
+    let coupe = true; const J = await ouvrir(b, { save: avancee(), route: (p) => p.route(/fx\/(fireball|hit)\./, (r) => (coupe ? r.abort() : r.continue())) });
+    await J.cliquer('Reprendre la garde'); await J.p.getByRole('button', { name: 'Réessayer' }).waitFor({ timeout: 60000 }); vrai(!(await J.ev(() => window.jeu.scene.isActive('Ui'))), 'pas de camp sans les effets');
+    await J.p.getByRole('button', { name: 'Réessayer' }).click(); await J.p.getByRole('button', { name: 'Réessayer' }).waitFor({ timeout: 60000 }); coupe = false; await J.p.getByRole('button', { name: 'Réessayer' }).click();
+    await J.scene('Ui'); await combattre(J); await J.avancer(6); J.erreurs.splice(0, 1e9, ...J.erreurs.filter((e) => !/Failed to load resource|Failed to process file|Fichiers non chargés/.test(e))); await ferme(J);
+  },
+  /** un écran rapide affiche une image sur deux ; à 100 images par seconde et moins, aucune n'est perdue */
+  async cadence(b) {
+    const J = await ouvrir(b, { save: avancee() }), r = await J.ev(() => { const L = window.jeu.loop, f = L.callback, o = {}; L.raf.stop(); for (const hz of [30, 60, 75, 90, 100, 120, 144, 240]) { let n = 0, t = L.lastTime + 1000; L.callback = () => n++; for (let i = 0; i < hz * 4; i++) L.step((t += 1000 / hz) + (i % 3 - 1) * 0.2); o[hz] = Math.round(n / 4); } L.callback = f; return o; });
+    for (const [hz, n] of [[30, 30], [60, 60], [75, 75], [90, 90], [100, 100], [120, 60], [144, 72], [240, 80]]) egal(r[hz], n, `images par seconde sur un écran à ${hz}`); await ferme(J);
+  },
+  /** nombres de bataille : justes à l'arrêt, redessinés seulement quand ils changent, et chaque chiffre envolé retourne à la réserve */
+  async nombres_de_bataille(b) {
+    const J = await ouvrir(b, { save: avancee() }); await J.entrer(); await combattre(J); await J.pause(1500);
+    const r = await J.ev(jeu(`return new Promise((ok) => { const S = Object.getPrototypeOf(u.hud.sk[0].mana.style), f = S.update, o = { n: 0, images: 0, couleurs: [] }; b.step = () => {}; b.mana = 0; b.hp = b.army.castleHp * 0.5; u.events.on('update', () => { o.images++; if (o.images === 20) { o.couleurs.push(u.hud.sk.map((k) => k.mana.style.color).join()); o.vie = u.hud.hp.label.text; o.mana = u.hud.mana.label.text; S.update = function (...a) { o.n++; return f.apply(this, a); }; } if (o.images === 60) { S.update = f; b.mana = b.army.mana; } if (o.images === 80) { o.couleurs.push(u.hud.sk.map((k) => k.mana.style.color).join()); o.plein = u.hud.mana.label.text; o.max = Math.floor(b.army.mana); } if (o.images === 90) { for (let i = 0; i < 60; i++) g.fx.number(900, 500, i, i % 2 ? 'dmg' : 'crit'); g.fx.update(100); const q = g.fx.flying.at(-1); o.vol = [g.fx.flying.length, q.t.y < 500]; } if (o.images > 90 && !g.fx.flying.length) { o.reserve = g.fx.nums.length; o.visibles = g.fx.nums.filter((t) => t.visible).length; ok(o); } }); });`));
+    const n = r.couleurs[0].split(',').length; egal(r.couleurs[0], Array(n).fill('#ff9a8a').join(), 'mana insuffisant en rouge'); egal(r.couleurs[1], Array(n).fill('#9fdcff').join(), 'mana suffisant en bleu'); egal(r.n, 0, 'textes redessinés sans raison'); vrai(/^0 \//.test(r.mana), 'mana vide : ' + r.mana); egal(r.plein, `${r.max} / ${r.max}`, 'mana plein');
+    vrai(r.vol[0] >= 60 && r.vol[1], 'chiffres en vol'); vrai(r.reserve >= 60, 'chiffres recyclés'); egal(r.visibles, 0, 'chiffres restés à l’écran'); await ferme(J);
+  },
+  /** sans les effets complets : images des menus rendues pendant le combat, puis retrouvées ; moins de chiffres à la fois */
+  async effets_reduits(b) {
+    const images = (J) => J.ev(() => { const k = window.jeu.textures.getTextureKeys(); return [k.filter((q) => q.startsWith('p:')).length, k.filter((q) => /^(card|b|th):|^map$/.test(q)).length]; });
+    for (const quality of ['haute', 'legere']) { const lite = quality === 'legere', J = await ouvrir(b, { save: avancee({ settings: { ...partie().settings, quality } }) }); await J.entrer();
+      for (const m of ['Héros', 'Colonies']) { await J.cliquer(m); await J.quand(() => !!window.jeu.scene.getScene('Ui').menu, null, 60000); await J.pause(300); await J.p.keyboard.press('Escape'); await J.pause(400); } const avant = await images(J); egal(avant[0], 68, 'portraits chargés'); await combattre(J); await J.pause(400); const pendant = await images(J);
+      egal(pendant.join(), lite ? '5,0' : avant.join(), `images des menus pendant le combat (${quality})`); egal(await J.ev(jeu("g.fx.flying.length = 0; for (let i = 0; i < 80; i++) g.fx.number(900, 500, 5); const n = g.fx.flying.length; g.fx.number(900, 500, 5, 'crit'); g.fx.number(900, 500, 5, 'heal'); return [n, g.fx.flying.length - n].join();")), lite ? '24,2' : '80,2', `chiffres à la fois (${quality})`);
+      await J.p.keyboard.press('p'); await J.cliquer('Abandonner la vague'); await J.attendreTexte('Combattre'); await J.pause(900); await J.cliquer('Héros'); await J.quand(() => !!window.jeu.scene.getScene('Ui').menu, null, 60000); await J.pause(500); egal((await images(J))[0], 68, 'portraits revenus'); await J.p.keyboard.press('Escape'); await J.pause(500);
+      if (lite) { await combattre(J); await J.p.keyboard.press('p'); await J.cliquer('Abandonner la vague'); await J.cliquer('Paramètres'); await J.cliquer('Recommencer à zéro'); await J.cliquer('Tout effacer'); await J.attendreTexte('Défendre le rempart'); egal((await images(J)).join(), '5,0', 'affiche du titre intacte'); await J.entrer(); await J.attendreTexte('Combattre'); }
+      await ferme(J); }
+  },
   async sans_webgl(b) {
     const J = await ouvrir(b, { attendre: false, init: () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; } });
     await J.p.getByText(/n’affiche pas le WebGL/).waitFor({ timeout: 20000 }); await ferme(J);

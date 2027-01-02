@@ -7,7 +7,7 @@ import type { BossDef } from '../../data/types';
 import { bus } from '../../core/events';
 import { S, save } from '../../systems/save';
 import { dec, full, num } from '../../utils/format';
-import { Bar, Box, Button, fit, icon, img, inside, phone, slice, title, txt } from '../components/kit';
+import { Bar, Box, Button, fit, icon, img, inside, phone, SAY, slice, title, txt } from '../components/kit';
 import { spellTip, tip, tipZone } from '../tips';
 
 interface SkillBtn {
@@ -42,6 +42,7 @@ export class BattleHud {
   private sk: SkillBtn[] = [];
   private bossBox?: { c: Box; b: Bar; e: Enemy };
   private opts: Box;
+  private said = 0;
   constructor(
     private s: Phaser.Scene,
     private b: Battle,
@@ -213,9 +214,11 @@ export class BattleHud {
     const b = this.b;
     if (!this.box.visible) return;
     const mx = b.army.castleHp,
-      h = Math.max(0, b.hp);
-    this.hp.set(h / mx, this.life(h, mx) + (b.shield > 0 ? '  +' + num(b.shield) : ''));
-    this.mana.set(b.mana / b.army.mana, `${Math.floor(b.mana)} / ${Math.floor(b.army.mana)}`);
+      h = Math.max(0, b.hp),
+      say = this.s.time.now - this.said >= SAY;
+    if (say) this.said = this.s.time.now;
+    this.hp.set(h / mx, say ? this.life(h, mx) + (b.shield > 0 ? '  +' + num(b.shield) : '') : undefined);
+    this.mana.set(b.mana / b.army.mana, say ? `${Math.floor(b.mana)} / ${Math.floor(b.army.mana)}` : undefined);
     this.prog.set(b.total ? Math.min(1, b.killed / b.total) : 0);
     for (const k of this.sk) {
       const r = k.h.skillCd / k.h.st.cd,
@@ -232,17 +235,19 @@ export class BattleHud {
             ? dec(k.h.skillCd, 1)
             : String(Math.ceil(k.h.skillCd))
           : '';
-      if (k.cd.text !== t) k.cd.setText(t);
+      if (k.cd.text !== t && (say || !t)) k.cd.setText(t);
       k.glow.setVisible(ok);
       if (ok) k.glow.setAlpha(0.65 + 0.35 * Math.sin(this.s.time.now / 180));
       if (ok && !k.was) this.s.tweens.add({ targets: k.c, scale: 1.1, duration: 110, yoyo: true });
       k.was = ok;
       if (k.hp) k.hp.displayWidth = Math.max(0.1, k.hp.getData('w') * Math.max(0, k.h.hp / k.h.maxHp));
-      k.mana.setColor(b.mana >= k.h.st.def.skill.mana ? '#9fdcff' : '#ff9a8a');
+      // `setColor` redessine le texte même si la couleur reste la même
+      const tone = b.mana >= k.h.st.def.skill.mana ? '#9fdcff' : '#ff9a8a';
+      if (k.mana.style.color !== tone) k.mana.setColor(tone);
     }
     const q = this.bossBox;
     if (q) {
-      q.b.set(q.e.hp / q.e.maxHp, `${num(Math.max(0, q.e.hp))} / ${num(q.e.maxHp)}`);
+      q.b.set(q.e.hp / q.e.maxHp, say || q.e.dead ? `${num(Math.max(0, q.e.hp))} / ${num(q.e.maxHp)}` : undefined);
       if (q.e.dead) {
         this.bossBox = undefined;
         this.s.tweens.add({ targets: q.c, alpha: 0, delay: 500, duration: 400, onComplete: () => q.c.destroy() });

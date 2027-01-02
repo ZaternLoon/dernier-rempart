@@ -108,8 +108,11 @@ export function loadCore(s: Phaser.Scene) {
   for (const t of ['velvet', 'wood']) image(s, 'tex_' + t, 'ui/tex_' + t);
   if (!s.cache.json.exists('castle')) s.load.json('castle', A + 'castle/castle.json');
   if (!s.cache.bitmapFont.exists('num')) s.load.bitmapFont('num', A + 'ui/num.png', A + 'ui/num.fnt');
-  for (const f of FX) atlas(s, 'fx:' + f, 'fx/' + f);
 }
+/** Effets de combat : un tiers du premier téléchargement. Ils arrivent pendant l'écran-titre, qui n'en montre aucun (voir « Sys »). */
+export const loadFx = (s: Phaser.Scene) => FX.forEach((f) => atlas(s, 'fx:' + f, 'fx/' + f));
+/** Part des effets déjà reçus, de 0 à 1. */
+export const fxReady = (s: Phaser.Scene) => 1 - absent(s, FX.map((f) => 'fx:' + f)).length / FX.length;
 
 /**
  * Rend à la carte graphique ce qui n'est plus affiché : anciens territoires, anciens paliers du château, personnages absents
@@ -125,6 +128,20 @@ export function release(s: Phaser.Scene, envs: string[], tiers: number[], units:
   }
   const idle = T.getTextureKeys().filter((k) => k.startsWith('u:') && !units.has(k.slice(2)));
   for (const k of idle.slice(0, Math.max(0, idle.length + units.size - maxUnits))) freeUnit(s, k.slice(2));
+}
+/**
+ * Rend les illustrations des menus (portraits, fonds de cartes, carte des colonies) : 90 Mo sur la carte graphique, que le combat
+ * n'utilise pas. Elles reviennent à l'ouverture suivante du menu, en une à trois secondes : réservé aux appareils modestes.
+ */
+export function releasePictures(s: Phaser.Scene, keep: string[]) {
+  const shown = new Set<string>();
+  const look = (o: any) => {
+    if (o.texture) shown.add(o.texture.key);
+    o.list?.forEach(look);
+  };
+  s.scene.manager.getScenes(false).forEach((q) => q.children.list.forEach(look));
+  for (const k of s.textures.getTextureKeys())
+    if ((/^(p|card|b|th):/.test(k) || k === 'map') && !shown.has(k) && !keep.includes(k.slice(2))) s.textures.remove(k);
 }
 /** Rend la mémoire d'un personnage que plus rien n'affiche. */
 export function freeUnit(s: Phaser.Scene, id: string) {
