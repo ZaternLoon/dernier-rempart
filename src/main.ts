@@ -6,6 +6,7 @@ import { Game } from './scenes/game';
 import { Ui } from './scenes/ui';
 import { notice } from './ui/components/notice';
 import { bus } from './core/events';
+import { searching } from './ui/components/search';
 import { invite } from './app/invite';
 import { worker } from './app/worker';
 import './style.css';
@@ -50,8 +51,8 @@ function start() {
   const fit = () => {
     clearTimeout(t);
     t = window.setTimeout(() => {
-      // le clavier du téléphone réduit la fenêtre pendant la saisie d'un code : on attend qu'il se referme
-      if (document.getElementById('code')) return fit();
+      // le clavier du téléphone réduit la fenêtre pendant la saisie d'un code ou d'une recherche : on attend qu'il se referme
+      if (document.getElementById('code') || searching()) return fit();
       const w = width();
       if (w !== game.scale.width) game.scale.setGameSize(w, VIEW_H);
       game.scale.refresh();
@@ -71,7 +72,7 @@ function start() {
 document.addEventListener(
   'touchmove',
   (e) => {
-    if (!(e.target as Element).closest?.('#code')) e.preventDefault();
+    if (!(e.target as Element).closest?.('#code, #cherche')) e.preventDefault();
   },
   { passive: false },
 );

@@ -1,0 +1,847 @@
+import {
+  CAPS,
+  FIGHT,
+  MELEE_REACH,
+  RARITY_MULT,
+  RULES,
+  SIDE_BLOW,
+  SKILL_MAX,
+  STAR_MAX,
+  STAR_STEP,
+  SYNERGY,
+  SYNERGY_NEED,
+  TIER_LEVELS,
+  TIER_SLOTS,
+  heroCost,
+  heroDmg,
+  heroHp,
+  heroStarCost,
+  skillCost,
+  skillMult,
+} from '../../config/balance';
+import { BOSSES, ENEMIES } from '../../data/enemies';
+import { equipValue } from '../../data/equipment';
+import { CLASS_INFO, ELEMENT, HERO, HEROES, RARITY } from '../../data/heroes';
+import type { Cost, Element, HeroClass, HeroDef, PassiveId, Rarity, SkillKind } from '../../data/types';
+import { S } from '../../systems/save';
+import {
+  AREA,
+  BLOWS,
+  BOUNCE,
+  CLOUD,
+  GUARD,
+  HASTE_TIME,
+  LITANY,
+  RAIN,
+  RALLY,
+  SHURIKEN_PIERCE,
+  SLOWING,
+  passiveNotes,
+  spellNotes,
+  spellText,
+} from '../../systems/spells';
+import { heroAvailable, heroStats, slotCount, squad, synergies } from '../../systems/stats';
+import { dec, full } from '../../utils/format';
+import { Block, Page, Param, Row, calc, cards, go, h, ic, kv, note, p, table, ul, when, you } from '../types';
+import { BAD, GOOD, n, pc, plural, price } from '../words';
+
+const sec = (v: number) => `${full(() => dec(v, 1))} s`;
+const link = (l: { id: string }[], k: string) => l.map((q) => `[[${k}:${q.id}]]`).join(', ');
+const ALL = [...ENEMIES, ...BOSSES];
+const CLASSES = Object.keys(CLASS_INFO) as HeroClass[];
+const sum = (a: Cost, b: Cost): Cost => {
+  const o: Cost = { ...a };
+  for (const k of Object.keys(b) as (keyof Cost)[]) o[k] = (o[k] ?? 0) + (b[k] ?? 0);
+  return o;
+};
+
+/** Comment agit chaque sort : ce que son texte court et ses chiffres ne disent pas. */
+export const SPELL: Record<SkillKind, () => string[]> = {
+  bulwark: () => [
+    'Le bouclier encaisse tout ce que le château devrait subir, jusqu’à épuisement.',
+    'Il grandit avec la vie maximale du château et avec le niveau du sort.',
+    'Relancé trop tôt, il ne s’ajoute pas à l’ancien : le plus grand des deux reste.',
+  ],
+  dash: () => ['Le trajet va jusqu’au groupe le plus serré, et un peu au-delà. Tout ce qui s’y trouve est touché une fois.'],
+  taunt: () => [
+    `L’explosion couvre ${AREA.taunt} points autour de Godefroy.`,
+    `Pendant ${sec(GUARD.time)}, les ennemis proches l’attaquent en priorité.`,
+  ],
+  pierce: () => [
+    'L’onde part de Kenji et traverse tout l’écran vers la droite. Les ennemis restés derrière ne sont pas touchés.',
+  ],
+  arrowRain: () => [
+    `Les flèches tombent du ciel, sur des ennemis tirés au hasard, pendant ${sec(RAIN.arrowRain)}.`,
+    `Chacune blesse tout ce qui est à moins de ${AREA.arrowRain} points.`,
+    'Plus les ennemis sont serrés, plus chaque flèche en touche.',
+  ],
+  volley: () => [
+    'Chaque carreau traverse tous les ennemis de sa ligne.',
+    'Le meilleur sort du début contre les ennemis en armure.',
+  ],
+  iceRain: () => [
+    `Les traits tombent sur des ennemis tirés au hasard. Chacun touche tout à moins de ${AREA.iceRain} points.`,
+    `Les ennemis touchés perdent ${pc(SLOWING.iceRain.k)} de vitesse pendant ${sec(SLOWING.iceRain.time)}, boss compris.`,
+  ],
+  fireRain: () => [
+    `Les flèches tombent sur des ennemis tirés au hasard. Chacune explose sur ${AREA.fireRain} points.`,
+    'Chaque explosion enflamme aussi ce qu’elle touche.',
+  ],
+  fireball: () => [
+    `Le météore vise le groupe le plus serré et explose sur ${AREA.fireball} points, en repoussant les ennemis.`,
+    'Il enflamme tout ce qu’il touche.',
+  ],
+  freeze: () => ['Tous les ennemis à l’écran sont gelés. Le gel les touche avant la blessure : elle profite déjà du bonus.'],
+  chain: () => [
+    `L’éclair va d’un ennemi à l’autre, du plus avancé au plus lointain, puis recommence. Chaque bond garde ${pc(BOUNCE)} de la force du précédent.`,
+    'Le nombre de bonds dépend du nombre d’ennemis : quatre au moins, douze au plus.',
+    'Contre une seule cible, il la frappe plusieurs fois.',
+  ],
+  arcaneBlast: () => [
+    `Attire d’abord les ennemis à moins de ${AREA.pull} points, puis explose sur ${AREA.arcaneBlast} points.`,
+    'Les boss ne sont pas attirés.',
+  ],
+  whirlwind: () => [
+    `Touche tout à moins de ${AREA.whirlwind} points, ${BLOWS.whirlwind.n} fois en deux secondes. Brunhart peut avancer pendant ce temps.`,
+  ],
+  frenzy: () => ['Seule Ragna en profite. Le soin compte pour chaque coup porté, même sur une seule cible.'],
+  quake: () => [
+    `L’onde frappe devant Maruk, sur ${AREA.quake} points, et repousse les ennemis. Un boss n’est ni repoussé ni étourdi.`,
+  ],
+  execute: () => ['La cible est l’ennemi qui a le plus de vie au moment du sort, où qu’il soit à l’écran.'],
+  poison: () => [
+    `Le nuage couvre ${AREA.poison * 2} points de large, sur le groupe le plus serré, pendant ${CLOUD.time} s.`,
+    `Tant qu’ils y restent, les ennemis perdent ${pc(SLOWING.poison.k)} de vitesse, boss compris.`,
+    `Le poison continue ${CLOUD.after} s après la sortie du nuage.`,
+  ],
+  shurikens: () => [`Les shurikens partent à toutes les hauteurs. Chacun traverse jusqu’à ${SHURIKEN_PIERCE} ennemis.`],
+  summonWolves: () => ['Les loups courent loin devant et mordent vite. Détail : [[invocations]].'],
+  summonSpirits: () => ['Chaque esprit poursuit un ennemi tiré au hasard.', 'Ils profitent de tous les bonus d’invocation.'],
+  summonGolem: () => ['Le golem encaisse beaucoup : il retient les ennemis loin du mur. Détail : [[invocations]].'],
+  heal: () => [
+    'Le soin est immédiat. Il compte sur la vie **maximale**, pas sur ce qui reste.',
+    'Les héros tombés ne sont pas soignés.',
+  ],
+  regen: () => [
+    'La réparation est étalée, et commence aussitôt.',
+    `Pendant ${LITANY.time} s, tout ce que le château subit baisse de ${pc(LITANY.guard)}.`,
+    'À lancer **avant** les gros coups, plutôt qu’après.',
+  ],
+  haste: () => [
+    `Héros, archers, baliste, canon et invocations accélèrent pendant ${HASTE_TIME} s.`,
+    'Le recharger plus vite ne cumule pas deux effets : le plus fort compte.',
+  ],
+  hammer: () => [
+    `Le marteau tombe sur le groupe le plus serré et explose sur ${AREA.hammer} points.`,
+    'Le soin du château est le même quel que soit le nombre d’ennemis touchés.',
+  ],
+  judgement: () => [
+    'Chaque ennemi à l’écran reçoit sa propre colonne. Le sort est aussi fort contre dix ennemis que contre un seul.',
+  ],
+  summonDead: () => ['Cinq squelettes alliés forment une ligne devant le mur. Détail : [[invocations]].'],
+  drain: () => ['Chaque ennemi touché rend de la vie au château : plus ils sont nombreux, plus le soin est grand.'],
+  spear: () => ['La lance traverse tout l’écran devant Sigrun. Redoutable contre un boss, avec son passif.'],
+  dragonBreath: () => ['Le souffle avance avec Drakonis et touche tout ce qui est devant, jusqu’au bord de l’écran.'],
+  kingStrike: () => [
+    'Les ondes partent d’Arthéon et avancent vers la droite. Un ennemi peut en recevoir deux.',
+    `Toute l’armée gagne ${pc(RALLY.k)} de cadence pendant ${RALLY.time} s.`,
+  ],
+  starfall: () => [`Les étoiles tombent sur des ennemis tirés au hasard. Chacune explose sur ${AREA.starfall} points.`],
+  thunder: () => [
+    'Chaque ennemi à l’écran est foudroyé trois fois. Le sort est aussi fort contre dix ennemis que contre un seul.',
+  ],
+};
+
+/** Portée d'un passif : qui en profite. */
+export const PASSIVE: Record<PassiveId, string> = {
+  goldBonus: 'Ajoute de l’or en bataille : ennemis, primes de vague et garnison pendant votre absence.',
+  castleHp: 'Augmente la vie maximale du château, donc aussi le bouclier et les soins.',
+  allDmg: 'Augmente les dégâts des héros, des archers et des machines.',
+  archerRate: 'Les archers du rempart tirent plus vite. Les héros archers ne sont pas concernés.',
+  mana: 'Augmente la réserve de mana commune.',
+  crit: 'Augmente les chances de critique des héros, des archers et des machines.',
+  slow: 'Chaque coup ralentit l’ennemi, sort compris.',
+  burn: 'Chaque coup enflamme l’ennemi.',
+  poisonHit: 'Chaque coup empoisonne l’ennemi.',
+  bossDmg: 'Augmente les dégâts de toute l’armée contre les boss.',
+  regen: 'Le château se répare pendant la bataille.',
+  armorBreak: 'Les coups physiques de toute l’armée percent mieux l’armure.',
+  rate: 'Accélère héros, archers, machines et invocations.',
+  summonPower: 'Renforce toutes les invocations, y compris celles des autres héros.',
+  critDmg: 'Les coups critiques de toute l’armée font plus de dégâts.',
+  xp: '',
+};
+
+/** Attaque de base, en mots. */
+function attack(d: HeroDef): string[] {
+  const o: string[] = [];
+  if (d.role === 'melee') {
+    o.push(`Se bat au sol, devant la porte. Peut être blessé, et revient ${FIGHT.fallen} secondes après être tombé.`);
+    if (d.aoe)
+      o.push(`Ses coups sont larges : les ennemis à moins de ${d.aoe} points de sa cible subissent ${pc(SIDE_BLOW)} des dégâts.`);
+    o.push(`Ne touche pas les ennemis qui volent au-dessus de ${MELEE_REACH} points, sauf avec son sort.`);
+  } else {
+    o.push('Tire depuis les tours, sur toute la largeur du champ de bataille. Rien ne peut l’atteindre.');
+    if ((d.multi ?? 1) > 1) o.push(`Lance ${d.multi} projectiles à chaque attaque, sur des ennemis différents quand il y en a.`);
+    if (d.pierce) o.push(`Ses projectiles traversent jusqu’à ${d.pierce} ennemis en ligne.`);
+    if (d.aoe) o.push(`Ses tirs explosent sur ${d.aoe} points.`);
+  }
+  return o;
+}
+/** À quoi sert ce héros : une idée par héros, tirée de ses chiffres. */
+const HINT: Record<string, string> = {
+  aldric: 'Gardez son bouclier pour l’arrivée du boss ou pour l’alerte « Le rempart va céder ! ».',
+  isaure: 'Son passif sert à toute l’armée : plus vous avez de tirs rapides, plus il rapporte.',
+  godefroy: 'Le plus solide des héros épiques : il attire les coups pendant que les tours tirent.',
+  kenji: 'À associer à des chances de critique : Isaure, Ombre ou deux assassins.',
+  elwyn: 'Utile du début à la fin si vos archers sont votre force principale.',
+  gaspard: 'Indispensable contre Gorrak, à la vague 10, qui porte une armure.',
+  maelys: 'Ralentir les ennemis, c’est donner plus de temps à toute l’armée.',
+  pyra: 'Le feu empêche les trolls et les sylvains de se régénérer.',
+  ignis: 'Attendez que les ennemis se regroupent devant le mur avant de lancer le météore.',
+  nivea: 'Lancez son gel juste avant vos plus gros sorts : les ennemis gelés encaissent davantage.',
+  voltar: 'Ses éclairs partent par deux, et son passif aide tous les lanceurs de sorts.',
+  mirabel: 'Son sort regroupe les ennemis : enchaînez aussitôt avec un autre sort de zone.',
+  brunhart: 'À garder en place quand vous rejouez des vagues pour l’or.',
+  ragna: 'Sa frénésie vaut mieux contre un ennemi solide que contre une petite bande.',
+  koru: 'Son étourdissement donne du répit au mur : gardez-le pour le moment où les ennemis s’y pressent.',
+  ombre: 'Achève les trolls et les golems. Attendez qu’ils soient bien blessés : son sort les tue alors net.',
+  vipere: 'Le nuage est bien plus efficace devant le mur, là où les ennemis s’arrêtent.',
+  kage: 'Le seul assassin à l’abri dans les tours : la synergie sans le risque.',
+  sylvan: 'Les loups interceptent les ennemis avant le mur, et la réparation compte toute la bataille.',
+  zahra: 'À placer avec d’autres invocateurs : son passif les renforce tous.',
+  gromm: 'Son golem retient les ennemis et son passif perce les armures : un héros pour deux problèmes.',
+  celeste: 'Le soin le plus fiable : gardez toujours de quoi payer son sort en mana.',
+  anselme: 'Lancez la litanie quand les ennemis arrivent au mur, pas quand il s’écroule.',
+  fauvel: 'Plus votre armée est forte, plus son chant rapporte. Lancez-le avec les sorts d’attaque prêts.',
+  auguste: 'Attaque et soin dans le même sort : un bon choix quand il ne reste qu’un poste.',
+  seraphine: 'Deux paladins suffisent à protéger le château : Auguste et Séraphine.',
+  mortis: 'Son bonus d’or est le plus grand de tous les héros.',
+  morwen: 'Contre une foule, son sort peut rendre la plus grande partie du château.',
+  sigrun: 'À réserver aux vagues de boss si vous manquez de postes.',
+  drakonis: 'Peu efficace contre les ennemis qui résistent au feu : regardez la vague avant de le placer.',
+  artheon: 'Son passif et sa cadence profitent à tous : il vaut plus que ses seuls dégâts.',
+  astraea: 'Le plus grand bonus de mana, et un sort qui couvre tout le champ de bataille.',
+  odrak: 'Le plus fort contre les boss, du passif au sort.',
+};
+
+/** Curseurs communs aux simulateurs de héros. */
+const level = (v: number): Param => ({ label: 'Niveau', min: 1, max: 300, value: v, steps: [1, 10] });
+const starsParam = (v: number): Param => ({ label: 'Étoiles', min: 0, max: STAR_MAX, value: v });
+const skillParam = (v: number): Param => ({ label: 'Niveau du sort', min: 1, max: SKILL_MAX, value: v, steps: [1, 10] });
+
+const heroPage = (d: HeroDef): Page => ({
+  id: 'hero:' + d.id,
+  name: d.name,
+  pic: { atlas: 'faces', frame: d.id, slot: d.rarity },
+  sub: d.title,
+  words: `héros ${CLASS_INFO[d.cls].name} ${RARITY[d.rarity].name} ${ELEMENT[d.element].name} ${d.skill.name} ${d.role === 'melee' ? 'mêlée sol' : 'distance tour'}`,
+  group: CLASS_INFO[d.cls].name,
+  blocks: () => {
+    const st = S().heroes[d.id],
+      hs = heroStats(d.id),
+      mates = HEROES.filter((q) => q.cls === d.cls && q !== d),
+      good = ALL.filter((e) => e.weak === d.element),
+      bad = ALL.filter((e) => e.resist === d.element),
+      on = S().slots.slice(0, slotCount()).includes(d.id);
+    return [
+      {
+        k: 'art',
+        hero: d.id,
+        l: [
+          ['Classe', `[[cls:${d.cls}]]`],
+          ['Rareté', `[[raretes|${RARITY[d.rarity].name}]]`],
+          ['Élément', `[[elem:${d.element}]]`],
+          ['Place', d.role === 'melee' ? '[[heros-combat#sol|Au sol]]' : '[[heros-combat#tours|Dans les tours]]'],
+          ['Disponible', d.unlockWave <= 1 ? 'Dès le début' : `Vague ${d.unlockWave - 1} gagnée`],
+          ['Prix', price(d.cost)],
+        ],
+      },
+      p(`« ${d.lore} »`),
+      you(
+        ...((st
+          ? [
+              ['Recruté', on ? 'Oui, en poste' : 'Oui, sans poste', GOOD],
+              ['Niveau', `${st.lvl}, ${plural(st.stars, 'étoile')}, sort niveau ${st.skill}`],
+            ]
+          : [
+              [
+                'Recruté',
+                heroAvailable(d) ? 'Pas encore : disponible dès maintenant' : `Pas encore : gagnez la vague ${d.unlockWave - 1}`,
+                BAD,
+              ],
+            ]) as Row[]),
+        ['Dégâts', n(hs.dmg)],
+        ['Cadence', `${full(() => dec(hs.rate, 2))} attaque${hs.rate >= 2 ? 's' : ''} par seconde`],
+        ...((d.role === 'melee' ? [['Vie', n(hs.hp)]] : []) as Row[]),
+        ['Critique', `${pc(hs.crit)}, pour ${pc(hs.critDmg)} des dégâts`],
+        ['Puissance', n(hs.power)],
+      ),
+      go('heros', st ? 'Ouvrir sa fiche' : 'Ouvrir le menu Héros', d.id),
+      note(HINT[d.id]),
+
+      h('Attaque', 'attaque', 'arms'),
+      ul(...attack(d)),
+      { k: 'stage', unit: d.id, env: 'prairie' },
+
+      h(`Sort : ${d.skill.name}`, 'sort', 'book'),
+      p(d.skill.desc),
+      kv([
+        ['Prix', `${d.skill.mana} de [[mana]]`],
+        ['Recharge', st ? `${sec(hs.cd)} chez vous` : sec(hs.cd)],
+        ['Effet chez vous', full(() => spellText(hs))],
+      ]),
+      ul(...full(() => spellNotes(hs)), ...SPELL[d.skill.kind]()),
+
+      h('Passif', 'passif', 'up_hero'),
+      p(`**${d.passive}.** ${PASSIVE[d.passiveId]}`),
+      ...when(passiveNotes(hs).length, ul(...passiveNotes(hs))),
+      p('Un passif n’agit que si le héros est **en poste** sur le château. Il ne dépend ni de son niveau ni de ses étoiles.'),
+
+      h('Contre qui ?', 'contre', 'boss'),
+      kv([
+        ['Efficace contre', good.length ? link(good, 'foe') : 'Aucun ennemi n’y est faible', GOOD],
+        ['Peu efficace contre', bad.length ? link(bad, 'foe') : 'Aucun ennemi n’y résiste', BAD],
+      ]),
+
+      h('Synergie', 'synergie', CLASS_INFO[d.cls].icon),
+      p(`${CLASS_INFO[d.cls].synergy}. Avec : ${link(mates, 'hero')}.`),
+
+      h('Simulateur', 'simulateur', 'stats'),
+      p('Vos améliorations, talents, synergies et l’équipement du héros sont comptés.'),
+      calc([level(st?.lvl ?? 1), starsParam(st?.stars ?? 0), skillParam(st?.skill ?? 1)], ([l, e, k]) => {
+        const q = heroStats(d.id, undefined, 0, 0, { lvl: l, stars: e, skill: k }),
+          from = st?.lvl ?? 1,
+          sfrom = st?.skill ?? 1;
+        let cost: Cost = {};
+        for (let i = from; i < l; i++) cost = sum(cost, heroCost(i, d.rarity));
+        for (let i = st?.stars ?? 0; i < e; i++) cost = sum(cost, heroStarCost(i, d.rarity));
+        for (let i = sfrom; i < k; i++) cost = sum(cost, skillCost(i, d.rarity));
+        return [
+          kv([
+            ['Dégâts', n(q.dmg)],
+            ...((d.role === 'melee' ? [['Vie', n(q.hp)]] : []) as Row[]),
+            [d.skill.name, full(() => spellText(q))],
+            ['Puissance', n(q.power)],
+            ['Prix total depuis votre niveau', Object.keys(cost).length ? price(cost) : 'Rien'],
+          ]),
+          ...when(
+            e > 0 && l < e * STAR_STEP,
+            note(`Dans le jeu, ${plural(e, 'étoile')} demande d’abord le niveau ${e * STAR_STEP}.`, 'lock'),
+          ),
+        ];
+      }),
+    ];
+  },
+});
+
+export const HEROES_PAGES: Page[] = [
+  {
+    id: 'recruter',
+    name: 'Recruter des héros',
+    pic: ic('helmet'),
+    sub: 'Qui, quand, et à quel prix.',
+    words: 'acheter débloquer nouveau héros liste prix',
+    blocks: () => [
+      p(
+        'Le menu **Héros** les montre tous. Un héros devient disponible quand vous avez repoussé la vague qui précède la sienne. Il reste alors à le payer, une seule fois : il est à vous pour toujours.',
+      ),
+      you(['Héros recrutés', `${Object.keys(S().heroes).length} / ${HEROES.length}`]),
+      table(
+        ['Héros', 'Classe', 'Après la vague', 'Prix'],
+        [...HEROES]
+          .sort((a, b) => a.unlockWave - b.unlockWave)
+          .map((d) => [
+            `[[hero:${d.id}]]`,
+            CLASS_INFO[d.cls].name,
+            d.unlockWave <= 1 ? 'Départ' : String(d.unlockWave - 1),
+            S().heroes[d.id] ? 'Recruté' : price(d.cost),
+          ]),
+        [0.24, 0.24, 0.18, 0.34],
+      ),
+      ul(
+        'Un héros recruté prend tout de suite un poste libre, s’il y en a un.',
+        'Un héros sans poste ne se bat pas, et son passif ne compte pas.',
+      ),
+      go('heros', 'Ouvrir le menu Héros'),
+    ],
+  },
+  {
+    id: 'placer',
+    name: 'Placer ses héros',
+    pic: ic('up_tower'),
+    sub: 'Les postes de garde du château.',
+    words: 'poste slot emplacement équipe formation retirer remplacer changer',
+    blocks: () => [
+      you(
+        ['Postes occupés', `${squad().length} / ${slotCount()}`],
+        [
+          'Synergies actives',
+          synergies()
+            .map((c) => `[[cls:${c}]]`)
+            .join(', ') || 'Aucune',
+        ],
+      ),
+      h('Depuis le château'),
+      p(
+        'Touchez un poste. La liste de vos héros s’ouvre : touchez celui que vous voulez y mettre. S’il est déjà ailleurs, les deux échangent leurs places.',
+      ),
+      h('Depuis la fiche d’un héros'),
+      p('« Placer sur le château » l’envoie au premier poste libre. Si tout est plein, touchez ensuite le poste à remplacer.'),
+      h('Combien de postes ?'),
+      table(
+        ['Niveau du château', 'Postes'],
+        TIER_LEVELS.filter((_, i) => !i || TIER_SLOTS[i] !== TIER_SLOTS[i - 1]).map((l) => [
+          `${l}`,
+          String(TIER_SLOTS[TIER_LEVELS.indexOf(l)]),
+        ]),
+        [0.6, 0.4],
+      ),
+      h('L’ordre compte-t-il ?'),
+      ul(
+        'Pour se battre, non : les héros de mêlée descendent, les autres tirent partout.',
+        'Pour les sorts, oui : leurs cases suivent l’ordre des postes, et les [[sorts-auto|sorts automatiques]] aussi.',
+      ),
+      h('Bien choisir'),
+      ul(
+        'Deux héros d’une même classe activent une [[synergies|synergie]].',
+        'Gardez au moins un héros au sol pour retenir les ennemis, et un soin.',
+        'Regardez les [[faiblesses]] de la prochaine vague.',
+      ),
+    ],
+  },
+  {
+    id: 'niveaux',
+    name: 'Monter de niveau',
+    pic: ic('xp'),
+    sub: 'Plus de dégâts et plus de vie, contre de l’or.',
+    words: 'xp expérience améliorer héros niveau maximum',
+    blocks: () => [
+      p(
+        'Les héros ne gagnent pas d’expérience au combat. Un niveau s’achète avec de l’[[res:gold|or]], et il n’y a **pas de niveau maximum**.',
+      ),
+      ul(
+        'Maintenez le bouton pour acheter en série.',
+        'Le prix dépend de la rareté : un héros rare coûte plus cher, mais frappe plus fort.',
+      ),
+      calc(
+        [
+          { label: 'Rareté', options: Object.values(RARITY).map((r) => r.name), value: 0 },
+          { ...level(10), label: 'Niveau' } as Param,
+        ],
+        ([r, l]) => {
+          const q = Object.keys(RARITY)[r] as Rarity;
+          let g = 0;
+          for (let i = 1; i < l; i++) g += heroCost(i, q).gold!;
+          return [
+            kv([
+              ['Dégâts, par rapport au niveau 1', `×${full(() => dec(heroDmg(1, l, 0, q) / heroDmg(1, 1, 0, q), 2))}`],
+              ['Vie, par rapport au niveau 1', `×${full(() => dec(heroHp(1, l, 0, q) / heroHp(1, 1, 0, q), 2))}`],
+              [`Prix du niveau ${l + 1}`, price(heroCost(l, q))],
+              ['Total depuis le niveau 1', g ? `${n(g)} or` : 'Rien'],
+            ]),
+          ];
+        },
+      ),
+      cards('etoiles', 'sort-niveaux', 'comparer'),
+    ],
+  },
+  {
+    id: 'etoiles',
+    name: 'Les étoiles',
+    pic: ic('stardust'),
+    sub: 'La promotion des héros, cinq fois au plus.',
+    words: 'promotion promouvoir étoile évolution héros',
+    blocks: () => [
+      p(
+        `Tous les ${STAR_STEP} niveaux, un héros peut être **promu** : il gagne une étoile. Il y en a ${STAR_MAX} au plus. Le bouton est sur sa fiche.`,
+      ),
+      table(
+        ['Étoile', 'Niveau requis', 'Dégâts', 'Vie'],
+        Array.from({ length: STAR_MAX }, (_, i) => [
+          `${i + 1}`,
+          String((i + 1) * STAR_STEP),
+          `+${pc(heroDmg(1, 1, i + 1, 'commun') / heroDmg(1, 1, 0, 'commun') - 1)}`,
+          `+${pc(heroHp(1, 1, i + 1, 'commun') / heroHp(1, 1, 0, 'commun') - 1)}`,
+        ]),
+        [0.2, 0.3, 0.25, 0.25],
+      ),
+      p('Les pourcentages se comptent par rapport au même héros sans étoile.'),
+      h('Le prix, selon la rareté'),
+      table(
+        ['Rareté', ...Array.from({ length: STAR_MAX }, (_, i) => `${i + 1}`)],
+        (Object.keys(RARITY) as Rarity[]).map((r) => [
+          RARITY[r].name,
+          ...Array.from({ length: STAR_MAX }, (_, i) => {
+            const c = heroStarCost(i, r);
+            return `${n(c.stardust!)} / ${n(c.crystals!)}`;
+          }),
+        ]),
+        [0.25, 0.15, 0.15, 0.15, 0.15, 0.15],
+      ),
+      p('Dans chaque case : [[res:stardust]], puis [[res:crystals]].'),
+      note('La poussière d’étoile est rare : promouvez d’abord les héros que vous gardez en poste.', 'stardust'),
+    ],
+  },
+  {
+    id: 'comparer',
+    name: 'Comparer et classer les héros',
+    pic: ic('stats'),
+    sub: 'Deux héros côte à côte, puis tous, à niveau égal.',
+    words: 'meilleur héros classement tier list comparateur puissance',
+    blocks: () => {
+      const own = HEROES.filter((d) => S().heroes[d.id]),
+        names = HEROES.map((d) => d.name),
+        stats = (i: number, l: number, e: number, k: number) =>
+          heroStats(HEROES[i].id, undefined, 0, 0, { lvl: l, stars: e, skill: k });
+      return [
+        h('Face à face', 'face', 'arms'),
+        calc(
+          [
+            { label: 'Premier héros', options: names, value: HEROES.indexOf(own[0]) },
+            { label: 'Second héros', options: names, value: HEROES.indexOf(own[1] ?? HEROES[4]) },
+            level(20),
+            starsParam(2),
+            skillParam(5),
+          ],
+          ([a, b, l, e, k]) => {
+            const x = stats(a, l, e, k),
+              y = stats(b, l, e, k),
+              line = (t: string, f: (q: typeof x) => string): string[] => [t, f(x), f(y)];
+            return [
+              table(
+                ['', `[[hero:${HEROES[a].id}]]`, `[[hero:${HEROES[b].id}]]`],
+                [
+                  line('Puissance', (q) => n(q.power)),
+                  line('Dégâts par coup', (q) => n(q.dmg)),
+                  line('Attaques par seconde', (q) => full(() => dec(q.rate, 2))),
+                  line('Dégâts par seconde', (q) => n(q.dps)),
+                  line('Vie', (q) => (q.def.role === 'melee' ? n(q.hp) : 'À l’abri')),
+                  line('Élément', (q) => `[[elem:${q.def.element}]]`),
+                  line('Sort', (q) => full(() => spellText(q))),
+                  line('Recharge', (q) => sec(q.cd)),
+                  line('Mana', (q) => String(q.def.skill.mana)),
+                ],
+                [0.3, 0.35, 0.35],
+              ),
+            ];
+          },
+        ),
+        h('Le classement', 'classement', 'trophy'),
+        p('Par puissance, tous au même niveau. Vos bonus et leurs équipements actuels sont comptés.'),
+        calc([level(20), starsParam(2), skillParam(5)], ([l, e, k]) => [
+          table(
+            ['Rang', 'Héros', 'Puissance', 'Dégâts par seconde'],
+            HEROES.map((_, i) => stats(i, l, e, k))
+              .sort((a, b) => b.power - a.power)
+              .map((q, i) => [`${i + 1}`, `[[hero:${q.def.id}]]`, n(q.power), n(q.dps)]),
+            [0.14, 0.32, 0.24, 0.3],
+          ),
+        ]),
+        note(
+          'La puissance ne dit pas tout : elle ne compte pas les passifs, les boucliers, les soins, ni le ralentissement des ennemis. Céleste est en bas du classement, et pourtant précieuse.',
+        ),
+      ];
+    },
+  },
+  ...CLASSES.flatMap((c) => HEROES.filter((d) => d.cls === c).map(heroPage)),
+];
+
+// ------------------------------------------------------------------ classes
+const CLASS_TEXT: Record<HeroClass, string> = {
+  guerrier: 'Des combattants au sol qui frappent fort. Ils tiennent la ligne devant la porte.',
+  archer: 'Des tireurs postés dans les tours. Leurs flèches touchent aussi ce qui vole.',
+  mage: 'Des lanceurs de sorts à distance, aux éléments variés. Leurs explosions aiment les foules.',
+  chevalier: 'Des combattants au sol, du mur vivant à la fine lame.',
+  assassin: 'Rapides et précis. Leurs sorts visent une proie ou balaient le terrain.',
+  invocateur: 'Ils font venir des alliés au combat : loups, esprits, golem.',
+  guerisseur: 'Ils soignent, réparent et accélèrent. Peu de dégâts, mais le château tient grâce à eux.',
+  paladin: 'Des combattants au sol, d’élément sacré. Terribles contre les morts-vivants.',
+  necromancien: 'Ils retournent la mort contre l’ennemi, à distance.',
+  legendaire: 'Les derniers arrivés, et les plus forts. Chacun peut renverser une bataille.',
+};
+/** Ce que vaut vraiment la synergie, et sur quoi elle porte. */
+export const SYN_TEXT: Record<HeroClass, () => string> = {
+  guerrier: () =>
+    `+${pc(SYNERGY.guerrier)} de dégâts pour **tous** les héros au sol, quelle que soit leur classe. Leurs sorts en profitent aussi.`,
+  archer: () =>
+    `+${pc(SYNERGY.archer)} de cadence pour **tous** les héros dans les tours. Les archers du rempart ne sont pas concernés.`,
+  mage: () => `+${pc(SYNERGY.mage)} de puissance pour les sorts de **tous** vos héros.`,
+  chevalier: () => `+${pc(SYNERGY.chevalier)} de vie pour **tous** les héros au sol.`,
+  assassin: () => `+${pc(SYNERGY.assassin)} de chances de critique pour **toute l’armée** : héros, archers, machines.`,
+  invocateur: () => `+${pc(SYNERGY.invocateur)} de puissance pour toutes les invocations.`,
+  guerisseur: () => `+${pc(SYNERGY.guerisseur)} sur tous les soins, la réparation en continu et le bouclier d’Aldric.`,
+  paladin: () => `−${pc(SYNERGY.paladin)} sur tout ce que subit le château.`,
+  necromancien: () => `Chaque ennemi vaincu rend ${full(() => dec(SYNERGY.necromancien, 1))} point de mana.`,
+  legendaire: () => `+${pc(SYNERGY.legendaire)} de dégâts pour **toute l’armée** : héros, archers, machines.`,
+};
+
+const classPage = (c: HeroClass): Page => ({
+  id: 'cls:' + c,
+  name: CLASS_INFO[c].name,
+  pic: ic(CLASS_INFO[c].icon),
+  sub: CLASS_INFO[c].synergy + '.',
+  words: 'classe synergie',
+  group: 'Les dix classes',
+  blocks: () => {
+    const l = HEROES.filter((d) => d.cls === c),
+      on = squad().filter((id) => HERO[id].cls === c).length;
+    return [
+      p(CLASS_TEXT[c]),
+      h('Synergie', undefined, CLASS_INFO[c].icon),
+      p(SYN_TEXT[c]()),
+      you(
+        ['En poste', `${on} / ${SYNERGY_NEED}`],
+        ['Synergie', on >= SYNERGY_NEED ? 'Active' : 'Inactive', on >= SYNERGY_NEED ? GOOD : BAD],
+      ),
+      h(`Les ${CLASS_INFO[c].name.toLowerCase()}s`, undefined, 'helmet'),
+      cards(
+        ...l.map((d) => ({ to: `hero:${d.id}`, note: `${RARITY[d.rarity].name}, ${ELEMENT[d.element].name.toLowerCase()}` })),
+      ),
+    ];
+  },
+});
+
+export const CLASS_PAGES: Page[] = [
+  {
+    id: 'synergies',
+    name: 'Les synergies',
+    pic: ic('up_tome'),
+    sub: 'Deux héros d’une même classe, et toute l’armée en profite.',
+    words: 'combinaison duo équipe bonus classe',
+    blocks: () => [
+      p(
+        `Dès que **${SYNERGY_NEED} héros** d’une même classe sont en poste, leur synergie s’active. Un troisième n’ajoute rien : mieux vaut alors viser une autre classe.`,
+      ),
+      table(
+        ['Classe', 'Synergie', 'Chez vous'],
+        CLASSES.map((c) => {
+          const k = squad().filter((id) => HERO[id].cls === c).length;
+          return [`[[cls:${c}]]`, SYN_TEXT[c](), k >= SYNERGY_NEED ? 'Active' : `${k} / ${SYNERGY_NEED}`];
+        }),
+        [0.2, 0.62, 0.18],
+      ),
+      ul(
+        'Toutes les synergies se cumulent entre elles.',
+        `Avec ${TIER_SLOTS.at(-1)} postes, vous pouvez en avoir ${Math.floor(TIER_SLOTS.at(-1)! / SYNERGY_NEED)} à la fois.`,
+        'Au camp, chaque synergie active a son rond violet au-dessus du château.',
+      ),
+      cards('placer', 'conseiller'),
+    ],
+  },
+  ...CLASSES.map(classPage),
+];
+
+// ------------------------------------------------------------------ sorts et passifs
+export const SPELL_PAGES: Page[] = [
+  {
+    id: 'sort-niveaux',
+    name: 'Améliorer les sorts',
+    pic: ic('up_tome'),
+    sub: `Jusqu’au niveau ${SKILL_MAX}, avec des cristaux.`,
+    words: 'niveau sort compétence cristaux puissance',
+    blocks: () => [
+      p(
+        `Menu **Compétences**, onglet « Sorts des héros ». Chaque niveau se paie en [[res:crystals|cristaux]], jusqu’au niveau ${SKILL_MAX}.`,
+      ),
+      h('Ce qu’un niveau apporte'),
+      ul(
+        `Sorts de dégâts et invocations : +${pc(skillMult(2) - 1)} de la force de départ à chaque niveau.`,
+        'Soins, bouclier, cadence et frénésie : ils grandissent aussi, mais plus lentement.',
+        'Le prix en mana et la recharge ne changent pas.',
+      ),
+      calc(
+        [{ label: 'Rareté du héros', options: Object.values(RARITY).map((r) => r.name), value: 0 }, skillParam(5)],
+        ([r, l]) => {
+          const q = Object.keys(RARITY)[r] as Rarity;
+          let c = 0;
+          for (let i = 1; i < l; i++) c += skillCost(i, q).crystals!;
+          return [
+            kv([
+              ['Force d’un sort de dégâts', `×${full(() => dec(skillMult(l), 2))}`],
+              ['Prix du niveau suivant', l < SKILL_MAX ? price(skillCost(l, q)) : 'Niveau maximum'],
+              ['Total depuis le niveau 1', c ? `${n(c)} cristaux` : 'Rien'],
+            ]),
+          ];
+        },
+      ),
+      h('Ce qui renforce aussi les sorts'),
+      ul(
+        'Les **dégâts du héros** : son niveau, ses étoiles, son équipement.',
+        `[[tal:t_skill]], [[col:academie]], et [[cls:mage|deux mages]] (+${pc(SYNERGY.mage)}).`,
+        'Les équipements qui donnent de la puissance de compétence : [[bonus-equip]].',
+      ),
+      go('competences', 'Ouvrir les compétences', 1),
+    ],
+  },
+  {
+    id: 'tous-les-sorts',
+    name: 'Les 33 sorts',
+    pic: ic('book'),
+    sub: 'Prix, recharge et effet réel, chez vous.',
+    words: 'liste sorts compétences tableau mana recharge',
+    blocks: () => [
+      p('Les chiffres tiennent compte du niveau de vos héros. Ceux que vous n’avez pas sont au niveau 1.'),
+      table(
+        ['Héros', 'Sort', 'Mana', 'Recharge', 'Effet'],
+        HEROES.map((d) => {
+          const q = heroStats(d.id);
+          return [
+            `[[hero:${d.id}]]`,
+            `[[hero:${d.id}#sort|${d.skill.name}]]`,
+            String(d.skill.mana),
+            sec(q.cd),
+            full(() => spellText(q)),
+          ];
+        }),
+        [0.16, 0.22, 0.09, 0.13, 0.4],
+      ),
+    ],
+  },
+  {
+    id: 'passifs',
+    name: 'Les 33 passifs',
+    pic: ic('up_hero'),
+    sub: 'Ce qu’un héros apporte rien qu’en étant en poste.',
+    words: 'passif bonus permanent liste aura',
+    blocks: () => {
+      const ids = [...new Set(HEROES.map((d) => d.passiveId))];
+      return [
+        p(
+          'Un passif agit dès que le héros est **en poste**, sans rien faire. Les passifs du même genre **s’ajoutent** entre eux.',
+        ),
+        ...ids.flatMap((k): Block[] => {
+          const l = HEROES.filter((d) => d.passiveId === k);
+          return [kv(l.map((d): Row => [`[[hero:${d.id}]]`, d.passive])), p(PASSIVE[k])];
+        }),
+        note(
+          `Deux limites : les chances de critique d’un héros s’arrêtent à ${pc(CAPS.crit)}, et l’armure ignorée à ${pc(CAPS.armor)}.`,
+        ),
+      ];
+    },
+  },
+];
+
+// ------------------------------------------------------------------ éléments et raretés
+const ELEMENT_ICON: Record<Element, string> = {
+  physique: 'arms',
+  feu: 'w_arcfeu',
+  glace: 'w_givre',
+  foudre: 'w_foudre',
+  poison: 'cls_assassin',
+  sacre: 'r_croix',
+  ombre: 'r_anneau4',
+  arcane: 'r_orbe',
+};
+const ELEMENT_TEXT: Record<Element, () => string[]> = {
+  physique: () => [
+    'L’élément des armes ordinaires : flèches du rempart, baliste, et beaucoup de héros.',
+    'C’est le seul que l’[[armure]] arrête et que les [[foe:wraith|spectres]] esquivent.',
+    'Aucun ennemi n’y est faible.',
+  ],
+  feu: () => [
+    'L’élément du canon, des mines et de la [[etats#brulure|brûlure]].',
+    'Il empêche la régénération des ennemis touchés par une brûlure.',
+  ],
+  glace: () => ['Elle [[etats#ralenti|ralentit]] et [[etats#gel|gèle]].'],
+  foudre: () => ['Rare et puissante. Elle touche souvent plusieurs ennemis à la fois.'],
+  poison: () => ['L’élément du [[etats#poison|poison]], qui ronge dans la durée.'],
+  sacre: () => ['La lumière blesse les morts-vivants, les spectres et le seigneur des abysses.'],
+  ombre: () => ['Efficace contre peu d’ennemis, et les morts-vivants y résistent.'],
+  arcane: () => ['L’élément de toutes les [[invocations]].', 'Peu d’ennemis y résistent.'],
+};
+const elementPage = (e: Element): Page => ({
+  id: 'elem:' + e,
+  name: ELEMENT[e].name,
+  pic: ic(ELEMENT_ICON[e]),
+  sub: `Faibles : ${ALL.filter((q) => q.weak === e).length}. Résistants : ${ALL.filter((q) => q.resist === e).length}.`,
+  words: 'élément type faiblesse résistance',
+  group: 'Les huit éléments',
+  blocks: () => {
+    const weak = ALL.filter((q) => q.weak === e),
+      res = ALL.filter((q) => q.resist === e),
+      by = HEROES.filter((d) => d.element === e);
+    return [
+      ul(...ELEMENT_TEXT[e]()),
+      h('Ennemis', undefined, 'boss'),
+      kv([
+        [`Y sont faibles (dégâts ×${full(() => dec(RULES.weak, 1))})`, weak.length ? link(weak, 'foe') : 'Aucun', GOOD],
+        [`Y résistent (dégâts ×${full(() => dec(RULES.resist, 1))})`, res.length ? link(res, 'foe') : 'Aucun', BAD],
+      ]),
+      h('Héros', undefined, 'helmet'),
+      ...(by.length
+        ? [cards(...by.map((d) => ({ to: `hero:${d.id}`, note: CLASS_INFO[d.cls].name })))]
+        : [p('Aucun héros n’a cet élément.')]),
+    ];
+  },
+});
+
+export const ELEMENT_PAGES: Page[] = [
+  {
+    id: 'elements',
+    name: 'À quoi servent les éléments',
+    pic: ic('r_orbe'),
+    sub: 'Huit éléments, des faiblesses et des résistances.',
+    words: 'type attaque feu glace foudre poison sacré ombre arcane physique',
+    blocks: () => [
+      p(
+        'Chaque attaque a un élément, qui vient du héros ou de la machine. Chaque ennemi peut être faible à l’un et résister à un autre.',
+      ),
+      table(
+        ['Élément', 'Ennemis faibles', 'Ennemis résistants'],
+        (Object.keys(ELEMENT) as Element[]).map((e) => [
+          `[[elem:${e}]]`,
+          link(
+            ALL.filter((q) => q.weak === e),
+            'foe',
+          ) || 'Aucun',
+          link(
+            ALL.filter((q) => q.resist === e),
+            'foe',
+          ) || 'Aucun',
+        ]),
+        [0.16, 0.46, 0.38],
+      ),
+      cards('faiblesses', 'degats', 'armure'),
+    ],
+  },
+  ...(Object.keys(ELEMENT) as Element[]).map(elementPage),
+  {
+    id: 'raretes',
+    name: 'Les cinq raretés',
+    pic: ic('gems'),
+    sub: 'Commun, rare, épique, légendaire, mythique.',
+    words: 'couleur commun rare épique légendaire mythique gris bleu violet orange rouge',
+    group: 'Raretés',
+    blocks: () => [
+      p('La rareté se lit à la couleur du cadre. Elle existe pour les héros et pour les équipements.'),
+      table(
+        ['Rareté', 'Force d’un héros', 'Prix de ses niveaux', 'Bonus d’un objet'],
+        (Object.keys(RARITY) as Rarity[]).map((r) => [
+          RARITY[r].name,
+          `×${full(() => dec(Math.sqrt(RARITY_MULT[r]), 2))}`,
+          `×${full(() => dec(RARITY_MULT[r], 1))}`,
+          `×${full(() => dec(equipValue(1, r, 1, 'dmg'), 2))}`,
+        ]),
+        [0.24, 0.25, 0.27, 0.24],
+      ),
+      ul(
+        'La force d’un héros, ce sont ses dégâts et sa vie. Les héros rares ont aussi de meilleurs chiffres de départ.',
+        'La rareté d’un **héros** ne change jamais. Celle d’un **objet** monte avec la [[fusion]].',
+        'Pour un objet, les chances de critique et la recharge grandissent moins vite : voir [[bonus-equip]].',
+      ),
+      h('Héros par rareté'),
+      ...(Object.keys(RARITY) as Rarity[]).map((r) =>
+        kv([
+          [
+            RARITY[r].name,
+            link(
+              HEROES.filter((d) => d.rarity === r),
+              'hero',
+            ),
+          ],
+        ]),
+      ),
+    ],
+  },
+];

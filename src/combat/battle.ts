@@ -24,7 +24,7 @@ import type { Actor } from '../entities/actor';
 import type { CastleView } from '../entities/castle';
 import type { Fx } from '../effects/fx';
 import { S } from '../systems/save';
-import { BURN, CHILL, FROZEN, GUARD, LITANY, SHIELD_FADE, VENOM, bonusOf } from '../systems/spells';
+import { BURN, CHILL, FROZEN, GUARD, LITANY, SHIELD_FADE, SLOWING, VENOM, bonusOf } from '../systems/spells';
 import { Army, HeroStats, army, heroStats, up } from '../systems/stats';
 import { Spawn, buildWave } from '../systems/waves';
 import { rnd } from '../utils/format';
@@ -516,7 +516,7 @@ export class Battle {
       if (!o.sky && Math.abs(e.cy - y) > r + e.h * 0.6) return;
       const k = 1 - EDGE * (dx / r);
       if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun);
-      if (o.slow) e.slows.add(o.slow, 0.5);
+      if (o.slow) e.slows.add(o.slow, SLOWING.iceRain.k);
       if (o.freeze) e.freeze = Math.max(e.freeze, o.freeze * (e.boss ? 0.25 : 1));
       if (o.knock && !e.boss) e.vxKnock = o.knock;
       if (o.st) this.hit(e, dmg * k, o.st);
@@ -643,7 +643,9 @@ export class Battle {
       const k = h.st.def.skill.kind;
       const support = k === 'heal' || k === 'regen' || k === 'bulwark' || k === 'drain';
       if (
-        support ? this.hp < this.army.castleHp * (k === 'drain' ? FIGHT.autoDrain : FIGHT.autoHeal) : n >= FIGHT.autoFoes || this.boss || this.queue.length === 0
+        support
+          ? this.hp < this.army.castleHp * (k === 'drain' ? FIGHT.autoDrain : FIGHT.autoHeal)
+          : n >= FIGHT.autoFoes || this.boss || this.queue.length === 0
       ) {
         this.cast(h);
         return;

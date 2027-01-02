@@ -59,6 +59,8 @@ export const FIGHT = {
   spread: 0.07,
   /** secondes avant qu'un héros tombé revienne, à pleine vie */
   fallen: 9,
+  /** Enchaîner : secondes entre le bilan d'une victoire et la bataille suivante */
+  next: 1.7,
   /** jusqu'où un héros au sol s'éloigne de son poste, en points */
   reach: 720,
   alert: 0.25,
@@ -74,6 +76,8 @@ export const CAPS = { crit: 0.9, armor: 0.9, cd: 0.5 };
 /** Une explosion perd de sa force vers son bord ; un coup de mêlée large en donne une part aux voisins de la cible. */
 export const EDGE = 0.35;
 export const SIDE_BLOW = 0.55;
+/** Un ennemi s'en prend au héros qui le provoque s'il en est à moins de `TAUNT_REACH` points. */
+export const TAUNT_REACH = 320;
 /** Au-dessus de cette altitude, un ennemi volant échappe aux armes de mêlée. */
 export const MELEE_REACH = 160;
 
@@ -93,6 +97,23 @@ export const castleTier = (lvl: number) => {
 };
 export const TIER_SLOTS = [3, 6, 9, 9, 9, 9];
 export const TIER_ARCHERS = [4, 5, 6, 8, 9, 10];
+/**
+ * Synergies : ce que vaut chacune dès `SYNERGY_NEED` héros de la classe en place. Un gain s'ajoute à 1 (cadence, dégâts, vie, soins…) ;
+ * `assassin` : chances de critique ; `paladin` : part des dégâts évitée par le château ; `necromancien` : mana rendu par ennemi vaincu.
+ */
+export const SYNERGY_NEED = 2;
+export const SYNERGY = {
+  guerrier: 0.2,
+  archer: 0.2,
+  mage: 0.25,
+  chevalier: 0.25,
+  assassin: 0.15,
+  invocateur: 0.5,
+  guerisseur: 0.3,
+  paladin: 0.15,
+  necromancien: 0.6,
+  legendaire: 0.2,
+};
 /** Archers présents avant tout recrutement, et part de Double corde gagnée par niveau. */
 export const FIRST_ARCHERS = 2;
 export const MULTISHOT = 0.03;

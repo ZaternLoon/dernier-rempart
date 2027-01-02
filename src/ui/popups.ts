@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { OFFLINE_CAP_H } from '../config/balance';
+import { FIGHT, OFFLINE_CAP_H } from '../config/balance';
 import { EQUIP } from '../data/equipment';
 import { CLASS_INFO, HERO, RARITY } from '../data/heroes';
 import type { Cost, Resource } from '../data/types';
@@ -348,7 +348,7 @@ export class ResultPopup {
       ]);
     c.setScale(0.7).setAlpha(0);
     s.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 320, ease: 'Back.easeOut' });
-    if (r) s.time.delayedCall(1700, () => auto() && this.close(true));
+    if (r) s.time.delayedCall(FIGHT.next * 1000, () => auto() && this.close(true));
   }
   close(next: boolean) {
     if (this.closed) return;

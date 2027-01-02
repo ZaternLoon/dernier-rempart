@@ -1,0 +1,33 @@
+/** Mots communs à toutes les pages : ressources, distances, vitesses et prix. */
+import type { Cost, Resource } from '../data/types';
+import { full, num, pct } from '../utils/format';
+
+export const GOOD = '#2f6b1e',
+  BAD = '#9a1f14',
+  BLUE = '#1d4f86';
+/** Nombre en entier : un guide donne le chiffre exact, jamais l'arrondi des compteurs. */
+export const n = (v: number) => full(() => num(v));
+const UNIT: Record<Resource, [one: string, many: string]> = {
+  gold: ['or', 'or'],
+  gems: ['gemme', 'gemmes'],
+  crystals: ['cristal', 'cristaux'],
+  stardust: ['poussière d’étoile', 'poussières d’étoile'],
+};
+/** « 2 400 or, 15 cristaux » */
+export const price = (c: Cost) =>
+  (Object.keys(c) as Resource[])
+    .filter((k) => c[k])
+    .map((k) => `${n(c[k]!)} ${UNIT[k][c[k]! >= 2 ? 1 : 0]}`)
+    .join(', ') || 'Gratuit';
+/** Pourcentage exact : deux décimales au plus, aucune inutile. */
+export const pc = (v: number) => full(() => pct(v));
+/** Gain ou perte en pourcentage : « +12 % », « −40 % ». */
+export const sg = (v: number) => (v < 0 ? '−' : '+') + pc(Math.abs(v));
+/** Vitesse de marche en mots, puis en points par seconde. */
+export const pace = (v: number) =>
+  `${v < 40 ? 'Très lente' : v < 60 ? 'Lente' : v < 90 ? 'Moyenne' : v < 120 ? 'Rapide' : 'Très rapide'} (${v})`;
+export const plural = (v: number, one: string, many = one + 's') => `${n(v)} ${v >= 2 ? many : one}`;
+/** Première lettre en capitale. */
+export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** Numéros de vagues : « 10, 80, 150… » */
+export const waves = (first: number, every: number) => `${[0, 1, 2].map((i) => first + i * every).join(', ')}…`;

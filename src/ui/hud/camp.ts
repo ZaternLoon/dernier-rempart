@@ -31,6 +31,7 @@ const NAV: [string, string, string][] = [
   ['succes', 'Succès', 'trophy'],
   ['statistiques', 'Statistiques', 'stats'],
   ['parametres', 'Paramètres', 'gear'],
+  ['guide', 'Guide', 'map'],
 ];
 
 /** Écran du camp : navigation, prochaine vague, emplacements et achats rapides. */

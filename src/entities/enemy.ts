@@ -1,5 +1,5 @@
 import { LANE_BOTTOM, LANE_TOP, WALL_X } from '../config/layout';
-import { BOSS, ELITE, RULES } from '../config/balance';
+import { BOSS, ELITE, RULES, TAUNT_REACH } from '../config/balance';
 import type { BossDef, Element, EnemyDef, Trait } from '../data/types';
 import { bonusOf } from '../systems/spells';
 import { rnd } from '../utils/format';
@@ -147,7 +147,7 @@ export class Enemy extends Actor {
     for (const a of this.b.allies) {
       if (a.dead || a.x > this.x + 30) continue;
       const gap = this.x - a.x;
-      if (gap > Math.max(this.def.range || 130, a.taunt > 0 ? 320 : 0) + this.w) continue;
+      if (gap > Math.max(this.def.range || 130, a.taunt > 0 ? TAUNT_REACH : 0) + this.w) continue;
       if (a.taunt > 0) return a;
       if (!best || a.x > best.x) best = a;
     }

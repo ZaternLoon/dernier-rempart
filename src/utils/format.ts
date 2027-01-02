@@ -1,4 +1,4 @@
-const SUF = ['', 'K', 'M', 'Md', 'B', 'Bd', 'T', 'Td', 'Qa', 'Qi'];
+export const SUF = ['', 'K', 'M', 'Md', 'B', 'Bd', 'T', 'Td', 'Qa', 'Qi'];
 
 let whole = false;
 /**

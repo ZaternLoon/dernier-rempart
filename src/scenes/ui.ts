@@ -22,6 +22,8 @@ import { ResourceBar, resRight } from '../ui/hud/resources';
 import { ColoniesMenu } from '../ui/menus/colonies';
 import { GearMenu, GearOpen } from '../ui/menus/gear';
 import { HeroesMenu } from '../ui/menus/heroes';
+import { GuideMenu, guideView, turn } from '../ui/menus/guide';
+import { MENU_PAGE } from '../guide';
 import { JournalMenu } from '../ui/menus/journal';
 import { Menu } from '../ui/menus/menu';
 import { AchievementsMenu, StatsMenu } from '../ui/menus/records';
@@ -61,6 +63,11 @@ export class Ui extends Phaser.Scene {
   private back?: OfflineGain;
   private dirty = false;
   private wait?: Phaser.GameObjects.GameObject[];
+  /** guide ouvert, au-dessus de tout le reste */
+  private book?: GuideMenu;
+  /** page où le lecteur s'est arrêté ; `reading` : le guide est à rouvrir après un changement de forme de l'écran */
+  private view = guideView();
+  private reading = false;
   constructor() {
     super('Ui');
   }
@@ -69,7 +76,7 @@ export class Ui extends Phaser.Scene {
     this.g = this.scene.get('Game') as Game;
     const W = this.scale.width,
       b = this.g.battle;
-    this.menu = this.popup = undefined;
+    this.menu = this.popup = this.book = undefined;
     this.result = undefined;
     this.toasts = [];
     this.paused = this.wait = this.unveil = undefined;
@@ -170,6 +177,7 @@ export class Ui extends Phaser.Scene {
       // les menus écoutent le bus global : sans cela, chaque reconstruction en laisserait un actif derrière elle
       this.menu?.destroy();
       this.popup?.destroy();
+      this.book?.destroy();
     });
     this.scale.on('resize', this.relayout, this);
     this.keys();
@@ -187,6 +195,7 @@ export class Ui extends Phaser.Scene {
     if (this.g.outcome) this.report();
     else if (this.g.busy) this.hold();
     else if (this.asked) this.open(...this.asked);
+    if (this.reading) this.guide();
     this.greet();
     if (!this.popup) this.time.delayedCall(600, () => this.hints());
   }
@@ -291,7 +300,7 @@ export class Ui extends Phaser.Scene {
     for (const e of this.g.battle.enemies) if (!s.includes(e.id)) s.push(e.id);
   }
   private hints() {
-    if (this.menu || this.popup || this.g.battle.phase !== 'camp') return;
+    if (this.menu || this.popup || this.book || this.g.battle.phase !== 'camp') return;
     const W = this.scale.width,
       t = this.tuto;
     if (t.at === 0)
@@ -344,6 +353,9 @@ export class Ui extends Phaser.Scene {
     this.menu = undefined;
     this.popup?.destroy();
     this.popup = undefined;
+    this.book?.destroy();
+    this.book = undefined;
+    this.reading = false;
     this.tuto.hide();
   }
   private pop(m: Menu, closed?: () => void) {
@@ -357,7 +369,42 @@ export class Ui extends Phaser.Scene {
       this.hints();
     };
   }
+  /**
+   * Ouvre le guide par-dessus tout le reste : menu, bataille mise en pause. Sans page demandée, il reprend où le lecteur l'avait laissé.
+   * Depuis le camp, ses boutons mènent aux menus du jeu.
+   */
+  guide(id?: string) {
+    const ph = this.g.battle.phase;
+    if (this.book || this.result || this.g.busy || (ph !== 'camp' && ph !== 'fight')) return;
+    if (ph === 'fight' && !this.paused) this.pause();
+    if (id) turn(this.view, id);
+    this.tuto.hide();
+    this.reading = true;
+    const m = new GuideMenu(
+      this,
+      this.view,
+      ph === 'camp'
+        ? (menu, o) => {
+            m.destroy();
+            this.shut();
+            this.popup?.close();
+            this.open(menu, o);
+          }
+        : undefined,
+    );
+    this.book = m;
+    m.above(170);
+    m.onClose = () => {
+      this.shut();
+      this.hints();
+    };
+  }
+  private shut() {
+    this.book = undefined;
+    this.reading = false;
+  }
   open(id: string, o?: any) {
+    if (id === 'guide') return this.guide(o);
     if (this.g.battle.phase !== 'camp' || this.g.busy) return;
     this.menu?.destroy();
     this.menu = undefined;
@@ -368,6 +415,7 @@ export class Ui extends Phaser.Scene {
     const turn = ++this.turn;
     const show = (m: Menu) => {
       this.menu = m;
+      if (MENU_PAGE[id]) m.help(() => this.guide(m.topic ?? MENU_PAGE[id]));
       m.onClose = () => {
         if (this.menu === m) this.menu = this.asked = undefined;
         this.camp.refresh();
@@ -406,7 +454,7 @@ export class Ui extends Phaser.Scene {
         );
         break;
       case 'competences':
-        show(new SkillsMenu(this));
+        show(new SkillsMenu(this, o ?? 0));
         break;
       case 'ameliorations':
         show(new UpgradesMenu(this, o ?? 0));
@@ -470,12 +518,12 @@ export class Ui extends Phaser.Scene {
       c = this.add.container(W / 2, 540).setDepth(161),
       v = veil(this, 0.6).setDepth(160);
     c.add([
-      slice(this, 0, 0, 620, 430, 'plate'),
-      slice(this, 0, -190, 600, 110, 'ribbon_blue'),
-      title(this, 0, -198, 'Pause', 46),
+      slice(this, 0, 0, 620, 530, 'plate'),
+      slice(this, 0, -240, 600, 110, 'ribbon_blue'),
+      title(this, 0, -248, 'Pause', 46),
     ]);
     c.add(
-      new Button(this, 0, -66, 440, 100, {
+      new Button(this, 0, -116, 440, 100, {
         color: 'green',
         label: 'Reprendre',
         icon: 'g_play',
@@ -484,7 +532,17 @@ export class Ui extends Phaser.Scene {
       }),
     );
     c.add(
-      new Button(this, 0, 52, 440, 88, {
+      new Button(this, 0, -6, 440, 88, {
+        color: 'blue',
+        label: 'Guide',
+        icon: 'map',
+        iconSize: 54,
+        size: 28,
+        cb: () => this.guide(this.view.page === 'accueil' ? MENU_PAGE.bataille : undefined),
+      }),
+    );
+    c.add(
+      new Button(this, 0, 98, 440, 88, {
         color: 'red',
         label: 'Abandonner la vague',
         size: 26,
@@ -499,7 +557,7 @@ export class Ui extends Phaser.Scene {
       }),
     );
     const mk = (x: number, k: 'music' | 'sfx', a: string, z: string) => {
-      const q = new Button(this, x, 150, 84, 84, {
+      const q = new Button(this, x, 198, 84, 84, {
         round: true,
         color: 'blue',
         icon: a,
@@ -549,7 +607,7 @@ export class Ui extends Phaser.Scene {
   }
   /** Une annonce est-elle visible ? Un menu ouvert la cache. */
   private get proclaiming() {
-    return !!this.banner?.active && !this.menu && !this.popup;
+    return !!this.banner?.active && !this.menu && !this.popup && !this.book;
   }
   /** Premier message : sous l'annonce en cours ; en bataille, sous la barre de boss et le titre de la vague. */
   private toastY() {
@@ -586,7 +644,7 @@ export class Ui extends Phaser.Scene {
     if (!k) return;
     k.on('keydown', (e: KeyboardEvent) => {
       const b = this.g.battle,
-        top = this.popup ?? this.menu,
+        top = this.book ?? this.popup ?? this.menu,
         c = e.key.toLowerCase();
       if (e.repeat) return;
       if (c === 'escape') {
@@ -596,6 +654,11 @@ export class Ui extends Phaser.Scene {
           this.toast('Remplacement annulé');
         } else if (this.paused) this.resume();
         else this.pause();
+        return;
+      }
+      if (c === 'g') {
+        if (this.book) this.book.close();
+        else if (!this.popup) this.guide(this.menu && (this.menu.topic ?? MENU_PAGE[this.asked?.[0] ?? '']));
         return;
       }
       if (top) return;

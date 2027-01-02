@@ -151,7 +151,7 @@ export class SettingsMenu extends Menu {
           s,
           W / 2,
           H - 152,
-          'Espace : lancer la vague   1 à 9 : compétences\nV : vitesse   A : enchaîner   S : sorts automatiques\nP : pause   Échap : fermer',
+          'Espace : lancer la vague   1 à 9 : compétences\nV : vitesse   A : enchaîner   S : sorts automatiques\nP : pause   G : guide   Échap : fermer',
           19,
           { color: '#4a2a14', stroke: 0, shadow: false, wrap: W - 110, spacing: 8 },
         ),

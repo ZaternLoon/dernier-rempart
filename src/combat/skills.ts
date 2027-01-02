@@ -2,7 +2,9 @@ import { CASTLE_X, DEPTH, GROUND_Y, LANE_BOTTOM, LANE_TOP, WALL_X } from '../con
 import type { Element, SkillKind } from '../data/types';
 import { Hero, Summon } from '../entities/allies';
 import {
+  AREA,
   BLOWS,
+  BOUNCE,
   BREATH_BURN,
   CALLS,
   CLOUD,
@@ -15,7 +17,10 @@ import {
   HAMMER_HEAL,
   HASTE_TIME,
   LITANY,
+  RAIN,
   RALLY,
+  SHURIKEN_PIERCE,
+  SLOWING,
   SPIRITS,
   STUN,
   TAUNT_HEAL,
@@ -134,7 +139,7 @@ const CASTS: Record<SkillKind, Cast> = {
     for (let i = 0; i < BLOWS.whirlwind.n; i++)
       b.after(i * 0.25, () => {
         z.x = h.x;
-        melee(b, h, 190).forEach((e) => b.hit(e, d * BLOWS.whirlwind.k, h.st));
+        melee(b, h, AREA.whirlwind).forEach((e) => b.hit(e, d * BLOWS.whirlwind.k, h.st));
       });
   },
   frenzy: (b, h) => {
@@ -148,23 +153,33 @@ const CASTS: Record<SkillKind, Cast> = {
     b.fx.play('cracks', x, h.y + 6, { scale: 1.3, life: 1.6, depth: DEPTH.units - 1 });
     b.fx.play('shock', x, h.y + 4, { scale: 1.25, depth: DEPTH.units - 0.5 });
     b.fx.burst('stone', x, h.y, 26);
-    b.blast(x, h.y - 50, 330, d, 'physique', { st: h.st, stun: STUN.quake, knock: 260, sfx: 'quake' });
+    b.blast(x, h.y - 50, AREA.quake, d, 'physique', { st: h.st, stun: STUN.quake, knock: 260, sfx: 'quake' });
     b.fx.shake(0.012, 420);
   },
   arrowRain: (b, h) => {
-    rain(b, h, BLOWS.arrowRain, 1.5, 'p_arrow', 'physique', 62, { trail: 'streak', fx: 'hit', fxScale: 0.4, sfx: 'arrowhit' });
+    rain(b, h, BLOWS.arrowRain, RAIN.arrowRain, 'p_arrow', 'physique', AREA.arrowRain, {
+      trail: 'streak',
+      fx: 'hit',
+      fxScale: 0.4,
+      sfx: 'arrowhit',
+    });
     b.sfx('bow');
   },
   iceRain: (b, h) =>
-    rain(b, h, BLOWS.iceRain, 1.5, 'p_arrowIce', 'glace', 74, {
+    rain(b, h, BLOWS.iceRain, RAIN.iceRain, 'p_arrowIce', 'glace', AREA.iceRain, {
       trail: 'snow',
       fx: 'hit_ice',
       fxScale: 0.6,
-      slow: 3,
+      slow: SLOWING.iceRain.time,
       sfx: 'ice',
     }),
   fireRain: (b, h) =>
-    rain(b, h, BLOWS.fireRain, 1.6, 'p_arrowFire', 'feu', 84, { trail: 'ember', fx: 'explosion', fxScale: 0.5, sfx: 'fire' }),
+    rain(b, h, BLOWS.fireRain, RAIN.fireRain, 'p_arrowFire', 'feu', AREA.fireRain, {
+      trail: 'ember',
+      fx: 'explosion',
+      fxScale: 0.5,
+      sfx: 'fire',
+    }),
   volley: (b, h, d) => {
     for (let i = 0; i < BLOWS.volley.n; i++)
       b.after(i * 0.12, () => {
@@ -204,7 +219,7 @@ const CASTS: Record<SkillKind, Cast> = {
           b.fx.play('cracks', x, GY, { scale: 1, life: 1.4, depth: DEPTH.units - 2 });
           b.fx.flash(0xff9a3a, 260, 0.35);
           b.fx.shake(0.013, 420);
-          b.blast(x, y - 40, 280, d, 'feu', { st: h.st, knock: 200 });
+          b.blast(x, y - 40, AREA.fireball, d, 'feu', { st: h.st, knock: 200 });
         },
       },
     );
@@ -231,7 +246,7 @@ const CASTS: Record<SkillKind, Cast> = {
         zap(b, x, y, t.x, t.cy);
         x = t.x;
         y = t.cy;
-        if (!t.dead) b.hit(t, d * BLOWS.chain.k * Math.pow(0.9, i), h.st);
+        if (!t.dead) b.hit(t, d * BLOWS.chain.k * Math.pow(BOUNCE, i), h.st);
         b.fx.burst('elec', x, y, 6);
       });
     }
@@ -244,14 +259,14 @@ const CASTS: Record<SkillKind, Cast> = {
     for (let i = 0; i < 8; i++)
       b.after(i * 0.11, () =>
         b.visible().forEach((e) => {
-          if (!e.boss && Math.abs(e.x - p.x) < 360) e.x += (p.x - e.x) * 0.2;
+          if (!e.boss && Math.abs(e.x - p.x) < AREA.pull) e.x += (p.x - e.x) * 0.2;
         }),
       );
     b.after(0.95, () => {
       b.fx.play('arcane', p.x, GY - 90, { scale: 2 });
       b.fx.flash(0xc86aff, 240, 0.3);
       b.fx.shake(0.011, 360);
-      b.blast(p.x, GY - 70, 300, d, 'arcane', { st: h.st, stun: STUN.arcaneBlast });
+      b.blast(p.x, GY - 70, AREA.arcaneBlast, d, 'arcane', { st: h.st, stun: STUN.arcaneBlast });
     });
   },
   bulwark: (b, h) => {
@@ -284,7 +299,7 @@ const CASTS: Record<SkillKind, Cast> = {
     b.fx.play('shock', h.x + 30, h.y + 4, { scale: 1, depth: DEPTH.units - 1 });
     b.sfx('hammer');
     b.sfx('horn', 0.5);
-    b.blast(h.x + 60, h.y - 50, 260, d, 'physique', { st: h.st, stun: STUN.taunt, sfx: '' });
+    b.blast(h.x + 60, h.y - 50, AREA.taunt, d, 'physique', { st: h.st, stun: STUN.taunt, sfx: '' });
     b.fx.shake(0.008, 260);
   },
   dash: (b, h, d) => {
@@ -327,15 +342,15 @@ const CASTS: Record<SkillKind, Cast> = {
     const spr = b.fx.play('poison', p.x, GY + 14, { oy: 0.84, scale: 1.25, alpha: 0.9 });
     b.zones.push({
       x: p.x,
-      w: 480,
+      w: AREA.poison * 2,
       t: CLOUD.time,
       tick: CLOUD.tick,
       acc: 0.4,
       spr,
       fn: (e) => {
         b.hurt(e, d * CLOUD.k, { elem: 'poison', dot: true, ...bonusOf(h.st) });
-        e.venoms.add(2, d * CLOUD.dps, h.st);
-        e.slows.add(0.7, 0.3);
+        e.venoms.add(CLOUD.after, d * CLOUD.dps, h.st);
+        e.slows.add(SLOWING.poison.time, SLOWING.poison.k);
       },
     });
   },
@@ -344,7 +359,7 @@ const CASTS: Record<SkillKind, Cast> = {
       b.after(i * 0.05, () => {
         straight(b, 'p_shuriken', h.x + 30, h.y - 70, 1500, {
           dmg: d * BLOWS.shurikens.k,
-          pierce: 4,
+          pierce: SHURIKEN_PIERCE,
           scale: 0.26,
           spin: 30,
           st: h.st,
@@ -426,7 +441,7 @@ const CASTS: Record<SkillKind, Cast> = {
       b.fx.play('shock', p.x, GY, { scale: 1.2, depth: DEPTH.units - 1 });
       b.fx.burst('holy', p.x, GY - 40, 30);
       b.fx.shake(0.013, 380);
-      b.blast(p.x, GY - 60, 270, d, 'sacre', { st: h.st, stun: STUN.hammer });
+      b.blast(p.x, GY - 60, AREA.hammer, d, 'sacre', { st: h.st, stun: STUN.hammer });
       b.healCastle(HAMMER_HEAL);
     });
   },
@@ -519,7 +534,7 @@ const CASTS: Record<SkillKind, Cast> = {
   },
   starfall: (b, h) => {
     b.fx.flash(0x6a7aff, 500, 0.3);
-    rain(b, h, BLOWS.starfall, 2.2, 'p_star', 'arcane', 110, {
+    rain(b, h, BLOWS.starfall, RAIN.starfall, 'p_star', 'arcane', AREA.starfall, {
       scale: 0.5,
       trail: 'holy',
       spin: 9,

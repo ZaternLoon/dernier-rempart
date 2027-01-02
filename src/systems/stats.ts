@@ -11,6 +11,8 @@ import {
   FIRST_ARCHERS,
   MULTISHOT,
   TIER_ARCHERS,
+  SYNERGY,
+  SYNERGY_NEED,
   TIER_SLOTS,
   archerDmg,
   archerRate,
@@ -53,7 +55,7 @@ function classCount() {
 }
 export const synergies = () => {
   const n = classCount();
-  return (Object.keys(n) as HeroClass[]).filter((c) => (n[c] ?? 0) >= 2);
+  return (Object.keys(n) as HeroClass[]).filter((c) => (n[c] ?? 0) >= SYNERGY_NEED);
 };
 
 export function gear(id: string): Record<EquipStat, number> {
@@ -105,16 +107,16 @@ export const passive = (id: string) => squad().reduce((a, h) => a + (HERO[h].pas
 
 /** Ce que passifs, synergies, talents et colonies ajoutent aux améliorations : le menu et le combat lisent les mêmes chiffres. */
 export function bonuses(syn = synergies()): Bonus {
-  const all = 1 + passive('allDmg') + (syn.includes('legendaire') ? 0.2 : 0);
+  const all = 1 + passive('allDmg') + (syn.includes('legendaire') ? SYNERGY.legendaire : 0);
   return {
     castleHp: (1 + tal('t_wall') * 0.06) * (1 + passive('castleHp')),
     regen: passive('regen'),
-    heal: syn.includes('guerisseur') ? 1.3 : 1,
+    heal: syn.includes('guerisseur') ? 1 + SYNERGY.guerisseur : 1,
     mana: 1 + passive('mana'),
     manaRegen: 1 + tal('t_mana') * 0.05,
     archerDmg: (1 + tal('t_archer') * 0.06) * (1 + colonyBuff('archerDmg')) * all,
     archerRate: 1 + passive('archerRate') + passive('rate'),
-    crit: passive('crit') + (syn.includes('assassin') ? 0.15 : 0),
+    crit: passive('crit') + (syn.includes('assassin') ? SYNERGY.assassin : 0),
     all,
   };
 }
@@ -159,13 +161,14 @@ export function army(): Army {
     critDmg: 2 + tal('t_critdmg') * 0.1 + passive('critDmg'),
     boss: 1 + tal('t_boss') * 0.06 + passive('bossDmg'),
     gold: (1 + up('gold') * 0.03) * (1 + tal('t_gold') * 0.05) * (1 + colonyBuff('gold')) * (1 + passive('goldBonus') + gearGold),
-    skill: (1 + tal('t_skill') * 0.07) * (1 + colonyBuff('skill')) * (syn.includes('mage') ? 1.25 : 1),
+    skill: (1 + tal('t_skill') * 0.07) * (1 + colonyBuff('skill')) * (syn.includes('mage') ? 1 + SYNERGY.mage : 1),
     cd: 1 - tal('t_cd') * 0.03,
-    summon: (1 + tal('t_summon') * 0.1) * (1 + passive('summonPower')) * (syn.includes('invocateur') ? 1.5 : 1),
+    summon:
+      (1 + tal('t_summon') * 0.1) * (1 + passive('summonPower')) * (syn.includes('invocateur') ? 1 + SYNERGY.invocateur : 1),
     armorBreak: Math.min(CAPS.armor, passive('armorBreak')),
-    reduce: syn.includes('paladin') ? 0.85 : 1,
+    reduce: syn.includes('paladin') ? 1 - SYNERGY.paladin : 1,
     heal: b.heal,
-    manaOnKill: syn.includes('necromancien') ? 0.6 : 0,
+    manaOnKill: syn.includes('necromancien') ? SYNERGY.necromancien : 0,
     all: b.all,
     rate: 1 + passive('rate'),
   };
@@ -208,16 +211,16 @@ export function heroStats(
     (1 + up('heroDmg') * 0.04) *
     (1 + colonyBuff('heroDmg')) *
     a.all *
-    (melee ? (1 + tal('t_melee') * 0.07) * (syn.includes('guerrier') ? 1.2 : 1) : 1);
+    (melee ? (1 + tal('t_melee') * 0.07) * (syn.includes('guerrier') ? 1 + SYNERGY.guerrier : 1) : 1);
   const dmg = heroDmg(def.atk, lvl, stars, def.rarity) * (1 + g.dmg) * glob;
-  const rate = def.rate * (1 + g.rate) * a.rate * (!melee && syn.includes('archer') ? 1.2 : 1);
+  const rate = def.rate * (1 + g.rate) * a.rate * (!melee && syn.includes('archer') ? 1 + SYNERGY.archer : 1);
   const crit = Math.min(CAPS.crit, a.crit + g.crit),
     critDmg = a.critDmg + g.critDmg;
   const hp =
     heroHp(def.hp ?? 220, lvl, stars, def.rarity) *
     (1 + g.hp) *
     (1 + up('heroHp') * 0.05) *
-    (syn.includes('chevalier') ? 1.25 : 1);
+    (syn.includes('chevalier') ? 1 + SYNERGY.chevalier : 1);
   const skillK = skillMult(st.skill) * (1 + g.skill) * a.skill;
   const skillDmg = dmg * def.skill.power * skillK;
   const cd = def.skill.cd * a.cd * (1 - Math.min(CAPS.cd, g.cd));

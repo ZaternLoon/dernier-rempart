@@ -104,11 +104,13 @@ export function release(s: Phaser.Scene, envs: string[], tiers: number[], units:
     if (oldEnv || oldCastle) T.remove(k);
   }
   const idle = T.getTextureKeys().filter((k) => k.startsWith('u:') && !units.has(k.slice(2)));
-  for (const k of idle.slice(0, Math.max(0, idle.length + units.size - maxUnits))) {
-    const id = k.slice(2);
-    for (const a of Object.keys(unitMeta(s, id).anims)) s.anims.remove(`${id}:${a}`);
-    T.remove(k);
-  }
+  for (const k of idle.slice(0, Math.max(0, idle.length + units.size - maxUnits))) freeUnit(s, k.slice(2));
+}
+/** Rend la mémoire d'un personnage que plus rien n'affiche. */
+export function freeUnit(s: Phaser.Scene, id: string) {
+  if (!s.textures.exists('u:' + id)) return;
+  for (const a of Object.keys(unitMeta(s, id).anims)) s.anims.remove(`${id}:${a}`);
+  s.textures.remove('u:' + id);
 }
 
 /**
@@ -169,8 +171,10 @@ export const loadAllPortraits = (s: Phaser.Scene) => {
     loadCard(s, h.cls);
   });
 };
+export const loadView = (s: Phaser.Scene, env: string) => image(s, 'th:' + env, 'bg/th_' + env);
+export const loadBuild = (s: Phaser.Scene, id: string) => image(s, 'b:' + id, 'build/' + id);
 export const loadMap = (s: Phaser.Scene) => {
   image(s, 'map', 'bg/map');
-  COLONIES.forEach((c) => image(s, 'b:' + c.image, 'build/' + c.image));
-  ENVS.forEach((e) => image(s, 'th:' + e.id, 'bg/th_' + e.id));
+  COLONIES.forEach((c) => loadBuild(s, c.image));
+  ENVS.forEach((e) => loadView(s, e.id));
 };

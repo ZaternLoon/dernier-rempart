@@ -40,8 +40,8 @@ export const CALLS = {
 };
 /** Esprits-renards : ils comptent comme des invocations. */
 export const SPIRITS = { n: 14, k: 1 / 4.5 };
-/** Nuage : durée, intervalle entre deux morsures, part de chacune, puis part du poison par seconde. */
-export const CLOUD = { time: 6, tick: 0.5, k: 1 / 8, dps: 1 / 16 };
+/** Nuage : durée, intervalle entre deux morsures, part de chacune, puis part du poison par seconde, et secondes que celui-ci dure une fois dehors. */
+export const CLOUD = { time: 6, tick: 0.5, k: 1 / 8, dps: 1 / 16, after: 2 };
 /** Litanie : durée, et part des coups que les murs renforcés n'encaissent plus. */
 export const LITANY = { time: 10, guard: 0.2 };
 export const FRENZY_TIME = 7;
@@ -54,6 +54,29 @@ export const DRAIN_HEAL = 0.022;
 export const FREEZE_TIME = 3.4;
 /** Un boss résiste mieux au gel, et rien ne l'étourdit. */
 export const FREEZE_BOSS = 0.9;
+/** Distance, en points, jusqu'où porte un sort qui ne couvre pas tout l'écran ; `pull` : celle où la Singularité attire. */
+export const AREA = {
+  whirlwind: 190,
+  quake: 330,
+  arrowRain: 62,
+  iceRain: 74,
+  fireRain: 84,
+  starfall: 110,
+  fireball: 280,
+  arcaneBlast: 300,
+  pull: 360,
+  taunt: 260,
+  hammer: 270,
+  poison: 240,
+};
+/** Secondes que dure une averse. */
+export const RAIN = { arrowRain: 1.5, iceRain: 1.5, fireRain: 1.6, starfall: 2.2 };
+/** Ralentissements posés par un sort : durée, et part de vitesse perdue. Le nuage le renouvelle tant qu'on y reste. */
+export const SLOWING = { iceRain: { time: 3, k: 0.5 }, poison: { time: 0.7, k: 0.3 } };
+/** Arc en chaîne : part de force gardée à chaque bond. */
+export const BOUNCE = 0.9;
+/** Ennemis que traverse chaque shuriken du sort de Kage. */
+export const SHURIKEN_PIERCE = 4;
 /** Secondes d'étourdissement. */
 export const STUN = { quake: 2, arcaneBlast: 1, hammer: 1.4, taunt: 1.8 } satisfies Partial<Record<SkillKind, number>>;
 /** Garde d'Aldric et de Godefroy : durée, et part des coups qu'elle arrête. */
@@ -140,7 +163,7 @@ export function spellText(h: HeroStats, a = army()): string {
     case 'freeze':
       return `${num(h.skillDmg * BLOWS.freeze.k * FROZEN)} dégâts, gel de ${x(FREEZE_TIME)} s`;
     case 'chain':
-      return `${d} dégâts, −10 % à chaque bond`;
+      return `${d} dégâts, −${pct(1 - BOUNCE)} à chaque bond`;
     case 'pierce':
     case 'dash':
     case 'judgement':

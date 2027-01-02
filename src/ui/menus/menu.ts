@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { bus } from '../../core/events';
-import { fit, Box, Scroll, Window, slice, txt, veil } from '../components/kit';
+import { Button, fit, Box, Scroll, Window, slice, txt, veil } from '../components/kit';
 
 type GO = Phaser.GameObjects.GameObject;
 
@@ -60,6 +60,21 @@ export abstract class Menu {
       this.later.delete(key);
       if (!this.closed) f();
     });
+  }
+  /** page du guide qui correspond à ce que le menu montre en ce moment ; à défaut, celle du menu */
+  topic?: string;
+  /** Bouton « ? », à côté de la croix : ouvre le guide à la page du menu. */
+  help(f: () => void) {
+    this.win.add(
+      new Button(this.s, this.w / 2 - 118, -this.h / 2 + 22, 76, 76, {
+        round: true,
+        color: 'blue',
+        mark: '?',
+        cb: f,
+        tip: { f: () => ({ name: 'Guide', lines: ['Tout savoir sur ce menu'] }) },
+      }),
+    );
+    return this;
   }
   protected put(...o: GO[]) {
     this.win.put(...o);

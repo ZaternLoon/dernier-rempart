@@ -130,6 +130,8 @@ export interface BtnOpt {
   /** ressources rendues par l'action, affichées avec un « + » */
   gain?: Cost;
   round?: boolean;
+  /** signe écrit dans un bouton rond, à la place d'une icône */
+  mark?: string;
   atlas?: string;
   costSize?: number;
   /** infobulle ; sans elle, un bouton à prix annonce son prix exact */
@@ -204,6 +206,7 @@ export class Button extends Phaser.GameObjects.Container {
     const hasCost = !!(o.cost ?? o.gain);
     if (o.round) {
       if (o.icon) this.body2.add((this.ic = icon(s, 0, -2, o.icon, o.iconSize ?? w * 0.56, o.atlas)));
+      if (o.mark) this.body2.add(title(s, 0, -4, o.mark, h * 0.56));
       if (o.label) this.body2.add((this.label = txt(s, 0, h * 0.5 + 6, o.label, o.size ?? 20)));
     } else {
       // deux lignes se partagent la partie peinte du bouton, bordure exclue
@@ -236,7 +239,9 @@ export class Button extends Phaser.GameObjects.Container {
     if (o.tip) tip(this, o.tip.f, { at: o.tip.at, tap: mute });
     else if (hasCost) {
       const name = () => this.label?.text ?? 'Prix';
-      tip(this, () => (o.gain ? { name: name(), lines: gains(this.costBox!.cost) } : costTip(name(), this.costBox!.cost)), { tap: mute });
+      tip(this, () => (o.gain ? { name: name(), lines: gains(this.costBox!.cost) } : costTip(name(), this.costBox!.cost)), {
+        tap: mute,
+      });
     }
     this.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.enabled) {
