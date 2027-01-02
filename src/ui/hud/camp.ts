@@ -15,7 +15,7 @@ import { bossForWave, waveEnemies } from '../../systems/waves';
 import { full, num } from '../../utils/format';
 import { loop } from '../../utils/tween';
 import { Box, Button, fit, icon, img, phone, slice, stack, title, txt } from '../components/kit';
-import { tipZone, upgradeTip } from '../tips';
+import { POWER_NOTE, tipZone, upgradeTip } from '../tips';
 import type { CastleView } from '../../entities/castle';
 
 /** Bord gauche du panneau de la vague, pointes du ruban comprises. */
@@ -163,7 +163,7 @@ export class CampHud {
           name: 'Puissance de l’armée',
           icon: 'up_hero',
           big: full(() => num(armyPower())),
-          lines: ['Héros en poste, archers et murs réunis.'],
+          lines: [POWER_NOTE],
         })),
       ]);
     }

@@ -88,9 +88,15 @@ Menus, recrutement, synergies et sauvegarde lisent la table : aucun autre fichie
 Un texte ne recopie jamais un nombre : il le lit là où le combat le lit.
 - `bonuses()` (`systems/stats.ts`) réunit synergies, passifs, talents et colonies ; `army()` et le menu Améliorations s'en servent tous les deux.
 - `systems/spells.ts` tient les nombres des 33 compétences, leurs formules et `spellText()`, l'effet affiché dans le menu Compétences. Dégâts, bouclier et cadence suivent le niveau du sort ; les soins, exprimés en part de la vie, suivent `supportMult` et doublent au niveau 50.
-- `Timed` (`utils/timed.ts`) gère les effets de durée (élan, ralentissement) : le plus fort s'applique, un plus faible prend le relais s'il dure davantage.
+- `spellNotes()` et `passiveNotes()`, dans le même fichier, disent ce que ces nombres ne disent pas : étourdissement, durée, exceptions pour les boss.
+- `RULES` (`config/balance.ts`) tient les règles communes du champ de bataille : faiblesse, résistance, armure, esquive, soins des ennemis. Le combat et les fiches du bestiaire (`foeTip()`, `ui/tips.ts`) y lisent les mêmes valeurs.
+- `bonusOf()` donne les critiques et le bonus contre les boss d'un héros. Tout ce qui vient de lui le passe à `hurt()` : coups, sorts, brûlures, poisons, nuage, invocations.
+- `Timed` (`utils/timed.ts`) gère les effets de durée (élan, ralentissement, brûlure, poison) : le plus fort s'applique, un plus faible prend le relais s'il dure davantage. Un coup faible ne prolonge donc jamais une forte brûlure.
+- `odds()` (`systems/economy.ts`) donne les chances de butin ; le tirage et l'infobulle des coffres s'en servent tous les deux.
+- Une cadence plus rapide que les images du jeu est tenue : `Fighter.swing()` compte les coups dus et les porte ensemble.
+- Les bonus d'or valent pour les ennemis, les vagues gagnées ou perdues et la garnison pendant l'absence ; ni pour les colonies, ni pour le présent, ni pour le troc.
 
-`npm test` compare chaque texte au calcul du jeu, et le scénario `effets_des_sorts` de `npm run test:jeu` compare les sorts à ce qui se passe en bataille.
+`npm test` compare chaque texte au calcul du jeu, et les scénarios `effets_des_sorts` et `promesses_en_bataille` de `npm run test:jeu` comparent les sorts, les objets, la cadence et l'or à ce qui se passe en bataille.
 
 ## Équilibrage
 Tout est dans `src/config/balance.ts`. `npm run simulation` fait jouer un joueur automatique et affiche chaque vague : résultat, durée, vie du mur, puissance, or. Serveur de développement requis, adresse dans la variable `URL`.

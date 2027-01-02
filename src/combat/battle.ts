@@ -1,6 +1,17 @@
 import Phaser from 'phaser';
 import { CASTLE_X, DEPTH, GROUND_Y, LANE_TOP, WALL_X } from '../config/layout';
-import { ballistaDmg, cannonDmg, isBossWave, mineCount, mineDmg, waveBonusGold } from '../config/balance';
+import {
+  BALLISTA_TIME,
+  CANNON_TIME,
+  EDGE,
+  RULES,
+  ballistaDmg,
+  cannonDmg,
+  isBossWave,
+  mineCount,
+  mineDmg,
+  waveBonusGold,
+} from '../config/balance';
 import { unitAnims } from '../core/assets';
 import { bus } from '../core/events';
 import type { Element } from '../data/types';
@@ -10,7 +21,7 @@ import type { Actor } from '../entities/actor';
 import type { CastleView } from '../entities/castle';
 import type { Fx } from '../effects/fx';
 import { S } from '../systems/save';
-import { FROZEN, LITANY } from '../systems/spells';
+import { BURN, CHILL, FROZEN, GUARD, LITANY, SHIELD_FADE, VENOM, bonusOf } from '../systems/spells';
 import { Army, HeroStats, army, heroStats, up } from '../systems/stats';
 import { Spawn, buildWave } from '../systems/waves';
 import { rnd } from '../utils/format';
@@ -26,6 +37,8 @@ export interface HitOpt {
   boss?: number;
   pierce?: number;
   quiet?: boolean;
+  /** mise à mort : le coup prend exactement la vie restante */
+  kill?: boolean;
 }
 export interface Zone {
   x: number;
@@ -61,7 +74,9 @@ export class Battle {
   killed = 0;
   time = 0;
   goldWon = 0;
-  /** cadence offerte aux archers par les sorts */
+  /** fraction de pièce en attente : les bonus d'or sont payés au plus juste, sans arrondi à chaque ennemi */
+  private change = 0.5;
+  /** cadence offerte par les sorts aux archers, aux machines et aux invocations */
   readonly haste = new Timed();
   /** litanie : secondes restantes et part de vie réparée par seconde ; les murs sont renforcés tant qu'elle dure */
   regenT = 0;
@@ -89,6 +104,14 @@ export class Battle {
   }
   after(t: number, fn: () => void) {
     this.timers.push({ t, fn });
+  }
+  /** cadence de ce qui n'est ni héros ni archer : machines et invocations */
+  get pace() {
+    return this.army.rate * (1 + this.haste.k);
+  }
+  /** Compte les flèches tirées, du rempart comme des héros archers. */
+  arrows(n = 1) {
+    S().stats.arrows += n;
   }
   setSpeed(v: number) {
     this.speed = v;
@@ -139,6 +162,7 @@ export class Battle {
     this.killed = 0;
     this.time = 0;
     this.goldWon = 0;
+    this.change = 0.5;
     this.hp = this.army.castleHp;
     this.mana = Math.min(this.army.mana, Math.max(this.mana, this.army.mana * 0.6));
     this.shield = 0;
@@ -220,7 +244,7 @@ export class Battle {
       if (this.regenT > 0) this.regenT -= dt;
       this.haste.tick(dt);
       if (this.shield > 0) {
-        this.shield = Math.max(0, this.shield - this.shieldMax * 0.06 * dt);
+        this.shield = Math.max(0, this.shield - this.shieldMax * SHIELD_FADE * dt);
         this.castle.dome(this.shield / this.shieldMax);
       }
     }
@@ -281,11 +305,11 @@ export class Battle {
       c = up('cannon');
     const mob = this.nearest(0);
     if (!mob || mob.x > this.W - 60) return;
-    this.cdBal -= dt;
-    this.cdCan -= dt;
+    this.cdBal -= dt * this.pace;
+    this.cdCan -= dt * this.pace;
     const all = this.army.all;
     if (b && this.cdBal <= 0) {
-      this.cdBal = 2.6;
+      this.cdBal = Math.max(0, this.cdBal + BALLISTA_TIME);
       const p = this.castle.fire('ballista');
       this.sfx('ballista', 0.6);
       straight(this, 'p_bolt', p.x, p.y, 1350, {
@@ -299,7 +323,7 @@ export class Battle {
       });
     }
     if (c && this.cdCan <= 0) {
-      this.cdCan = 4.2;
+      this.cdCan = Math.max(0, this.cdCan + CANNON_TIME);
       const p = this.castle.fire('cannon');
       this.sfx('cannon', 0.8);
       this.fx.play('smoke', p.x + 20, p.y - 6, { scale: 0.7 });
@@ -354,17 +378,11 @@ export class Battle {
   hit(e: Enemy, dmg: number, st: HeroStats, pierce?: number) {
     const p = st.def.passiveId;
     if (!e.dead) {
-      if (p === 'burn') {
-        e.burn = Math.max(e.burn, 3);
-        e.burnDps = Math.max(e.burnDps, dmg * 0.22);
-      }
-      if (p === 'slow') e.slows.add(2.2, 0.4);
-      if (p === 'poisonHit') {
-        e.pois = Math.max(e.pois, 4);
-        e.poisDps = Math.max(e.poisDps, dmg * 0.25);
-      }
+      if (p === 'burn') e.burns.add(BURN.time, dmg * BURN.k, st);
+      if (p === 'slow') e.slows.add(CHILL.time, CHILL.k);
+      if (p === 'poisonHit') e.venoms.add(VENOM.time, dmg * VENOM.k, st);
     }
-    this.hurt(e, dmg, { elem: st.def.element, crit: st.crit, critDmg: st.critDmg, boss: st.boss, pierce, big: true });
+    this.hurt(e, dmg, { elem: st.def.element, ...bonusOf(st), pierce, big: true });
   }
   hurt(e: Enemy, dmg: number, o: HitOpt = {}) {
     if (e.dead) return;
@@ -372,30 +390,30 @@ export class Battle {
     let k = 1;
     let weak = false;
     if (e.def.weak === el) {
-      k *= 1.5;
+      k *= RULES.weak;
       weak = true;
     }
-    if (e.def.resist === el) k *= 0.6;
-    if (e.has('armor') && el === 'physique') k *= 1 - 0.3 * (1 - Math.max(this.army.armorBreak, o.pierce ?? 0));
-    if (e.has('ghost') && el === 'physique' && !o.dot && Math.random() < 0.3) {
+    if (e.def.resist === el) k *= RULES.resist;
+    if (e.has('armor') && el === 'physique') k *= 1 - RULES.armor * (1 - Math.max(this.army.armorBreak, o.pierce ?? 0));
+    if (e.has('ghost') && el === 'physique' && !o.dot && Math.random() < RULES.dodge) {
       this.fx.number(e.x, e.top, 'Esquive', 'mana');
       return;
     }
-    if (e.warded > 0) k *= 0.6;
+    if (e.warded > 0) k *= RULES.ward;
     if (e.boss) k *= o.boss ?? this.army.boss;
     if (e.freeze > 0) k *= FROZEN;
-    const cr = !o.dot && Math.random() < (o.crit ?? this.army.crit);
+    const cr = Math.random() < (o.crit ?? (o.dot ? 0 : this.army.crit));
     if (cr) {
       k *= o.critDmg ?? this.army.critDmg;
-      S().stats.crits++;
+      if (!o.dot) S().stats.crits++;
     }
-    const v = dmg * k * rnd(0.93, 1.07);
-    e.hp -= v;
+    const v = o.kill ? e.hp : dmg * k * rnd(0.93, 1.07);
     const st = S().stats;
-    st.damage += v;
+    st.damage += Math.min(v, e.hp); // ce qui dépasse la vie restante n'est infligé à personne
+    e.hp -= v;
     if (v > st.maxHit) st.maxHit = v;
     if (!o.dot) e.onHit(!!o.big && v > e.maxHp * 0.06);
-    if (!o.quiet) this.fx.number(e.x, e.top - 6, v, cr ? 'crit' : weak ? 'weak' : 'dmg');
+    if (!o.quiet) this.fx.number(e.x, e.top - 6, v, cr || o.kill ? 'crit' : weak ? 'weak' : 'dmg');
     if (e.hp <= 0) this.kill(e);
   }
   private kill(e: Enemy) {
@@ -403,7 +421,9 @@ export class Battle {
     e.die();
     if (e.reward) this.killed++;
     s.stats.kills++;
-    const g = Math.max(1, Math.round(e.gold * this.army.gold));
+    const due = e.gold * this.army.gold + this.change,
+      g = Math.floor(due);
+    this.change = due - g;
     this.goldWon += g;
     s.res.gold += g;
     s.stats.gold += g;
@@ -462,6 +482,8 @@ export class Battle {
       sfx?: string;
       depth?: number;
       quiet?: boolean;
+      /** tombe du ciel : touche à toutes les hauteurs, ennemis volants compris */
+      sky?: boolean;
     } = {},
   ) {
     if (o.fx) this.fx.play(o.fx, x, y, { scale: o.scale ?? r / 130, depth: o.depth });
@@ -488,8 +510,8 @@ export class Battle {
       if (e.dead) return;
       const dx = Math.max(0, Math.abs(e.x - x) - e.w * 0.35);
       if (dx > r) return;
-      if (Math.abs(e.cy - y) > r + e.h * 0.6) return;
-      const k = 1 - 0.35 * (dx / r);
+      if (!o.sky && Math.abs(e.cy - y) > r + e.h * 0.6) return;
+      const k = 1 - EDGE * (dx / r);
       if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun);
       if (o.slow) e.slows.add(o.slow, 0.5);
       if (o.freeze) e.freeze = Math.max(e.freeze, o.freeze * (e.boss ? 0.25 : 1));
@@ -504,7 +526,7 @@ export class Battle {
       const l = up('arrow');
       const look = l >= 100 ? 'p_arrowIce' : l >= 50 ? 'p_arrowFire' : 'p_arrow';
       const dmg = this.army.archerDmg;
-      S().stats.arrows++;
+      this.arrows();
       arrow(this, look, g.x + 16, g.y - 62, tt, {
         arc: 60 + rnd(0, 50) + j * 20,
         speed: 1050,
@@ -527,7 +549,7 @@ export class Battle {
     if (a.dead) return;
     if (a instanceof Hero) {
       if (a.guard > 0) {
-        dmg *= 0.35;
+        dmg *= 1 - GUARD.k;
         this.fx.play('hit', a.x + 30, a.cy, { scale: 0.35 });
       }
       a.hp -= dmg;

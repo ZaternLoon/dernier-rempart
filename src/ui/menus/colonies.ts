@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { COLONIES, COLONY_MAX, ColonyDef } from '../../data/colonies';
 import { ENVS } from '../../data/environments';
 import { S } from '../../systems/save';
-import { RES, buyColony, collect, colonyCap, colonyRate } from '../../systems/economy';
+import { RES, buyColony, collect, colonyCap, colonyMult, colonyRate } from '../../systems/economy';
 import { bus } from '../../core/events';
 import { dec, full, num } from '../../utils/format';
 import { Bar, Box, Button, fit, icon, img, phone, slice, tallest, title, txt } from '../components/kit';
@@ -215,7 +215,7 @@ export class ColoniesMenu extends Menu {
       open && l < COLONY_MAX ? [{ head: l ? `Prix du niveau ${l + 1}` : 'Prix de la fondation' }, ...price(q.cost(l))] : [];
     if (q.prod) {
       const r = q.prod.res,
-        m = l ? colonyRate(q.id) / q.prod.perMin(l) : 1;
+        m = colonyMult();
       const now = q.prod.perMin(Math.max(1, l)) * m,
         then = q.prod.perMin(l + 1) * m;
       line(RES[r].icon, `${rate(now)} par minute`, l ? '→ ' + rate(then) : undefined, () => ({

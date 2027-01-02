@@ -248,6 +248,7 @@ export function heroShot(b: Battle, h: Hero) {
     y = h.y + m[1] * h.scale;
   const n = d.multi ?? 1;
   const st = h.st;
+  if (d.cls === 'archer') b.arrows(n);
   if (d.pierce) {
     const t = h.target && !h.target.dead ? h.target : b.nearest(h.x);
     if (!t) return;

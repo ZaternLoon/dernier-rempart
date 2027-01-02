@@ -117,19 +117,22 @@ const LUCK: [Rarity, number][] = [
   ['epique', 0.075],
   ['rare', 0.28],
 ];
+/** Chances de chaque rareté, de la plus haute à `floor` : leur somme vaut 1. `bonus` vient du coffre ou de la vague ; le talent multiplie le tout. */
+export function odds(bonus = 0, floor: Rarity = 'commun'): [Rarity, number][] {
+  const k = (1 + bonus) * (1 + tal('t_loot') * 0.06),
+    least = RARITIES.indexOf(floor);
+  let left = 1;
+  const l = LUCK.filter(([n]) => RARITIES.indexOf(n) > least).map(([n, p]): [Rarity, number] => {
+    const q = Math.min(left, p * k);
+    left -= q;
+    return [n, q];
+  });
+  return [...l, [floor, left]];
+}
 export function rollRarity(bonus = 0, floor: Rarity = 'commun'): Rarity {
-  const k = 1 + tal('t_loot') * 0.06 + bonus;
-  const r = Math.random();
-  let c = 0;
-  let out: Rarity = 'commun';
-  for (const [n, p] of LUCK) {
-    c += p * k;
-    if (r < c) {
-      out = n;
-      break;
-    }
-  }
-  return RARITIES.indexOf(out) < RARITIES.indexOf(floor) ? floor : out;
+  let r = Math.random();
+  for (const [n, p] of odds(bonus, floor)) if ((r -= p) < 0) return n;
+  return floor;
 }
 export function makeItem(rarity: Rarity, slot?: string): ItemState {
   const r = RARITIES.indexOf(rarity);

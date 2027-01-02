@@ -31,6 +31,57 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.0.3',
+    name: 'Parole tenue',
+    headline: 'Ce qui est écrit est ce qui se passe',
+    intro: [
+      'Chaque héros, chaque sort, chaque objet et chaque compteur a été mesuré en pleine bataille, puis comparé à ce que le jeu annonce. Voici tout ce qui a été remis d’aplomb.',
+      'Votre partie reste intacte. Un seul effet perd en force : la brûlure, qui durait bien trop longtemps par erreur.',
+    ],
+    notes: [
+      {
+        title: 'Des héros à leur vraie force',
+        icon: 'helmet',
+        items: [
+          'Elwyn, Maëlys, Pyra et Astraea : leurs averses touchent enfin les ennemis volants.',
+          'Sylvan, Mortis et Gromm : leurs invocations profitent des critiques et du bonus contre les boss de leur équipement. Le nuage de Vipère, les brûlures et les poisons aussi.',
+          'Les cadences très élevées sont tenues jusqu’au dernier coup, même en vitesse ×3.',
+          'Ragna, Fauvel et Arthéon : la cadence qu’ils donnent à tous vaut aussi pour la baliste, le canon et les invocations.',
+          'Morwen : sa Moisson d’âmes soigne pour chaque ennemi touché, même au-delà de seize.',
+        ],
+      },
+      {
+        title: 'Une brûlure remise à sa place',
+        icon: 'd_torch',
+        items: [
+          'Une forte brûlure ne dure plus sans fin : elle s’éteint après quelques secondes, et le coup suivant laisse la sienne. Même règle pour le poison.',
+          'Ignis, Pyra et Drakonis font donc moins de dégâts qu’avant aux boss, surtout après leur sort.',
+        ],
+      },
+      {
+        title: 'Or et butin',
+        icon: 'chest',
+        items: [
+          'Œil du pilleur : le bonus annoncé s’applique en entier à tous les coffres et à tous les boss.',
+          'Bonus d’or : ils comptent à la pièce près, et aussi après une défaite. Les textes disent désormais « or en bataille », car les colonies, le présent du roi et le troc n’en profitent pas.',
+          'Colonies : avant la fondation, la production annoncée tient compte du talent Administration.',
+        ],
+      },
+      {
+        title: 'Des informations en plus',
+        icon: 'stats',
+        items: [
+          'Coffres : touchez-en un pour lire vos chances, rareté par rareté.',
+          'Bestiaire : touchez une créature pour savoir ce que valent ses forces et ses faiblesses.',
+          'Sorts et passifs : étourdissement, durée, exceptions pour les boss, tout est dit.',
+          'Statistiques : les tirs par seconde comptent Double corde, les flèches tirées comptent celles des héros archers, et les dégâts infligés sont ceux que l’ennemi a vraiment subis.',
+          'Puissance de l’armée : elle compte aussi les machines, les mines, Double corde et les critiques. Elle affiche donc plus qu’avant, sans que vos ennemis changent.',
+        ],
+      },
+    ],
+    cry: 'Une promesse est une promesse !',
+  },
+  {
     version: '1.0.2',
     name: 'Chiffres en clair',
     headline: 'Chaque nombre se lit en entier',

@@ -1,6 +1,8 @@
 import { LANE_BOTTOM, LANE_TOP, UNIT, WALL_X } from '../config/layout';
 import { SUMMONS } from '../data/enemies';
 import type { Battle } from '../combat/battle';
+import { MELEE_REACH, SIDE_BLOW } from '../config/balance';
+import { bonusOf } from '../systems/spells';
 import { HeroStats } from '../systems/stats';
 import { Actor } from './actor';
 import { clamp, rnd } from '../utils/format';
@@ -19,16 +21,32 @@ abstract class Fighter extends Actor {
   target?: Enemy;
   reachX = 720;
   attackHit = 0.5;
+  /** coups que porte l'attaque en cours : plus d'un quand la cadence dépasse celle des images */
+  protected blows = 1;
   abstract strike(t: Enemy): void;
   abstract attackRate(): number;
-  protected fight(dt: number) {
+  /** Écoule l'attente. Le retard pris pendant un geste est gardé, sinon la cadence annoncée ne serait pas tenue ; celui d'un combattant sans cible est perdu. */
+  protected wait(dt: number) {
+    if (this.atkT <= 0) this.cd = Math.max(0, this.cd);
     this.cd -= dt * this.rate;
+  }
+  /** Commence une attaque, et compte les coups dus. */
+  protected swing() {
+    const r = this.attackRate();
+    this.blows = 1 + Math.floor(-this.cd * r);
+    this.cd += this.blows / r;
+    this.acted = false;
+    this.atkT = this.dur('attack') / this.atkSpeed();
+    this.play('attack', this.atkSpeed(), true);
+  }
+  protected fight(dt: number) {
+    this.wait(dt);
     if (this.atkT > 0) {
       const d = this.dur('attack') / this.atkSpeed();
       this.atkT -= dt * this.rate;
       if (!this.acted && this.atkT <= d * (1 - this.attackHit)) {
         this.acted = true;
-        if (this.target && !this.target.dead) this.strike(this.target);
+        for (let i = 0; i < this.blows && this.target && !this.target.dead; i++) this.strike(this.target);
       }
       if (this.atkT > 0) return;
     }
@@ -43,12 +61,8 @@ abstract class Fighter extends Actor {
         this.y += clamp(t.y + 3 - this.y, -v * 0.5, v * 0.5);
         this.y = clamp(this.y, LANE_TOP, LANE_BOTTOM + 6);
         this.play('walk', this.speed / 96);
-      } else if (this.cd <= 0) {
-        this.cd = 1 / this.attackRate();
-        this.acted = false;
-        this.atkT = this.dur('attack') / this.atkSpeed();
-        this.play('attack', this.atkSpeed(), true);
-      } else this.play('idle');
+      } else if (this.cd <= 0) this.swing();
+      else this.play('idle');
     } else if (Math.abs(this.x - this.home) > 8) {
       const dir = Math.sign(this.home - this.x);
       this.face(dir);
@@ -70,7 +84,7 @@ abstract class Fighter extends Actor {
     let b: Enemy | undefined;
     let bs = 1e9;
     for (const e of this.b.enemies) {
-      if (e.dead || e.x > this.home + this.reachX || e.x > this.b.W - 20 || e.alt > 160) continue;
+      if (e.dead || e.x > this.home + this.reachX || e.x > this.b.W - 20 || e.alt > MELEE_REACH) continue;
       const s = Math.abs(e.x - this.x) + Math.abs(e.y - this.y) * 1.5 + e.x * 0.25;
       if (s < bs) {
         bs = s;
@@ -207,16 +221,16 @@ export class Hero extends Fighter {
     } else this.shoot(dt);
   }
   private shoot(dt: number) {
-    this.cd -= dt * this.rate;
+    this.wait(dt);
     if (this.atkT > 0) {
       const d = this.dur('attack') / this.atkSpeed();
       this.atkT -= dt;
       if (!this.acted && this.atkT <= d * (1 - this.attackHit)) {
         this.acted = true;
-        heroShot(this.b, this);
+        for (let i = 0; i < this.blows; i++) heroShot(this.b, this);
       }
-      if (this.atkT <= 0) this.play('idle');
-      return;
+      if (this.atkT > 0) return;
+      this.play('idle');
     }
     if (this.cd <= 0) {
       const t = this.b.nearest(this.x);
@@ -225,10 +239,7 @@ export class Hero extends Fighter {
         return;
       }
       this.target = t;
-      this.cd = 1 / this.attackRate();
-      this.acted = false;
-      this.atkT = this.dur('attack') / this.atkSpeed();
-      this.play('attack', this.atkSpeed(), true);
+      this.swing();
       this.b.sfx(this.st.def.cls === 'archer' ? 'bow' : 'wind', 0.25);
     }
   }
@@ -238,9 +249,9 @@ export class Hero extends Fighter {
     b.sfx(d.aoe ? 'hammer' : 'sword', 0.5);
     const go = (e: Enemy, k: number) => b.hit(e, this.st.dmg * k, this.st);
     // voisins relevés avant le coup : les gelées qu'il fait naître n'ont pas à le subir
-    const near = b.enemies.filter((e) => d.aoe && e !== t && !e.dead && Math.abs(e.x - t.x) < d.aoe && e.alt < 160);
+    const near = b.enemies.filter((e) => d.aoe && e !== t && !e.dead && Math.abs(e.x - t.x) < d.aoe && e.alt < MELEE_REACH);
     go(t, 1);
-    near.forEach((e) => e.dead || go(e, 0.55));
+    near.forEach((e) => e.dead || go(e, SIDE_BLOW));
     b.fx.play(
       d.element === 'feu' || d.element === 'ombre' ? 'slash_red' : 'slash',
       this.x + 46 * (t.x < this.x ? -1 : 1),
@@ -274,7 +285,7 @@ export class Hero extends Fighter {
     this.hp = this.maxHp;
     this.x = WALL_X - 40;
     this.y = rnd(LANE_TOP + 20, LANE_BOTTOM - 10);
-    this.freeze = this.stun = this.burn = this.pois = 0;
+    this.freeze = this.stun = 0;
     this.slows.clear();
     this.spr.setAlpha(1);
     this.shadow.setAlpha(1);
@@ -295,6 +306,7 @@ export class Summon extends Fighter {
     x: number,
     y: number,
     base: number,
+    private by: HeroStats,
   ) {
     super(b, SUMMONS[kind].sprite, x, y);
     const d = SUMMONS[kind];
@@ -315,11 +327,12 @@ export class Summon extends Fighter {
     this.play('idle');
     this.place();
   }
+  /** la cadence offerte à toute l'armée compte aussi pour les invocations */
   attackRate() {
-    return this.r;
+    return this.r * this.b.pace;
   }
   strike(t: Enemy) {
-    this.b.hurt(t, this.dmg, { elem: 'arcane', big: true });
+    this.b.hurt(t, this.dmg, { elem: 'arcane', big: true, ...bonusOf(this.by) });
     this.b.sfx(this.kind === 'wolf' ? 'bite' : 'hammer', 0.35);
     this.b.fx.play('hit', (this.x + t.x) / 2, t.cy, { scale: 0.5 });
   }
@@ -360,6 +373,8 @@ export class Guard {
   private cd: number;
   private t = 0;
   private shot = true;
+  /** flèches dues par le tir en cours, comme `Fighter.blows` */
+  private blows = 1;
   private id: string;
   target?: Enemy;
   private d: number;
@@ -394,21 +409,23 @@ export class Guard {
     const r = this.b.army.archerRate * (1 + this.b.haste.k);
     const k = Math.max(1, r * this.d * 1.2);
     this.spr.anims.timeScale = this.b.speed * (this.t > 0 ? k : 1);
+    if (this.t <= 0) this.cd = Math.max(0, this.cd);
     this.cd -= dt;
     if (this.t > 0) {
       this.t -= dt;
       if (!this.shot && this.t <= (this.d / k) * 0.42) {
         this.shot = true;
-        if (this.target) this.b.guardArrow(this);
+        for (let i = 0; i < this.blows && this.target; i++) this.b.guardArrow(this);
       }
-      if (this.t <= 0) this.idle();
-      return;
+      if (this.t > 0) return;
+      this.idle();
     }
     if (this.cd <= 0) {
       const e = this.b.nearest(this.x, this.i);
       if (!e) return;
       this.target = e;
-      this.cd = 1 / r;
+      this.blows = 1 + Math.floor(-this.cd * r);
+      this.cd += this.blows / r;
       this.t = this.d / k;
       this.shot = false;
       this.spr.play(this.id + ':attack');

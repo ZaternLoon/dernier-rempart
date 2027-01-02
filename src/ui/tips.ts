@@ -1,11 +1,12 @@
 import type Phaser from 'phaser';
+import { MELEE_REACH, RULES } from '../config/balance';
 import { EQUIP, EQUIP_MAX, EquipStat, STAT_NAME, equipCost, equipValue } from '../data/equipment';
-import { HERO, RARITY } from '../data/heroes';
+import { ELEMENT, HERO, RARITY } from '../data/heroes';
 import { UPGRADE } from '../data/upgrades';
-import type { Cost, Resource } from '../data/types';
-import { RES, ownerOf, salvageValue, upgradeMax } from '../systems/economy';
+import type { BossDef, Cost, EnemyDef, Resource, Trait } from '../data/types';
+import { CHESTS, RES, odds, ownerOf, salvageValue, upgradeMax } from '../systems/economy';
 import { ItemState, S } from '../systems/save';
-import { spellText } from '../systems/spells';
+import { FREEZE_BOSS, spellNotes, spellText } from '../systems/spells';
 import { HeroStats, army, bonuses, heroStats, squad, up, wearing } from '../systems/stats';
 import { dec, full, num, pct } from '../utils/format';
 
@@ -44,6 +45,9 @@ export function tip<T extends GO>(o: T, f: () => Tip, more: Omit<TipRef, 'f'> = 
 export const tipZone = (s: Phaser.Scene, x: number, y: number, w: number, h: number, f: () => Tip) =>
   tip(s.add.zone(x, y, w, h), f);
 
+/** Ce que compte la puissance affichée au camp et dans les statistiques. */
+export const POWER_NOTE = 'Héros en poste, archers, machines, mines et château réunis. Le mana ne compte pas.';
+
 const GOOD = '#a8e88a',
   BAD = '#ff9a8a',
   SOFT = '#c9bcd8',
@@ -76,6 +80,62 @@ export const costTip = (name: string, c: Cost): Tip => ({
     ...price(c),
     ...(keys(c).length ? [{ head: 'Vous avez' }] : []),
     ...keys(c).map((k): Line => [RES[k].name, full(() => num(owned(k))), RES[k].css]),
+  ],
+});
+
+/** Coffre : ses chances, objet par objet, talent compris, puis son prix. */
+export function chestTip(i: number): Tip {
+  const c = CHESTS[i],
+    t = costTip(c.name, c.cost);
+  return {
+    ...t,
+    lines: [
+      { head: c.n > 1 ? 'Chances, pour chaque objet' : 'Chances' },
+      ...odds(c.bonus, c.floor)
+        .reverse()
+        .filter(([, p]) => p > 0)
+        .map(([r, p]): Line => [RARITY[r].name, pct(p, 1), RARITY[r].css]),
+      ...t.lines!,
+    ],
+  };
+}
+
+// ------------------------------------------------------------------ bestiaire
+/** Nom de chaque trait, et ce qu'il fait en bataille. `boss` n'a pas de nom : le cadre de la fiche le dit déjà. */
+export const TRAIT: Record<Exclude<Trait, 'boss'>, { name: string; text: (e: EnemyDef | BossDef) => string }> = {
+  armor: { name: 'Armure', text: () => `Les dégâts physiques baissent de ${pct(RULES.armor)}.` },
+  fly: {
+    name: 'Vol',
+    text: (e) =>
+      (e.alt ?? 0) > MELEE_REACH
+        ? 'Hors de portée des coups des héros au sol. Les mines ne le touchent pas.'
+        : 'Les mines n’explosent pas sous lui.',
+  },
+  split: { name: 'Se divise', text: () => 'Libère deux petites créatures en mourant.' },
+  explode: { name: 'Explosif', text: () => 'S’il explose de lui-même, il ne rapporte rien et ne compte pas comme vaincu.' },
+  healer: { name: 'Soigneur', text: () => `Rend ${pct(RULES.heal)} de vie à ses voisins toutes les ${RULES.healEvery} s.` },
+  shield: { name: 'Protecteur', text: () => `Ses voisins subissent ${pct(1 - RULES.ward)} de dégâts en moins.` },
+  ghost: { name: 'Spectral', text: () => `Esquive ${pct(RULES.dodge)} des coups physiques.` },
+  web: { name: 'Toiles', text: () => `Ralentit parfois vos héros de ${pct(1 - RULES.web)}.` },
+  regen: { name: 'Régénération', text: () => `Regagne ${pct(RULES.regen, 1)} de vie par seconde, sauf s’il brûle.` },
+  charge: { name: 'Charge', text: () => `Avance ${pct(RULES.charge)} plus vite jusqu’au rempart.` },
+  ranged: { name: 'À distance', text: () => 'Attaque de loin.' },
+  summoner: { name: 'Invocateur', text: () => 'Appelle des renforts.' },
+  fireBreath: { name: 'Souffle de feu', text: () => 'Son souffle balaie vos défenses.' },
+};
+/** Traits d'un ennemi qui portent un nom. */
+export const traitsOf = (e: EnemyDef | BossDef) =>
+  e.traits.filter((t) => t !== 'boss').map((t) => TRAIT[t as keyof typeof TRAIT]);
+/** Fiche d'un ennemi déjà croisé : ce que valent ses forces et ses faiblesses. */
+export const foeTip = (e: EnemyDef | BossDef): Tip => ({
+  name: e.name,
+  lines: [
+    ...(e.weak ? [[`Faible : ${ELEMENT[e.weak].name}`, `+${pct(RULES.weak - 1)} de dégâts`, GOOD] as Line] : []),
+    ...(e.resist ? [[`Résiste : ${ELEMENT[e.resist].name}`, `−${pct(1 - RULES.resist)} de dégâts`, BAD] as Line] : []),
+    ...traitsOf(e).flatMap((t): Line[] => [{ head: t.name }, t.text(e)]),
+    ...(e.traits.includes('boss')
+      ? [{ head: 'Boss' }, `Rien ne l’étourdit, et le gel de Nivéa ne le retient que ${dec(FREEZE_BOSS, 1)} s.`]
+      : []),
   ],
 });
 
@@ -114,6 +174,7 @@ export const spellTip = (h: HeroStats, cost?: Cost): Tip => ({
     ['Mana', String(h.def.skill.mana), BLUE],
     ['Recharge', `${full(() => dec(h.cd, 1))} s`],
     { text: full(() => spellText(h)), color: BLUE },
+    ...full(() => spellNotes(h)),
     ...(cost ? [{ head: `Prix du niveau ${S().heroes[h.def.id].skill + 1}` }, ...price(cost)] : []),
   ],
 });
@@ -131,7 +192,7 @@ const EFFECT: Record<EquipStat, string> = {
   boss: 'Il blesse davantage les boss.',
   gold: 'Vous gagnez plus d’or tant que le héros est sur le château.',
 };
-/** « +21 % de cadence », « −7 % de temps de recharge », « +5 % d’or gagné » */
+/** « +21 % de cadence », « −7 % de temps de recharge », « +5 % d’or en bataille » */
 export const bonusText = (k: EquipStat, v: number) =>
   k === 'cd'
     ? `−${full(() => pct(v, 1))} de temps de recharge`

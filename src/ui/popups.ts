@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { OFFLINE_CAP_H } from '../config/balance';
 import { EQUIP } from '../data/equipment';
 import { CLASS_INFO, HERO, RARITY } from '../data/heroes';
 import type { Cost, Resource } from '../data/types';
@@ -183,7 +184,11 @@ export class OfflinePopup extends Menu {
   constructor(s: Phaser.Scene, g: OfflineGain) {
     super(s, 'Bon retour, commandant', 'hourglass', 980, 560);
     const won = gainRow(s, g.cost, 92).setY(-12);
-    this.put(rays(s, 0, -12, 620), txt(s, 0, -152, `Le rempart a tenu ${time(g.sec)} sans vous.`, 28), won);
+    this.put(
+      rays(s, 0, -12, 620),
+      txt(s, 0, -152, `Le rempart a tenu ${time(g.sec)} sans vous${g.sec >= OFFLINE_CAP_H * 3600 ? ', le maximum' : ''}.`, 28),
+      won,
+    );
     this.put(
       new Button(s, 0, this.B - 48, 420, 96, {
         color: 'green',

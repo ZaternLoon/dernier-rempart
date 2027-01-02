@@ -1,6 +1,6 @@
 /** Chiffres des 33 compétences, lus à la fois par le combat et par les menus : ce qui est écrit est ce qui se passe. */
-import { supportMult } from '../config/balance';
-import { SUMMONS } from '../data/enemies';
+import { MELEE_REACH, supportMult } from '../config/balance';
+import { ENEMIES, SUMMONS } from '../data/enemies';
 import type { SkillKind } from '../data/types';
 import { dec, num, pct } from '../utils/format';
 import { Army, HeroStats, army } from './stats';
@@ -52,6 +52,24 @@ export const TAUNT_HEAL = 0.4;
 export const HAMMER_HEAL = 0.08;
 export const DRAIN_HEAL = 0.022;
 export const FREEZE_TIME = 3.4;
+/** Un boss résiste mieux au gel, et rien ne l'étourdit. */
+export const FREEZE_BOSS = 0.9;
+/** Secondes d'étourdissement. */
+export const STUN = { quake: 2, arcaneBlast: 1, hammer: 1.4, taunt: 1.8 } satisfies Partial<Record<SkillKind, number>>;
+/** Garde d'Aldric et de Godefroy : durée, et part des coups qu'elle arrête. */
+export const GUARD = { time: 8, k: 0.65 };
+/** Part du bouclier d'Aldric qui s'use chaque seconde, même sans coup reçu. */
+export const SHIELD_FADE = 0.06;
+/** Sous cette part de vie, le Coup de grâce tue net ; un boss y échappe. */
+export const EXECUTE = 0.25;
+/** Ce que laissent les coups d'un héros : durée, et part du coup infligée chaque seconde, ou de vitesse perdue. */
+export const BURN = { time: 3, k: 0.22 };
+export const VENOM = { time: 4, k: 0.25 };
+export const CHILL = { time: 2.2, k: 0.4 };
+/** Brûlure du souffle de Drakonis : part des dégâts du sort par seconde. */
+export const BREATH_BURN = { time: 4, k: 1 / 20 };
+/** Bonus d'un héros qui suivent tout ce qu'il inflige : coups, brûlures, poisons et invocations. */
+export const bonusOf = (h?: HeroStats) => h && { crit: h.crit, critDmg: h.critDmg, boss: h.boss };
 /** Un ennemi gelé encaisse davantage ; le gel de Nivéa le touche avant la blessure. */
 export const FROZEN = 1.15;
 
@@ -67,6 +85,36 @@ export const litany = (h: HeroStats) => support(h) / LITANY.time;
 export const haste = (h: HeroStats) => support(h);
 /** Force d'une invocation, dont SUMMONS tire ses dégâts et sa vie. */
 export const callPower = (h: HeroStats, a: Army, k: number) => h.skillDmg * k * a.summon;
+
+const both = { bulwark: 'Aldric', taunt: 'Godefroy' };
+/** Règles d'un sort que son effet chiffré ne dit pas : étourdissement, durée, exceptions. */
+export function spellNotes(h: HeroStats): string[] {
+  const k = h.def.skill.kind,
+    out: string[] = [];
+  if (k in STUN) out.push(`Étourdit ${dec(STUN[k as keyof typeof STUN], 1)} s, sauf les boss.`);
+  if (k === 'freeze') out.push(`Un boss ne gèle que ${dec(FREEZE_BOSS, 1)} s.`);
+  if (k === 'execute') out.push(`Tue net sous ${pct(EXECUTE)} de vie, sauf les boss.`);
+  if (k === 'bulwark') out.push(`Le bouclier perd ${pct(SHIELD_FADE)} de sa force par seconde.`);
+  if (k in both) out.push(`${both[k as keyof typeof both]} subit ${pct(GUARD.k)} de dégâts en moins pendant ${GUARD.time} s.`);
+  if (k === 'dragonBreath')
+    out.push(`Puis brûlure : ${num(h.skillDmg * BREATH_BURN.k)} dégâts par seconde pendant ${BREATH_BURN.time} s.`);
+  if (k in CALLS) out.push('Critiques et bonus contre les boss du héros comptent aussi pour ses invocations.');
+  return out;
+}
+/** Détail chiffré des passifs qui marquent l'ennemi. */
+export function passiveNotes(h: HeroStats): string[] {
+  const p = h.def.passiveId,
+    d = p === 'burn' ? BURN : p === 'poisonHit' ? VENOM : undefined;
+  if (d)
+    return [
+      `${pct(d.k)} du coup par seconde, pendant ${d.time} s.`,
+      'Seul le coup le plus fort compte : les suivants ne s’ajoutent pas.',
+    ];
+  if (p === 'slow') return [`−${pct(CHILL.k)} de vitesse pendant ${dec(CHILL.time, 1)} s.`];
+  return [];
+}
+/** Ennemis qui volent trop haut pour les héros au sol. */
+export const HIGH = ENEMIES.filter((e) => (e.alt ?? 0) > MELEE_REACH).map((e) => e.name.toLowerCase());
 
 const full = (v: number) => pct(Math.min(1, v));
 const x = (v: number) => dec(v, 1);

@@ -5,10 +5,14 @@ import { EQUIP, EquipSlot, EquipStat, equipValue } from '../data/equipment';
 import type { Bonus } from '../data/upgrades';
 import type { HeroDef, HeroClass } from '../data/types';
 import {
+  BALLISTA_TIME,
+  CANNON_TIME,
   TIER_ARCHERS,
   TIER_SLOTS,
   archerDmg,
   archerRate,
+  ballistaDmg,
+  cannonDmg,
   castleHp,
   castleTier,
   critChance,
@@ -16,6 +20,8 @@ import {
   heroHp,
   manaMax,
   manaRegen,
+  mineCount,
+  mineDmg,
   skillMult,
   wallRegen,
 } from '../config/balance';
@@ -224,10 +230,24 @@ export function heroStats(id: string, a = army(), lvlAdd = 0, starAdd = 0): Hero
 export const heroUnlocked = (id: string) => !!S().heroes[id];
 export const heroAvailable = (h: HeroDef) => S().best + 1 >= h.unlockWave;
 export const ownedHeroes = () => HEROES.filter((h) => heroUnlocked(h.id));
+/** Flèches que le rempart tire chaque seconde, Double corde comprise. */
+export const arrowRate = (a = army()) => a.archers * a.archerRate * (1 + a.multishot);
+/** Durée type d'une vague : elle ramène à la seconde ce qui ne sert qu'une fois, et compte la vie que les maçons réparent. */
+const WAVE_TIME = 30;
+/** Héros, archers, machines, mines, et vie du château avec ce qui s'en répare. Le mana n'y entre pas. */
 export const armyPower = () => {
-  const a = army();
+  const a = army(),
+    b = up('ballista'),
+    c = up('cannon'),
+    m = up('bombs'),
+    machines =
+      (b ? ballistaDmg(b) / BALLISTA_TIME : 0) * a.rate +
+      (c ? cannonDmg(c) / CANNON_TIME : 0) * a.rate +
+      (m ? (mineDmg(m) * mineCount(m)) / WAVE_TIME : 0);
   return Math.round(
-    squad().reduce((s, h) => s + heroStats(h, a).power, 0) + a.archers * a.archerDmg * a.archerRate * 2.2 + a.castleHp * 0.05,
+    squad().reduce((s, h) => s + heroStats(h, a).power, 0) +
+      (arrowRate(a) * a.archerDmg + machines * a.all) * (1 + a.crit * (a.critDmg - 1)) * 2.2 +
+      a.castleHp * 0.05 * (1 + a.regen * a.heal * WAVE_TIME),
   );
 };
 

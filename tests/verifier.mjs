@@ -7,7 +7,7 @@ import { pathToFileURL } from 'url';
 const A = 'public/assets/', bad = [], ok = [];
 const check = (c, m) => (c ? ok : bad).push(m);
 const out = path.join(os.tmpdir(), `dr-test-${process.pid}.mjs`);
-await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/data/changelog';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num,dec,pct,time,full} from './src/utils/format';export {itemTip,upgradeTip,spellTip,costTip,bonusText} from './src/ui/tips';export {Timed} from './src/utils/timed';export * from './src/systems/stats';export * from './src/systems/spells';export {colonyRate} from './src/systems/economy';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
+await build({ stdin: { contents: `export * from './src/data/heroes';export * from './src/data/enemies';export * from './src/data/environments';export * from './src/data/colonies';export * from './src/data/equipment';export * from './src/data/upgrades';export * from './src/data/achievements';export * from './src/data/changelog';export * from './src/systems/waves';export * from './src/config/balance';export {save,fresh,repair} from './src/systems/save';export * as eco from './src/systems/economy';export {num,dec,pct,time,full} from './src/utils/format';export {itemTip,upgradeTip,spellTip,costTip,bonusText,chestTip,foeTip,TRAIT} from './src/ui/tips';export {loseWave} from './src/systems/progress';export {Timed} from './src/utils/timed';export * from './src/systems/stats';export * from './src/systems/spells';export {colonyRate} from './src/systems/economy';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
 globalThis.localStorage = (() => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; })();
 const D = await import(pathToFileURL(out).href);
 const has = (f) => check(fs.existsSync(A + f) && fs.statSync(A + f).size > 200, 'fichier ' + f);
@@ -95,7 +95,26 @@ for (const h of D.HEROES) {
     if (v !== undefined) check(pres(v, fr(t.text(l)) / 100, 0.0051), `talent ${t.id} ${l} : « ${t.text(l)} » mais ${v}`);
   }
   // les unités à deux sens : un effet plus faible n'efface pas un plus fort, et prend le relais s'il dure davantage
-  const T = new D.Timed(); T.add(2, 0.6); T.add(6, 0.4); check(T.k === 0.6 && T.t === 6, 'effets croisés : le plus fort'); T.tick(3); check(T.k === 0.4 && pres(T.t, 3, 1e-9), 'effets croisés : le relais'); T.tick(4); check(T.k === 0 && T.t === 0, 'effets croisés : la fin');
+  // butin : le talent multiplie les chances de chaque coffre et de chaque boss, et les chances écrites sont celles du tirage
+  {
+    const hasard = Math.random, rang = (r) => D.RARITIES.indexOf(r);
+    for (const [bonus, sol] of [...D.eco.CHESTS.map((c) => [c.bonus, c.floor]), [0.25, 'commun'], [1, 'commun'], [1.5, 'commun'], [2.5, 'commun']]) for (const t of [0, 3, 10]) {
+      neuf(); S().talents.t_loot = 0; const o0 = Object.fromEntries(D.eco.odds(bonus, sol)); S().talents.t_loot = t; const l = D.eco.odds(bonus, sol), nom = `butin +${bonus} ${sol}, talent ${t}`; check(pres(l.reduce((a, [, p]) => a + p, 0), 1, 1e-9) && l.every(([r, p]) => p >= 0 && rang(r) >= rang(sol)), nom + ' : total');
+      for (const r of ['mythique', 'legendaire']) check(pres(Object.fromEntries(l)[r] / o0[r], 1 + t * 0.06, 1e-9), `${nom} : ${r}`);
+      const n = {}, N = 20000; for (let i = 0; i < N; i++) { Math.random = () => (i + 0.5) / N; const r = D.eco.rollRarity(bonus, sol); n[r] = (n[r] ?? 0) + 1; } Math.random = hasard; for (const [r, p] of l) check(pres((n[r] ?? 0) / N, p, 2 / N), `${nom} : tirage ${r}`);
+    }
+    for (const t of [0, 10]) D.eco.CHESTS.forEach((c, i) => { neuf(); S().talents.t_loot = t; const l = D.chestTip(i).lines.filter((q) => Array.isArray(q) && q[1].endsWith('%')); check(l.length >= 3 && pres(l.reduce((a, q) => a + fr(q[1]), 0), 100, 0.16), `infobulle de ${c.name} : ${JSON.stringify(l)}`); });
+  }
+  // puissance et tirs : tout ce qui renforce l'armée se voit ; une défaite verse l'or avec ses bonus
+  neuf(); S().upgrades = { castle: 80, arrow: 20, archers: 6, rate: 10, multishot: 5, ballista: 10, cannon: 10, bombs: 10, regen: 10, crit: 5, gold: 20 }; const p0 = D.armyPower(), a0 = D.army(); check(pres(D.arrowRate(), a0.archers * a0.archerRate * 1.15, 1e-9), 'tirs par seconde : Double corde comprise');
+  for (const k of ['castle', 'arrow', 'rate', 'archers', 'multishot', 'ballista', 'cannon', 'bombs', 'regen', 'crit']) { S().upgrades[k] += 1; const b = D.armyPower(); S().upgrades[k] -= 1; if (k !== 'archers' || a0.archers < 8) check(b > p0, `puissance : ${k} ne compte pas`); }
+  check(D.loseWave(40) === Math.round(D.waveBonusGold(40) * 0.25 * a0.gold), 'défaite : bonus d’or compris');
+  for (const t of [D.UPGRADE.gold.text(5), D.TALENTS.find((q) => q.id === 't_gold').text(3), D.bonusText('gold', 0.1), D.HERO.mortis.passive]) check(/% d’or en bataille$/.test(t), 'bonus d’or : « ' + t + ' »');
+  // bestiaire, sorts et passifs : chaque règle annoncée est celle du combat
+  for (const e of [...D.ENEMIES, ...D.BOSSES]) { const j = JSON.stringify(D.foeTip(e)); check(!/undefined|NaN/.test(j) && e.traits.every((q) => q === 'boss' || j.includes(D.TRAIT[q].name)) && (!e.weak || j.includes('+50 %')) && (!e.resist || j.includes('−40 %')), 'fiche de ' + e.id + ' : ' + j); }
+  for (const h of D.HEROES) { neuf([h.id]); const s = D.heroStats(h.id), j = JSON.stringify([D.spellNotes(s), D.passiveNotes(s)]); check(!/undefined|NaN/.test(j) && (h.skill.kind in D.STUN) === /Étourdit/.test(j) && ['burn', 'slow', 'poisonHit'].includes(h.passiveId) === D.passiveNotes(s).length > 0, `règles de ${h.id} : ${j}`); }
+  check(D.HIGH.join() === 'chauve-souris,dragonnet', 'ennemis hors de portée : ' + D.HIGH);
+  const T = new D.Timed(); T.add(2, 0.6); T.add(6, 0.4); check(T.k === 0.6 && T.t === 6, 'effets croisés : le plus fort'); T.tick(3); check(T.k === 0.4 && pres(T.t, 3, 1e-9), 'effets croisés : le relais'); T.tick(4); check(T.k === 0 && T.t === 0, 'effets croisés : la fin'); T.add(3, 220, 'fort'); for (let i = 0; i < 9; i++) { T.tick(0.5); T.add(3, 22, 'faible'); } check(T.k === 22 && T.top.by === 'faible', 'brûlure : un coup faible ne prolonge pas la forte');
 }
 
 // sauvegarde abîmée : toujours réparée ou refusée, jamais de valeur folle dans la partie
@@ -154,7 +173,7 @@ for (const q of [null, 12, [], {}, { res: {} }, 'x']) { let no = false; try { D.
   // améliorations, sorts : aucun texte vide, et le prix annoncé est celui qui est demandé
   for (const u of D.UPGRADES) for (const l of [0, 1, 37, u.max - 1, u.max]) { s.upgrades[u.id] = l; const t = D.upgradeTip(u.id)(), j = JSON.stringify(t); check(!/undefined|NaN/.test(j) && t.lines[0].length > 3, `infobulle ${u.id} ${l}`); }
   s.upgrades = { castle: 51, arrow: 1 }; s.res.gold = 100; const t = D.upgradeTip('castle')(), prix = D.UPGRADES.find((u) => u.id === 'castle').cost(51).gold, ligne = (k) => nb(t.lines.find((l) => Array.isArray(l) && l[0] === k)?.[1]); check(ligne('Or') === Math.floor(prix), 'infobulle : prix du château'); check(Math.abs(ligne('Il vous manque') - (prix - 100)) <= 1, 'infobulle : somme manquante');
-  for (const h of D.HEROES) { s.heroes[h.id] ??= { lvl: 30, stars: 2, skill: 9, gear: {} }; const j = JSON.stringify(D.spellTip(D.heroStats(h.id), { crystals: 12 })); check(!/undefined|NaN/.test(j), 'infobulle du sort : ' + h.id); }
+  for (const h of D.HEROES) { s.heroes[h.id] ??= { lvl: 30, stars: 2, skill: 9, gear: {} }; const j = JSON.stringify(D.spellTip(D.heroStats(h.id), { crystals: 12 })); check(!/undefined|NaN|\d(K|M|Md)\b/.test(j), 'infobulle du sort : ' + h.id + ' ' + j); }
 }
 
 // application installée : manifeste, icônes à la bonne taille, adresses relatives (le jeu vit dans un sous-dossier)

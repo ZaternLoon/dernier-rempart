@@ -25,7 +25,7 @@ export const STAT_NAME: Record<EquipStat, string> = {
   skill: 'puissance de compétence',
   cd: 'recharge',
   boss: 'dégâts contre les boss',
-  gold: 'or gagné',
+  gold: 'or en bataille',
 };
 export const RARITIES: Rarity[] = ['commun', 'rare', 'epique', 'legendaire', 'mythique'];
 const W = (

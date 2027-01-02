@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH } from '../config/layout';
 import { unitAnims, UnitMeta } from '../core/assets';
 import type { Battle } from '../combat/battle';
+import type { HeroStats } from '../systems/stats';
 import { Timed } from '../utils/timed';
 
 /** Base commune : sprite animé, ombre, vie, altérations d'état, barre de vie. */
@@ -22,10 +23,9 @@ export class Actor {
   readonly slows = new Timed();
   freeze = 0;
   stun = 0;
-  burn = 0;
-  burnDps = 0;
-  pois = 0;
-  poisDps = 0;
+  /** brûlures et poisons en cours ; `k` = dégâts par seconde, `by` = le héros, dont les bonus comptent */
+  readonly burns = new Timed<HeroStats>();
+  readonly venoms = new Timed<HeroStats>();
   /** protégé par un cultiste : il encaisse mieux et vire au mauve */
   warded = 0;
   flashT = 0;
@@ -122,7 +122,7 @@ export class Actor {
           : -2
         : this.freeze > 0
           ? 0x8fd8ff
-          : this.pois > 0
+          : this.venoms.k > 0
             ? 0xb8f08a
             : this.slows.k > 0
               ? 0xc0e4ff
@@ -138,12 +138,12 @@ export class Actor {
   status(dt: number) {
     if (this.flashT > 0) this.flashT -= dt;
     if (this.flashGap > 0) this.flashGap -= dt;
-    for (const k of ['freeze', 'stun', 'burn', 'pois'] as const) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['freeze', 'stun'] as const) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
     this.slows.tick(dt);
-    if (!this.burn) this.burnDps = 0;
-    if (!this.pois) this.poisDps = 0;
+    this.burns.tick(dt);
+    this.venoms.tick(dt);
     this.tint();
-    const wantFire = this.burn > 0 && !this.dead;
+    const wantFire = this.burns.k > 0 && !this.dead;
     if (wantFire && !this.fxBurn)
       this.fxBurn = this.b.fx.play('flame', this.x, this.y, { oy: 0.96, scale: Math.min(1.5, this.h / 190), alpha: 0.85 });
     if (!wantFire && this.fxBurn) {

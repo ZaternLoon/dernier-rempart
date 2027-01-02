@@ -1,7 +1,9 @@
 import { LANE_BOTTOM, LANE_TOP, WALL_X } from '../config/layout';
-import { enemyDmg, enemyGold, enemyHp } from '../config/balance';
-import type { BossDef, EnemyDef, Trait } from '../data/types';
+import { RULES, enemyDmg, enemyGold, enemyHp } from '../config/balance';
+import type { BossDef, Element, EnemyDef, Trait } from '../data/types';
+import { bonusOf } from '../systems/spells';
 import { rnd } from '../utils/format';
+import type { HeroStats } from '../systems/stats';
 import type { Battle } from '../combat/battle';
 import { bossSkill } from '../combat/bossSkills';
 import { Actor } from './actor';
@@ -14,6 +16,9 @@ const VOICE: Record<string, string> = {
   skel_archer: 'skeleton',
   slime: 'splat',
 };
+
+/** dégâts en attente, et leur auteur */
+type Ache = { v: number; by?: HeroStats };
 
 export class Enemy extends Actor {
   cd = 0;
@@ -32,6 +37,8 @@ export class Enemy extends Actor {
   reward = true;
   private phase = 0;
   private age = Math.random() * 9;
+  private fire: Ache = { v: 0 };
+  private venom: Ache = { v: 0 };
   constructor(
     b: Battle,
     public def: EnemyDef | BossDef,
@@ -77,7 +84,7 @@ export class Enemy extends Actor {
     this.dots(dt);
     if (this.dead) return;
     if (this.warded > 0) this.warded -= dt;
-    if (this.has('regen') && this.burn <= 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.018 * dt);
+    if (this.has('regen') && !this.burns.k) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * RULES.regen * dt);
     if (this.has('fly')) this.alt = (this.def.alt ?? 120) + Math.sin(this.age * 2.3) * 10;
     if (this.busy) {
       this.spr.anims.timeScale = this.freeze > 0 ? 0 : 0.3 * this.b.speed;
@@ -120,7 +127,7 @@ export class Enemy extends Actor {
       ? this.target.x + this.target.w * 0.4 + this.w * 0.4 + (this.def.range ? this.def.range * 0.8 : 6)
       : this.stop;
     if (this.x > reach) {
-      const ch = this.has('charge') && this.x < this.b.W - 200 && this.x > reach + 90 ? 1.35 : 1;
+      const ch = this.has('charge') && this.x < this.b.W - 200 && this.x > reach + 90 ? 1 + RULES.charge : 1;
       this.x = Math.max(reach, this.x - this.speed * ch * this.rate * dt);
       this.play('walk', Math.max(0.6, (this.speed * ch) / 62) * (this.boss ? 1.3 : 0.9));
     } else if (this.cd <= 0) {
@@ -175,7 +182,7 @@ export class Enemy extends Actor {
     if (t) {
       b.hurtAlly(t, this.dmg, this);
       if (this.has('web') && Math.random() < 0.35) {
-        t.slows.add(2.5, 0.5);
+        t.slows.add(2.5, RULES.web);
       }
     } else b.hurtCastle(this.dmg, this.x - this.w * 0.4, this.cy + rnd(-20, 30), this.boss);
     if (this.boss) {
@@ -188,12 +195,12 @@ export class Enemy extends Actor {
     if (!this.has('healer') && !this.has('shield')) return;
     this.auraT -= dt;
     if (this.auraT > 0 || this.x > this.b.W - 60) return;
-    this.auraT = this.has('healer') ? 4 : 5;
+    this.auraT = this.has('healer') ? RULES.healEvery : 5;
     let n = 0;
     for (const e of this.b.enemies)
       if (!e.dead && Math.abs(e.x - this.x) < 300) {
         if (this.has('healer') && e.hp < e.maxHp) {
-          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.12);
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * RULES.heal);
           this.b.fx.play('heal', e.x, e.y + 8, { oy: 0.86, scale: 0.55, depth: 2050 });
           n++;
         } else if (this.has('shield') && e !== this && !e.boss) {
@@ -203,16 +210,30 @@ export class Enemy extends Actor {
       }
     if (n && this.atkT <= 0) this.hold(this.dur('attack') * 0.8, 'attack');
   }
+  /** Brûlure et poison : les dégâts s'accumulent et tombent toutes les demi-secondes. */
   private dots(dt: number) {
+    for (const [d, q] of [
+      [this.fire, this.burns],
+      [this.venom, this.venoms],
+    ] as const) {
+      const now = q.top;
+      if (!now) continue;
+      d.v += now.k * dt;
+      d.by = now.by;
+    }
     this.dotAcc += dt;
     if (this.dotAcc < 0.5) return;
-    const t = this.dotAcc;
     this.dotAcc = 0;
-    if (this.burn > 0) this.b.hurt(this, this.burnDps * t, { elem: 'feu', dot: true });
-    if (!this.dead && this.pois > 0) {
-      this.b.hurt(this, this.poisDps * t, { elem: 'poison', dot: true });
+    if (this.fire.v) this.bite(this.fire, 'feu');
+    if (!this.dead && this.venom.v) {
+      this.bite(this.venom, 'poison');
       if (Math.random() < 0.5) this.b.fx.burst('poison', this.x, this.cy, 2);
     }
+  }
+  private bite(d: Ache, elem: Element) {
+    const v = d.v;
+    d.v = 0;
+    this.b.hurt(this, v, { elem, dot: true, ...bonusOf(d.by) });
   }
   onHit(big: boolean) {
     this.blink();

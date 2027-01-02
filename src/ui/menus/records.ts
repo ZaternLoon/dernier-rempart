@@ -4,11 +4,11 @@ import { BOSSES, ENEMIES } from '../../data/enemies';
 import { ELEMENT } from '../../data/heroes';
 import { S } from '../../systems/save';
 import { achReady, achStep, achValue, claimAch } from '../../systems/progress';
-import { armyPower, army } from '../../systems/stats';
+import { armyPower, army, arrowRate } from '../../systems/stats';
 import { bus } from '../../core/events';
 import { dec, full, num, pct, time } from '../../utils/format';
 import { Bar, Box, Button, CostView, fit, fitBox, icon, img, phone, stack, title, txt } from '../components/kit';
-import { gains, tipOf, tipZone } from '../tips';
+import { POWER_NOTE, foeTip, gains, tipOf, tipZone, traitsOf } from '../tips';
 import { Menu, Tabs, kv, row } from './menu';
 
 /** Succès à paliers, avec récompenses à réclamer. */
@@ -96,21 +96,9 @@ export class AchievementsMenu extends Menu {
   }
 }
 
-const TRAIT: Record<string, string> = {
-  armor: 'Armure',
-  fly: 'Vol',
-  split: 'Se divise',
-  explode: 'Explosif',
-  healer: 'Soigneur',
-  shield: 'Protecteur',
-  ghost: 'Spectral',
-  web: 'Toiles',
-  regen: 'Régénération',
-  charge: 'Charge',
-  ranged: 'À distance',
-  summoner: 'Invocateur',
-  fireBreath: 'Souffle de feu',
-};
+const OWN = 'Pour toute l’armée. L’équipement d’un héros s’ajoute sur sa fiche.';
+const GOLD_NOTE =
+  'Sur les ennemis, les vagues et la garnison pendant votre absence. Ni sur les colonies, ni sur le présent, ni sur le troc.';
 
 /** Statistiques de la partie et bestiaire. */
 export class StatsMenu extends Menu {
@@ -142,7 +130,7 @@ export class StatsMenu extends Menu {
           ['Meilleure vague', () => String(S().best), 'La plus haute vague gagnée.'],
           ['Vagues repoussées', () => num(t.waves), 'Toutes vos victoires, vagues rejouées comprises.'],
           ['Défaites', () => num(t.defeats)],
-          ['Ennemis vaincus', () => num(t.kills)],
+          ['Ennemis vaincus', () => num(t.kills), 'Ceux qui explosent d’eux-mêmes ne comptent pas.'],
           ['Boss terrassés', () => num(t.bosses)],
           ['Or gagné', () => num(t.gold)],
           ['Coffres ouverts', () => num(t.chests)],
@@ -154,15 +142,15 @@ export class StatsMenu extends Menu {
         'Combat',
         'arms',
         [
-          ['Puissance de l’armée', () => num(armyPower())],
-          ['Dégâts infligés', () => num(t.damage)],
-          ['Plus gros coup', () => num(t.maxHit)],
+          ['Puissance de l’armée', () => num(armyPower()), POWER_NOTE],
+          ['Dégâts infligés', () => num(t.damage), 'La vie réellement retirée aux ennemis.'],
+          ['Plus gros coup', () => num(t.maxHit), 'La force du coup, même si l’ennemi avait moins de vie.'],
           ['Coups critiques', () => num(t.crits)],
-          ['Flèches tirées', () => num(t.arrows)],
+          ['Flèches tirées', () => num(t.arrows), 'Celles des archers du rempart et des héros archers.'],
           ['Compétences lancées', () => num(t.skills)],
-          ['Chances de critique', () => pct(a.crit, 1)],
-          ['Dégâts critiques', () => pct(a.critDmg)],
-          ['Bonus contre les boss', () => '+' + pct(a.boss - 1)],
+          ['Chances de critique', () => pct(a.crit, 1), OWN],
+          ['Dégâts critiques', () => pct(a.critDmg), OWN],
+          ['Bonus contre les boss', () => '+' + pct(a.boss - 1), OWN],
         ],
       ],
       [
@@ -175,8 +163,8 @@ export class StatsMenu extends Menu {
           ['Mana par seconde', () => dec(a.manaRegen, 1)],
           ['Archers en poste', () => String(a.archers)],
           ['Dégâts par flèche', () => num(a.archerDmg)],
-          ['Tirs par seconde', () => dec(a.archers * a.archerRate, 1)],
-          ['Bonus d’or', () => '+' + pct(a.gold - 1)],
+          ['Tirs par seconde', () => dec(arrowRate(a), 1), 'Toutes les flèches du rempart, Double corde comprise.'],
+          ['Bonus d’or', () => '+' + pct(a.gold - 1), GOLD_NOTE],
           ['Début de la garde', () => new Date(t.started).toLocaleDateString('fr-FR')],
         ],
       ],
@@ -214,6 +202,7 @@ export class StatsMenu extends Menu {
       const seen = S().seen.includes(e.id),
         boss = e.traits.includes('boss'),
         c = row(s, (i % cols) * (cw + 14), 4 + Math.floor(i / cols) * (rh + 12), cw, rh, boss ? 'plate' : 'inset');
+      if (seen) c.add(tipZone(s, cw / 2, rh / 2, cw, rh, () => foeTip(e)));
       c.add(img(s, 78, rh / 2, 'slot_' + (boss ? 'mythique' : 'commun')).setDisplaySize(128, 128));
       const f = s.add.image(78, rh / 2, 'faces', e.id).setDisplaySize(106, 106);
       if (!seen) f.setTint(0x120c1e);
@@ -241,7 +230,7 @@ export class StatsMenu extends Menu {
               [
                 e.weak ? 'Faible : ' + ELEMENT[e.weak].name : '',
                 e.resist ? 'Résiste : ' + ELEMENT[e.resist].name : '',
-                ...e.traits.filter((t) => TRAIT[t]).map((t) => TRAIT[t]),
+                ...traitsOf(e).map((t) => t.name),
               ]
                 .filter(Boolean)
                 .map((t) => t.replace(/ /g, '\u00a0')) // jamais de coupure au milieu d'un trait

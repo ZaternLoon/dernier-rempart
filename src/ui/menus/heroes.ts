@@ -4,6 +4,7 @@ import { EQUIP } from '../../data/equipment';
 import { heroCost, heroStarCost, skillCost } from '../../config/balance';
 import type { HeroClass, HeroDef } from '../../data/types';
 import { S } from '../../systems/save';
+import { HIGH, passiveNotes } from '../../systems/spells';
 import { heroAvailable, heroStats, slotCount, synergies } from '../../systems/stats';
 import { levelHero, place, recruit, starHero } from '../../systems/economy';
 import { dec, full, num, pct } from '../../utils/format';
@@ -205,7 +206,11 @@ export class HeroesMenu extends Menu {
         : [];
     line(
       ['Dégâts', () => num(hs.dmg) + (st ? ` (+${num(nx.dmg - hs.dmg)})` : ''), next(full(() => num(nx.dmg))), () => num(hs.dmg)],
-      ['Cadence', () => dec(hs.rate, 2) + '/s', () => ['Attaques par seconde.']],
+      [
+        'Cadence',
+        () => dec(hs.rate, 2) + '/s',
+        () => ['Attaques par seconde.', ...(d.role === 'melee' ? [`Hors de portée, car trop haut : ${HIGH.join(', ')}.`] : [])],
+      ],
     );
     line(d.role === 'melee' ? ['Vie', () => num(hs.hp), next(full(() => num(nx.hp)))] : ['Portée', () => 'Totale'], [
       'Critique',
@@ -227,6 +232,14 @@ export class HeroesMenu extends Menu {
     c.add([sn, sd]);
     y += box + 3;
     const two = !!st && st.stars < 5; // une deuxième ligne annonce la promotion
+    const mark = passiveNotes(hs);
+    if (mark.length)
+      c.add(
+        tipZone(s, W / 2, y + passive * (two ? 0.3 : 0.5), W - 48, passive * (two ? 0.6 : 1), () => ({
+          name: 'Passif',
+          lines: [{ text: d.passive, color: '#b9f0a0' }, ...mark],
+        })),
+      );
     c.add(
       fit(txt(s, W / 2, y + passive * (two ? 0.4 : 0.5), 'Passif : ' + d.passive, 18, { color: '#b9f0a0', stroke: 3 }), W - 48),
     );

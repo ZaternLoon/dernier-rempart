@@ -204,7 +204,7 @@ export const UPGRADES: UpgradeDef[] = [
     icon: 'up_sack',
     max: 100,
     cost: g(300, 0.6, 1.105),
-    text: (l) => `+${pct(l * 0.03)} d’or gagné`,
+    text: (l) => `+${pct(l * 0.03)} d’or en bataille`,
     note: 'Chaque pièce compte, surtout les autres.',
   },
 ];
@@ -309,7 +309,7 @@ export const TALENTS: TalentDef[] = [
     max: 10,
     branch: 'royaume',
     need: 0,
-    text: (l) => `+${pct(l * 0.05)} d’or gagné`,
+    text: (l) => `+${pct(l * 0.05)} d’or en bataille`,
   },
   {
     id: 't_wall',

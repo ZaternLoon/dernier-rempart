@@ -3,17 +3,23 @@ import type { Element, SkillKind } from '../data/types';
 import { Hero, Summon } from '../entities/allies';
 import {
   BLOWS,
+  BREATH_BURN,
   CALLS,
   CLOUD,
   DRAIN_HEAL,
+  EXECUTE,
+  FREEZE_BOSS,
   FREEZE_TIME,
   FRENZY_TIME,
+  GUARD,
   HAMMER_HEAL,
   HASTE_TIME,
   LITANY,
   RALLY,
   SPIRITS,
+  STUN,
   TAUNT_HEAL,
+  bonusOf,
   bulwark,
   callPower,
   frenzy,
@@ -69,7 +75,9 @@ function rain(
     b.after((i / n) * d, () => {
       const t = randomFoe(b);
       const x = (t ? t.x : rnd(WALL_X + 120, b.W - 120)) + rnd(-70, 70);
-      const y = GY - rnd(-10, 50);
+      // visée haute sur un ennemi en vol : le projectile éclate sur lui, pas au sol sous ses pattes
+      const y = t && t.alt > 40 ? t.cy + rnd(-30, 30) : GY - rnd(-10, 50);
+      if (h.st.def.cls === 'archer') b.arrows();
       arrow(
         b,
         k,
@@ -84,7 +92,14 @@ function rain(
           fx: o.isFx,
           spin: o.spin,
           hit: (px, py) => {
-            b.blast(px, py, r, dmg, elem, { st: h.st, fx: o.fx, scale: o.fxScale, slow: o.slow, sfx: o.sfx ?? '' });
+            b.blast(px, py, r, dmg, elem, {
+              st: h.st,
+              fx: o.fx,
+              scale: o.fxScale,
+              slow: o.slow,
+              sfx: o.sfx ?? '',
+              sky: true,
+            });
             if (o.shake) b.fx.shake(o.shake, 110);
           },
         },
@@ -104,7 +119,7 @@ function summon(b: Battle, h: Hero, { kind, n, k }: { kind: string; n: number; k
         { scale: kind === 'golem' ? 0.9 : 0.8 },
       );
       b.fx.burst(kind === 'golem' ? 'stone' : kind === 'skeleton' ? 'bone' : 'leaf', x, y - 30, 12);
-      b.allies.push(new Summon(b, kind, x, y, base));
+      b.allies.push(new Summon(b, kind, x, y, base, h.st));
     });
   b.sfx('summon');
 }
@@ -133,7 +148,7 @@ const CASTS: Record<SkillKind, Cast> = {
     b.fx.play('cracks', x, h.y + 6, { scale: 1.3, life: 1.6, depth: DEPTH.units - 1 });
     b.fx.play('shock', x, h.y + 4, { scale: 1.25, depth: DEPTH.units - 0.5 });
     b.fx.burst('stone', x, h.y, 26);
-    b.blast(x, h.y - 50, 330, d, 'physique', { st: h.st, stun: 2, knock: 260, sfx: 'quake' });
+    b.blast(x, h.y - 50, 330, d, 'physique', { st: h.st, stun: STUN.quake, knock: 260, sfx: 'quake' });
     b.fx.shake(0.012, 420);
   },
   arrowRain: (b, h) => {
@@ -155,6 +170,7 @@ const CASTS: Record<SkillKind, Cast> = {
       b.after(i * 0.12, () => {
         const t = b.nearest(0, i) ?? b.nearest(0);
         b.sfx('ballista', 0.5);
+        b.arrows();
         straight(b, 'p_bolt', h.x + 46, h.y - 54, 1900, {
           dmg: d * BLOWS.volley.k,
           pierce: 99,
@@ -198,7 +214,7 @@ const CASTS: Record<SkillKind, Cast> = {
     b.sfx('ice');
     for (const e of b.visible()) {
       b.fx.play('ice', e.x, e.y + 12, { oy: 0.86, scale: 0.45 + e.w / 260, depth: e.spr.depth + 1 });
-      e.freeze = Math.max(e.freeze, e.boss ? 0.9 : FREEZE_TIME);
+      e.freeze = Math.max(e.freeze, e.boss ? FREEZE_BOSS : FREEZE_TIME);
       b.hit(e, d * BLOWS.freeze.k, h.st);
     }
   },
@@ -235,12 +251,12 @@ const CASTS: Record<SkillKind, Cast> = {
       b.fx.play('arcane', p.x, GY - 90, { scale: 2 });
       b.fx.flash(0xc86aff, 240, 0.3);
       b.fx.shake(0.011, 360);
-      b.blast(p.x, GY - 70, 300, d, 'arcane', { st: h.st, stun: 1 });
+      b.blast(p.x, GY - 70, 300, d, 'arcane', { st: h.st, stun: STUN.arcaneBlast });
     });
   },
   bulwark: (b, h) => {
     b.shieldMax = b.shield = Math.max(b.shield, bulwark(h.st, b.army));
-    h.guard = 8;
+    h.guard = GUARD.time;
     b.castle.dome(1);
     b.fx.play('buff', h.x, h.y + 10, { oy: 0.86, tint: 0x9ad0ff });
     b.sfx('holy', 0.8);
@@ -263,12 +279,12 @@ const CASTS: Record<SkillKind, Cast> = {
     b.fx.flash(0xff6a5a, 160, 0.25);
   },
   taunt: (b, h, d) => {
-    h.guard = h.taunt = 8;
+    h.guard = h.taunt = GUARD.time;
     h.hp = Math.min(h.maxHp, h.hp + h.maxHp * TAUNT_HEAL * b.army.heal);
     b.fx.play('shock', h.x + 30, h.y + 4, { scale: 1, depth: DEPTH.units - 1 });
     b.sfx('hammer');
     b.sfx('horn', 0.5);
-    b.blast(h.x + 60, h.y - 50, 260, d, 'physique', { st: h.st, stun: 1.8, sfx: '' });
+    b.blast(h.x + 60, h.y - 50, 260, d, 'physique', { st: h.st, stun: STUN.taunt, sfx: '' });
     b.fx.shake(0.008, 260);
   },
   dash: (b, h, d) => {
@@ -301,7 +317,8 @@ const CASTS: Record<SkillKind, Cast> = {
       b.fx.play('slash_red', t.x, t.cy, { scale: 1.3, angle: -60 });
       b.sfx('sword');
       b.fx.shake(0.008, 180);
-      b.hit(t, t.hp < t.maxHp * 0.25 && !t.boss ? t.hp * 3 : d, h.st);
+      if (t.hp < t.maxHp * EXECUTE && !t.boss) b.hurt(t, t.hp, { elem: h.st.def.element, kill: true, big: true });
+      else b.hit(t, d, h.st);
     });
   },
   poison: (b, h, d) => {
@@ -316,9 +333,8 @@ const CASTS: Record<SkillKind, Cast> = {
       acc: 0.4,
       spr,
       fn: (e) => {
-        b.hurt(e, d * CLOUD.k, { elem: 'poison', dot: true });
-        e.pois = Math.max(e.pois, 2);
-        e.poisDps = Math.max(e.poisDps, d * CLOUD.dps);
+        b.hurt(e, d * CLOUD.k, { elem: 'poison', dot: true, ...bonusOf(h.st) });
+        e.venoms.add(2, d * CLOUD.dps, h.st);
         e.slows.add(0.7, 0.3);
       },
     });
@@ -410,7 +426,7 @@ const CASTS: Record<SkillKind, Cast> = {
       b.fx.play('shock', p.x, GY, { scale: 1.2, depth: DEPTH.units - 1 });
       b.fx.burst('holy', p.x, GY - 40, 30);
       b.fx.shake(0.013, 380);
-      b.blast(p.x, GY - 60, 270, d, 'sacre', { st: h.st, stun: 1.4 });
+      b.blast(p.x, GY - 60, 270, d, 'sacre', { st: h.st, stun: STUN.hammer });
       b.healCastle(HAMMER_HEAL);
     });
   },
@@ -430,10 +446,13 @@ const CASTS: Record<SkillKind, Cast> = {
   },
   drain: (b, h, d) => {
     b.sfx('dark');
-    let n = 0;
-    for (const e of b.visible()) {
+    // seize âmes au plus traversent le champ ; au-delà, chacune porte le soin de plusieurs ennemis
+    const v = b.visible(),
+      souls = Math.min(16, v.length),
+      share = (DRAIN_HEAL * v.length) / souls;
+    v.forEach((e, i) => {
       b.hit(e, d * BLOWS.drain.k, h.st);
-      if (n++ < 16) {
+      if (i < souls) {
         const p = arrow(
           b,
           'orb_soul',
@@ -446,14 +465,14 @@ const CASTS: Record<SkillKind, Cast> = {
             scale: 0.5,
             fx: true,
             hit: () => {
-              b.hp = Math.min(b.army.castleHp, b.hp + b.army.castleHp * DRAIN_HEAL * b.army.heal);
+              b.hp = Math.min(b.army.castleHp, b.hp + b.army.castleHp * share * b.army.heal);
               b.fx.burst('shadow', CASTLE_X, GROUND_Y - 300, 4);
             },
           },
         );
         p.spin = 0;
       }
-    }
+    });
   },
   kingStrike: (b, h, d) => {
     b.sfx('hammer');
@@ -490,13 +509,10 @@ const CASTS: Record<SkillKind, Cast> = {
           if (!e.dead && e.x > h.x - 20 && e.x < Math.max(h.x + 1130, b.W + 20)) {
             b.hurt(e, d * BLOWS.dragonBreath.k, {
               elem: 'feu',
-              crit: h.st.crit,
-              critDmg: h.st.critDmg,
-              boss: h.st.boss,
+              ...bonusOf(h.st),
               big: true,
             });
-            e.burn = Math.max(e.burn, 4);
-            e.burnDps = Math.max(e.burnDps, d / 20);
+            e.burns.add(BREATH_BURN.time, d * BREATH_BURN.k, h.st);
           }
         });
       });

@@ -7,7 +7,7 @@ import { isBossWave, waveBonusGold } from '../config/balance';
 import { bus } from '../core/events';
 import { S, ItemState } from './save';
 import { gain, makeItem, rollRarity, dailyReady, colonyCap } from './economy';
-import { heroAvailable, talentPointsSpent, talentPointsTotal, up } from './stats';
+import { army, heroAvailable, talentPointsSpent, talentPointsTotal, up } from './stats';
 
 export interface WaveReward {
   wave: number;
@@ -46,7 +46,7 @@ export function winWave(w: number, gold: number): WaveReward {
 }
 /** Une défaite rapporte un peu d'or de consolation, pour que chaque essai fasse progresser. */
 export function loseWave(w: number) {
-  const g = Math.round(waveBonusGold(w) * 0.25);
+  const g = Math.round(waveBonusGold(w) * 0.25 * army().gold);
   gain({ gold: g });
   return g;
 }

@@ -6,7 +6,7 @@ import { full, num, time } from '../../utils/format';
 import { loop } from '../../utils/tween';
 import type { Cost, Resource } from '../../data/types';
 import { Box, Button, CostView, fit, fitBox, icon, phone, slice, stack, title, txt } from '../components/kit';
-import { Tip, costTip, gains, price, resTip, tipZone } from '../tips';
+import { Tip, chestTip, gains, price, resTip, tipZone } from '../tips';
 import { Menu, row } from './menu';
 
 const SRC: Record<Resource, string> = {
@@ -115,14 +115,14 @@ export class ShopMenu extends Menu {
         ['chest', 'chest_royal', 'chest_astral'][i],
         ['commun', 'rare', 'epique'][i],
         c.desc,
-        () => costTip(c.name, c.cost),
+        () => chestTip(i),
         (x, yy, w) => {
           const q = new Button(s, x, yy, w, 92, {
             color: 'gold',
             label: 'Ouvrir',
             size: 27,
             cost: c.cost,
-            tip: { f: () => costTip(c.name, c.cost) },
+            tip: { f: () => chestTip(i) },
             sfx: 'chest',
             cb: () => {
               const r = openChest(i);
